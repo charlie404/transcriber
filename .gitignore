@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Projet Xcode : entièrement généré par `xcodegen generate` depuis project.yml.
+# Ne rien y committer, la source de vérité est project.yml.
+Transcriber.xcodeproj/
+
+# Compilation
+build/
+DerivedData/
+.build/
+*.xcuserstate
+xcuserdata/
+
+# Réglages locaux SwiftPM (état Xcode par utilisateur)
+.swiftpm/xcode/
+.swiftpm/configuration/
+
+# Sorties de travail
+*.log

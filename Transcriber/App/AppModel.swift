@@ -1,0 +1,723 @@
+import Foundation
+import Observation
+import SwiftUI
+import GRDB
+import TranscriberCore
+import UserNotifications
+
+/// État global de l'application : bibliothèque, file d'attente, moteurs.
+@MainActor
+@Observable
+final class AppModel {
+
+    // MARK: - Infrastructure
+
+    let settings: AppSettings
+    private(set) var workspace: Workspace
+    private(set) var store: LibraryStore?
+    private(set) var pipeline: TranscriptionPipeline?
+    private(set) var jobQueue: JobQueue?
+    private(set) var startupError: String?
+
+    var speakerOperations: SpeakerOperations? {
+        store.map { SpeakerOperations(store: $0) }
+    }
+
+    var voiceLibrary: VoiceLibrary? {
+        store.map { VoiceLibrary(store: $0, similarityThreshold: Float(settings.similarityThreshold)) }
+    }
+
+    // MARK: - Navigation
+
+    enum SidebarItem: Hashable {
+        case library, queue, people, search, recorder
+        case folder(Int64)
+        case tag(Int64)
+    }
+
+    /// Commande de lecture envoyée par les menus à la vue de détail.
+    enum PlaybackCommand: Equatable {
+        case toggle
+        case skip(Double)
+        case rate(Bool)
+    }
+
+    var sidebarSelection: SidebarItem? = .library
+    var presentImporter = false
+    var presentFolderImporter = false
+    var presentResumePrompt = false
+    var presentStreamImport = false
+    var folderTree: [FolderNode] = []
+    var tags: [(tag: Tag, count: Int)] = []
+    var playbackCommand: PlaybackCommand?
+
+    /// Commandes envoyées par les menus à l'éditeur ouvert.
+    enum EditorCommand: Equatable {
+        case findReplace
+        case compareModels
+        case addBookmark
+    }
+
+    var editorCommand: EditorCommand?
+
+    var activeJobCount: Int {
+        jobs.filter { !$0.state.isFinished }.count
+    }
+
+    // MARK: - État observable
+
+    var recordings: [Recording] = []
+    var jobs: [JobItem] = []
+    var selection: Int64?
+    var searchText: String = ""
+    var searchResults: [SearchHit] = []
+    var isSearching = false
+    var alert: AlertItem?
+    /// Cible de navigation demandée par la recherche : (enregistrement, instant).
+    var pendingSeek: (recordingId: Int64, time: Double)?
+
+    struct AlertItem: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+    }
+
+    private var observationTask: Task<Void, Never>?
+    private var queueTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
+    private var folderWatcher: FolderWatcher?
+    private var pedal: FootPedalController?
+
+    // MARK: - Initialisation
+
+    init(settings: AppSettings = AppSettings()) {
+        self.settings = settings
+        self.workspace = settings.workspace
+        start()
+    }
+
+    private func start() {
+        do {
+            try workspace.prepare()
+            let database = try AppDatabase.open(at: workspace.databaseURL)
+            let store = LibraryStore(database: database)
+            self.store = store
+
+            let pipeline = TranscriptionPipeline(
+                store: store,
+                workspace: workspace,
+                transcriptionEngine: ParakeetEngine(
+                    modelId: settings.defaultASRModel, computeUnits: settings.computeUnits),
+                diarizationEngine: FluidDiarizationEngine(computeUnits: settings.computeUnits))
+            self.pipeline = pipeline
+            let queue = JobQueue(pipeline: pipeline, store: store)
+            self.jobQueue = queue
+
+            observeLibrary(store)
+            observeQueue(queue)
+            restoreInterruptedWork(store)
+            startWatchingIfNeeded()
+            configurePedal()
+            if settings.automaticCallRecording { setAutomaticCallRecording(true) }
+        } catch {
+            startupError = error.localizedDescription
+        }
+    }
+
+    private func observeLibrary(_ store: LibraryStore) {
+        observationTask?.cancel()
+        observationTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                for try await values in store.observeRecordings() {
+                    self.recordings = values
+                }
+            } catch {
+                self.alert = AlertItem(
+                    title: String(localized: "Library unavailable"),
+                    message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func observeQueue(_ queue: JobQueue) {
+        queueTask?.cancel()
+        queueTask = Task { [weak self] in
+            guard let self else { return }
+            for await items in await queue.events() {
+                let finishedBefore = Set(
+                    self.jobs.filter { $0.state.isFinished }.map(\.recordingId))
+                self.jobs = items
+                for item in items where item.state == .done
+                    && !finishedBefore.contains(item.recordingId)
+                {
+                    self.notifyCompletion(item)
+                }
+            }
+        }
+    }
+
+    /// Au lancement, un fichier laissé « en traitement » par une interruption est proposé
+    /// à la reprise plutôt que perdu (critère d'acceptation 8).
+    private func restoreInterruptedWork(_ store: LibraryStore) {
+        guard let interrupted = try? store.allRecordings().filter({ $0.status == .processing }),
+            !interrupted.isEmpty
+        else { return }
+        for var recording in interrupted {
+            recording.status = .pending
+            try? store.update(recording)
+        }
+        interruptedRecordings = interrupted
+        presentResumePrompt = !interrupted.isEmpty
+    }
+
+    var interruptedRecordings: [Recording] = []
+
+    // MARK: - Import
+
+    /// Ajoute à la bibliothèque un enregistrement qui vient d'être capturé.
+    func importRecording(_ result: RecordingResult) {
+        guard let store else { return }
+        var recording = Recording(
+            sourcePath: result.url.path,
+            title: result.url.deletingPathExtension().lastPathComponent,
+            duration: result.duration,
+            mediaKind: .audio,
+            fileFormat: "wav",
+            // Micro et système sur deux voies : chacune sera diarisée séparément.
+            channelMode: result.isChannelSeparated && settings.diarizeByChannel
+                ? .separatedSources : .mixed)
+        do {
+            recording = try store.insert(recording)
+            selection = recording.id
+            sidebarSelection = .library
+            if settings.autoStartProcessing { enqueue(recording) }
+        } catch {
+            alert = AlertItem(
+                title: String(localized: "Import failed"), message: error.localizedDescription)
+        }
+    }
+
+    func importFiles(_ urls: [URL]) {
+        guard let store else { return }
+        let importer = MediaImporter(store: store, workspace: workspace)
+        Task {
+            let result = await importer.import(urls)
+            if !result.rejected.isEmpty {
+                let details = result.rejected.prefix(5)
+                    .map { "\($0.url.lastPathComponent): \($0.reason)" }
+                    .joined(separator: "\n")
+                self.alert = AlertItem(
+                    title: String(localized: "Files skipped: \(result.rejected.count)"),
+                    message: details)
+            }
+            if settings.autoStartProcessing {
+                for recording in result.imported { self.enqueue(recording) }
+            }
+            if self.selection == nil { self.selection = result.imported.first?.id }
+        }
+    }
+
+    // MARK: - Traitement
+
+    func enqueue(_ recording: Recording) {
+        guard let jobQueue, let id = recording.id else { return }
+        var options = settings.processingOptions
+        options.resume = true
+        Task { await jobQueue.enqueue(recordingId: id, title: recording.title, options: options) }
+    }
+
+    func enqueueAll(_ recordings: [Recording]) {
+        for recording in recordings { enqueue(recording) }
+    }
+
+    func cancel(_ recordingId: Int64) {
+        guard let jobQueue else { return }
+        Task { await jobQueue.cancel(recordingId: recordingId) }
+    }
+
+    func cancelAll() {
+        guard let jobQueue else { return }
+        Task { await jobQueue.cancelAll() }
+    }
+
+    func clearFinishedJobs() {
+        guard let jobQueue else { return }
+        Task { await jobQueue.clearFinished() }
+    }
+
+    func moveJob(_ recordingId: Int64, to index: Int) {
+        guard let jobQueue else { return }
+        Task { await jobQueue.move(recordingId: recordingId, to: index) }
+    }
+
+    /// DIA-14 · Relance la diarisation seule sur le fichier courant.
+    func rediarize(recordingId: Int64, options: DiarizationOptions) {
+        guard let pipeline else { return }
+        var processingOptions = settings.processingOptions
+        processingOptions.diarization = options
+        Task {
+            do {
+                try await pipeline.rediarize(
+                    recordingId: recordingId, options: processingOptions, progress: { _ in })
+            } catch {
+                self.alert = AlertItem(
+                    title: String(localized: "Diarization failed"),
+                    message: error.localizedDescription)
+            }
+        }
+    }
+
+    func job(for recordingId: Int64) -> JobItem? {
+        jobs.first { $0.recordingId == recordingId }
+    }
+
+    // MARK: - Bibliothèque
+
+    // MARK: - Organisation (ORG-02, ORG-03)
+
+    func refreshOrganisation() {
+        guard let store else { return }
+        folderTree = (try? store.folderTree()) ?? []
+        tags = (try? store.tagUsage()) ?? []
+    }
+
+    func createFolder(parentId: Int64? = nil) {
+        guard let store else { return }
+        _ = try? store.createFolder(name: String(localized: "New Folder"), parentId: parentId)
+        refreshOrganisation()
+    }
+
+    func renameFolder(_ id: Int64, to name: String) {
+        guard let store, !name.isEmpty else { return }
+        try? store.renameFolder(id: id, to: name)
+        refreshOrganisation()
+    }
+
+    func deleteFolder(_ id: Int64) {
+        guard let store else { return }
+        try? store.deleteFolder(id: id)
+        refreshOrganisation()
+    }
+
+    func move(recordingIds: [Int64], toFolder folderId: Int64?) {
+        guard let store else { return }
+        try? store.move(recordingIds: recordingIds, toFolder: folderId)
+        refreshOrganisation()
+    }
+
+    func deleteTag(_ id: Int64?) {
+        guard let store, let id else { return }
+        try? store.deleteTag(id: id)
+        refreshOrganisation()
+    }
+
+    func addTag(named name: String, to recordingId: Int64) {
+        guard let store else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        do {
+            let tag = try store.createTag(name: trimmed)
+            var current = Set(try store.tags(of: recordingId).compactMap(\.id))
+            current.insert(tag.id ?? -1)
+            try store.setTags(current, on: recordingId)
+            refreshOrganisation()
+        } catch {
+            alert = AlertItem(title: String(localized: "Tag"), message: error.localizedDescription)
+        }
+    }
+
+    func removeTag(_ tagId: Int64, from recordingId: Int64) {
+        guard let store else { return }
+        var current = Set((try? store.tags(of: recordingId).compactMap(\.id)) ?? [])
+        current.remove(tagId)
+        try? store.setTags(current, on: recordingId)
+        refreshOrganisation()
+    }
+
+    func tags(of recordingId: Int64) -> [Tag] {
+        (try? store?.tags(of: recordingId)) ?? []
+    }
+
+    /// Enregistrements affichés selon la sélection de la barre latérale.
+    var visibleRecordings: [Recording] {
+        switch sidebarSelection {
+        case .folder(let id):
+            return recordings.filter { $0.folderId == id }
+        case .tag(let id):
+            guard let store else { return recordings }
+            let ids = Set(
+                (try? store.database.read { db in
+                    try Int64.fetchAll(
+                        db, sql: "SELECT recordingId FROM recordingTag WHERE tagId = ?",
+                        arguments: [id])
+                }) ?? [])
+            return recordings.filter { ids.contains($0.id ?? -1) }
+        default:
+            return recordings
+        }
+    }
+
+    func recording(id: Int64?) -> Recording? {
+        guard let id else { return nil }
+        return recordings.first { $0.id == id }
+    }
+
+    func delete(recordingIds: [Int64]) {
+        guard let store else { return }
+        for id in recordingIds {
+            do {
+                try store.deleteRecording(id: id, workspace: workspace)
+            } catch {
+                alert = AlertItem(
+                    title: String(localized: "Delete failed"), message: error.localizedDescription)
+            }
+        }
+        if let selection, recordingIds.contains(selection) { self.selection = nil }
+    }
+
+    func rename(recordingId: Int64, title: String) {
+        guard let store, var recording = try? store.recording(id: recordingId) else { return }
+        recording.title = title
+        try? store.update(recording)
+    }
+
+    func updateChannelMode(_ recordingId: Int64?, mode: ChannelMode) {
+        guard let store, let recordingId, var recording = try? store.recording(id: recordingId)
+        else { return }
+        recording.channelMode = mode
+        try? store.update(recording)
+    }
+
+    func discardAudio(recordingId: Int64) {
+        guard let store else { return }
+        try? store.discardAudio(recordingId: recordingId, workspace: workspace)
+    }
+
+    // MARK: - Analyse locale (section 4.10)
+
+    /// Utilise le modele du systeme quand il est disponible, sinon le service externe que
+    /// l'utilisateur a explicitement active.
+    ///
+    /// L'invite est toujours preparee par `IntelligencePrompts` : la voie externe emploie
+    /// ainsi exactement les memes consignes et les memes marqueurs de structure que la voie
+    /// locale, et la reponse suit la langue de la transcription et non celle de l'interface.
+    /// Ces invites ne sont pas des textes d'interface : elles restent en anglais et ne sont
+    /// jamais traduites, faute de quoi les marqueurs traduits ne seraient plus reconnus a
+    /// la lecture de la reponse.
+    private func completeExternally(_ request: IntelligencePrompts.Request) async throws -> String
+    {
+        let configuration = settings.externalIntelligence
+        guard configuration.isEnabled else {
+            throw TranscriberError.modelUnavailable(LocalIntelligence.availability.explanation)
+        }
+        return try await ExternalIntelligence(configuration: configuration).complete(request)
+    }
+
+    func summarize(_ document: DocumentModel) async throws -> String {
+        guard let value = document.document else { return "" }
+        if LocalIntelligence.availability.isAvailable {
+            return try await LocalIntelligence().summarize(value)
+        }
+        return try await completeExternally(
+            IntelligencePrompts.summary(
+                transcript: LocalIntelligence().transcriptText(value),
+                language: value.recording.language))
+    }
+
+    func digest(_ document: DocumentModel) async throws -> LocalIntelligence.MeetingDigest {
+        guard let value = document.document else { return .init() }
+        if LocalIntelligence.availability.isAvailable {
+            return try await LocalIntelligence().digest(value)
+        }
+        let answer = try await completeExternally(
+            IntelligencePrompts.digest(
+                transcript: LocalIntelligence().transcriptText(value),
+                language: value.recording.language))
+        return LocalIntelligence.parseDigest(answer)
+    }
+
+    func answer(question: String, in document: DocumentModel) async throws -> String {
+        guard let value = document.document else { return "" }
+        if LocalIntelligence.availability.isAvailable {
+            return try await LocalIntelligence().answer(question: question, in: value)
+        }
+        // Pas de langue imposee ici, exactement comme la voie locale : une question est un
+        // echange avec l'utilisateur, pas un document tire de la transcription.
+        return try await completeExternally(
+            IntelligencePrompts.answer(
+                question: question, transcript: LocalIntelligence().transcriptText(value)))
+    }
+
+    // MARK: - Reglages avances
+
+    /// VOX-06 : effet du seuil de similarite sur le fichier selectionne.
+    func previewSimilarity() -> VoiceLibrary.ThresholdPreview? {
+        guard let library = voiceLibrary, let id = selection else { return nil }
+        return try? library.preview(recordingId: id, threshold: Float(settings.similarityThreshold))
+    }
+
+    func addScript(_ script: PostProcessingScript) {
+        settings.postProcessingScripts.append(script)
+    }
+
+    func removeScript(_ script: PostProcessingScript) {
+        settings.postProcessingScripts.removeAll { $0.id == script.id }
+    }
+
+    func setScript(_ script: PostProcessingScript, enabled: Bool) {
+        guard let index = settings.postProcessingScripts.firstIndex(where: { $0.id == script.id })
+        else { return }
+        settings.postProcessingScripts[index].isEnabled = enabled
+    }
+
+    /// PRI-03 : suppression des audios anciens, transcriptions conservees.
+    func purgeOldAudio() -> String {
+        guard let store, settings.purgeAudioAfterDays > 0 else {
+            return String(localized: "No retention period is set.")
+        }
+        do {
+            let count = try store.purgeAudio(
+                olderThan: settings.purgeAudioAfterDays, workspace: workspace)
+            return String(localized: "Audio files deleted: \(count). Transcripts were kept.")
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// SET-02 : deplacement de l'archive complete.
+    func moveWorkspace(to newRoot: URL) -> String {
+        let previous = workspace
+        do {
+            let moved = try previous.move(to: newRoot)
+            settings.workspacePath = moved.root.path
+            restart(with: moved, previous: previous)
+            return String(localized: "Workspace moved to \(moved.root.path).")
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// EDI-05 : pedale de transcription.
+    func configurePedal() {
+        pedal?.stop()
+        pedal = nil
+        guard settings.pedalEnabled else { return }
+        let controller = FootPedalController(mapping: settings.pedalMapping) { [weak self] action, pressed in
+            guard pressed else { return }
+            Task { @MainActor in
+                switch action {
+                case .play: self?.playbackCommand = .toggle
+                case .pause: self?.playbackCommand = .toggle
+                case .rewind: self?.playbackCommand = .skip(-3)
+                case .forward: self?.playbackCommand = .skip(3)
+                }
+            }
+        }
+        controller.start()
+        pedal = controller
+    }
+
+    private func restart(with newWorkspace: Workspace, previous: Workspace) {
+        observationTask?.cancel()
+        queueTask?.cancel()
+        workspace = newWorkspace
+        start()
+        if let store { try? newWorkspace.repointRecordings(store, from: previous) }
+    }
+
+    // MARK: - Export par lot (EXP-12)
+
+    /// Exporte les enregistrements donnes dans un dossier, un fichier par transcription.
+    func exportBatch(
+        recordingIds: [Int64], format: ExportFormat, options: ExportOptions = .default,
+        template: TemplateExporter.Template? = nil, to directory: URL
+    ) -> String {
+        guard let store else { return "" }
+        let documents = recordingIds.compactMap { try? store.loadDocument(recordingId: $0) }
+            .compactMap { $0 }
+        guard !documents.isEmpty else { return String(localized: "No transcripts to export.") }
+        do {
+            let urls = try TranscriptExporter.exportBatch(
+                documents, format: format, options: options, to: directory, template: template)
+            return String(localized: "Files exported: \(urls.count).")
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Ouvre un selecteur de dossier puis exporte la selection courante.
+    func exportVisibleRecordings(format: ExportFormat) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = String(localized: "Export Here")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let ids = visibleRecordings.filter { $0.status == .done }.compactMap(\.id)
+        let message = exportBatch(recordingIds: ids, format: format, to: url)
+        alert = AlertItem(title: String(localized: "Batch Export"), message: message)
+    }
+
+    // MARK: - Enregistrement depuis la barre des menus (REC-06, REC-08)
+
+    private(set) var isMenuBarRecording = false
+    private(set) var menuBarElapsed: Double = 0
+    private var menuBarSession: RecordingSession?
+    private var menuBarTimer: Task<Void, Never>?
+    private var microphoneMonitor: MicrophoneActivityMonitor?
+
+    func startMenuBarRecording(sources: CaptureSources) async {
+        guard !isMenuBarRecording else { return }
+        // Meme nom par defaut que la fenetre d'enregistrement : horodatage fige, sans
+        // convention de langue ni calendrier local, et nom de fichier assaini.
+        let destination = workspace.recordingsDirectory
+            .appendingPathComponent(RecordingNaming.defaultFileName() + ".wav")
+
+        let session = RecordingSession(destination: destination, sources: sources)
+        do {
+            try await session.start()
+            menuBarSession = session
+            isMenuBarRecording = true
+            let started = Date()
+            menuBarTimer = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    self?.menuBarElapsed = Date().timeIntervalSince(started)
+                }
+            }
+        } catch {
+            alert = AlertItem(
+                title: String(localized: "Recording failed"), message: error.localizedDescription)
+        }
+    }
+
+    func stopMenuBarRecording() async {
+        guard let session = menuBarSession else { return }
+        menuBarTimer?.cancel()
+        isMenuBarRecording = false
+        menuBarElapsed = 0
+        menuBarSession = nil
+        if let result = try? await session.stop() { importRecording(result) }
+    }
+
+    /// REC-06 · Surveille l'usage du micro par une autre application.
+    func setAutomaticCallRecording(_ enabled: Bool) {
+        settings.automaticCallRecording = enabled
+        microphoneMonitor?.stop()
+        microphoneMonitor = nil
+        guard enabled else { return }
+        let monitor = MicrophoneActivityMonitor { [weak self] inUse in
+            Task { @MainActor in
+                guard let self else { return }
+                if inUse, !self.isMenuBarRecording {
+                    await self.startMenuBarRecording(sources: .both)
+                } else if !inUse, self.isMenuBarRecording {
+                    await self.stopMenuBarRecording()
+                }
+            }
+        }
+        monitor.start()
+        microphoneMonitor = monitor
+    }
+
+    // MARK: - Recherche
+
+    func runSearch() {
+        searchTask?.cancel()
+        let query = searchText
+        guard let store, query.trimmingCharacters(in: .whitespaces).count >= 2 else {
+            searchResults = []
+            return
+        }
+        isSearching = true
+        searchTask = Task {
+            let results = (try? store.search(query)) ?? []
+            guard !Task.isCancelled else { return }
+            self.searchResults = results
+            self.isSearching = false
+        }
+    }
+
+    func search(filters: SearchFilters) -> [SearchHit] {
+        guard let store else { return [] }
+        return (try? store.search(filters: filters)) ?? []
+    }
+
+    func filterOptions() -> (languages: [String], speakers: [String]) {
+        (try? store?.filterOptions()) ?? ([], [])
+    }
+
+    func semanticSearch(_ query: String) throws -> [SemanticIndex.Result] {
+        guard let store else { return [] }
+        return try SemanticIndex(store: store).search(query, language: settings.resolvedLanguage)
+    }
+
+    /// Construit l'index sémantique de tous les enregistrements terminés.
+    func buildSemanticIndex() async -> String {
+        guard let store else { return "" }
+        let index = SemanticIndex(store: store)
+        var total = 0
+        var failures = 0
+        for recording in recordings where recording.status == .done {
+            guard let id = recording.id else { continue }
+            do {
+                total += try index.index(recordingId: id)
+            } catch {
+                failures += 1
+            }
+        }
+        if failures > 0 {
+            return String(
+                localized:
+                    "Passages indexed: \(total). Files in an unsupported language: \(failures)."
+            )
+        }
+        return String(localized: "Passages indexed: \(total).")
+    }
+
+    func open(hit: SearchHit) {
+        selection = hit.recordingId
+        pendingSeek = (hit.recordingId, hit.start)
+    }
+
+    // MARK: - Surveillance de dossier (IMP-07)
+
+    func startWatchingIfNeeded() {
+        folderWatcher?.stop()
+        folderWatcher = nil
+        guard let path = settings.watchedFolderPath, !path.isEmpty else { return }
+        let watcher = FolderWatcher(url: URL(fileURLWithPath: path)) { [weak self] urls in
+            Task { @MainActor in self?.importFiles(urls) }
+        }
+        do {
+            try watcher.start()
+            folderWatcher = watcher
+        } catch {
+            alert = AlertItem(
+                title: String(localized: "Folder watching failed"),
+                message: error.localizedDescription)
+        }
+    }
+
+    // MARK: - Notifications (UI-05)
+
+    /// Notification de fin de traitement. Aucune autorisation n'est sollicitée ici :
+    /// si l'utilisateur ne l'a pas encore accordée depuis les réglages, on ne notifie pas.
+    private func notifyCompletion(_ item: JobItem) {
+        guard settings.notifyOnCompletion else { return }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized else { return }
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Transcription complete")
+            content.body = item.title
+            let request = UNNotificationRequest(
+                identifier: UUID().uuidString, content: content, trigger: nil)
+            center.add(request)
+        }
+    }
+
+    func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+}

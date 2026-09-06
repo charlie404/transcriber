@@ -1,0 +1,186 @@
+/* Transcriber, chaînes du cœur métier. Fichier produit, ne pas modifier à la main. */
+
+/* Audio/AudioEnhancement.swift */
+"audio.invalidFormat" = "format invalide";
+
+/* Audio/AudioNormalizer.swift */
+"audio.bufferUnavailable" = "tampon indisponible";
+"audio.channelMissing" = "canal %d absent du fichier";
+"audio.incompleteExtraction" = "extraction incomplète (%.1f s sur %.1f s attendues)";
+"audio.invalidOutputFormat" = "format de sortie invalide";
+"audio.readFailed" = "lecture refusée";
+"audio.readInterrupted" = "lecture interrompue";
+"audio.unreadableMultichannelFormat" = "format multicanal illisible";
+"audio.unreadableTrack" = "piste audio illisible";
+
+/* Audio/FFmpegTool.swift */
+"audio.ffmpegMissing" = "FFmpeg est requis pour lire %@ mais n'a pas été trouvé.";
+
+/* Audio/MediaInspector.swift */
+"audio.trackChannels" = "%d ch";
+
+/* Audio/SpeechCompactor.swift */
+"model.vad.unavailable" = "détecteur de parole (%@)";
+
+/* Automation/PostProcessingScript.swift */
+"script.notExecutable" = "fichier non exécutable : %@";
+"script.timedOut" = "Le script a dépassé %lld secondes et a été arrêté.";
+
+/* Automation/StreamImporter.swift */
+"import.stream.defaultTitle" = "Média importé";
+"import.stream.installationHint" = "Installez yt-dlp (par exemple avec « brew install yt-dlp ») pour importer depuis une adresse en ligne.";
+"import.stream.noAudioFile" = "aucun fichier audio récupéré";
+"import.stream.unexpectedResponse" = "réponse inattendue du téléchargeur";
+
+/* Database/LibraryOrganisation.swift */
+"library.chapterTitle" = "Chapitre %d";
+"library.folderCycle" = "un dossier ne peut pas contenir son parent";
+
+/* Engines/ModelCatalog.swift */
+"model.diarizer.details" = "Segmentation, empreintes vocales et regroupement VBx. Le moteur de diarisation par défaut.";
+"model.parakeet.details" = "25 langues européennes dont le français. Ponctuation, majuscules et horodatage au mot. N'hallucine pratiquement pas sur les silences.";
+"model.parakeet110m.details" = "Modèle léger : téléchargement rapide et traitement plus véloce, au prix d'un peu de précision.";
+"model.parakeetV2.details" = "Version anglophone, plus rapide sur de l'anglais pur.";
+"model.vad.details" = "Détection de parole : permet de retirer les silences avant la transcription pour aller plus vite.";
+
+/* Engines/ModelComparison.swift */
+"error.missingNormalizedAudio" = "l'audio normalisé est absent : relancez d'abord un traitement complet";
+
+/* Engines/ParakeetEngine.swift */
+"model.parakeetJa.name" = "Parakeet TDT 0.6B (japonais)";
+
+/* Export/DocxExporter.swift */
+"export.meta.duration" = "Durée : %@";
+"export.meta.language" = "Langue : %@";
+"export.meta.speakers" = "Locuteurs : %@";
+
+/* Export/EditorialExporter.swift */
+"export.speakerPrefix" = "%@ : ";
+
+/* Export/PdfExporter.swift */
+"export.pdf.contextUnavailable" = "contexte PDF indisponible";
+"export.pdf.creationFailed" = "création du PDF impossible";
+
+/* Export/TemplateExporter.swift */
+"export.template.meetingMinutes.content" = "# {{title}}\n\n*{{date}} · {{duration}} · {{speakerCount}} participants*\n\n## Participants\n{{#speakers}}\n- **{{name}}** : {{speakingTime}} ({{turnCount}} interventions)\n{{/speakers}}\n\n## Échanges\n{{#segments}}\n**{{speaker}}** ({{start}}) : {{text}}\n{{/segments}}";
+"export.template.meetingMinutes.name" = "Compte rendu de réunion";
+"export.template.quotes.content" = "# Citations : {{title}}\n\n{{#segments}}\n> {{text}}\n> ({{speaker}}, {{start}})\n\n{{/segments}}";
+"export.template.quotes.name" = "Citations pour article";
+"export.template.verbatim.content" = "{{title}}\nDurée : {{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
+"export.template.verbatim.name" = "Verbatim d'audience";
+
+/* Export/TranscriptExporter.swift */
+"export.format.csv" = "CSV (.csv)";
+"export.format.docx" = "Word (.docx)";
+"export.format.fcpxml" = "Final Cut Pro (.fcpxml)";
+"export.format.json" = "JSON complet (.json)";
+"export.format.markdown" = "Markdown (.md)";
+"export.format.pdf" = "PDF (.pdf)";
+"export.format.premiereMarkers" = "Marqueurs Premiere (.txt)";
+"export.format.rttm" = "RTTM (.rttm)";
+"export.format.srt" = "Sous-titres SRT (.srt)";
+"export.format.tsv" = "TSV (.tsv)";
+"export.format.txt" = "Texte brut (.txt)";
+"export.format.vtt" = "Sous-titres WebVTT (.vtt)";
+"export.meta.importedOn" = "Importé le %@";
+"export.meta.model" = "Modèle : %@";
+
+/* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.externalDisabled" = "la connexion à un modèle externe est désactivée";
+"intelligence.error.invalidEndpoint" = "adresse du service invalide";
+"intelligence.error.serviceResponse" = "réponse du service : %@";
+"intelligence.error.unexpectedResponse" = "format de réponse inattendu";
+"intelligence.error.unreadableResponse" = "réponse illisible";
+"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.ollama" = "Ollama (sur votre machine ou votre réseau)";
+"intelligence.provider.openAI" = "OpenAI";
+"intelligence.warning.dataLeavesMac" = "Le contenu des transcriptions sera envoyé à %@. Ces données quittent votre Mac.";
+"intelligence.warning.staysOnMac" = "Le modèle tourne sur votre machine : aucune donnée ne sort.";
+
+/* Intelligence/LocalIntelligence.swift */
+"intelligence.availability.available" = "Le modèle de langue du système est prêt.";
+"intelligence.availability.modelNotReady" = "Le modèle de langue est en cours de téléchargement par le système.";
+"intelligence.availability.notEnabled" = "Activez Apple Intelligence dans les Réglages Système pour utiliser ces fonctions.";
+"intelligence.availability.unavailableOSVersion" = "Ces fonctions demandent une version plus récente de macOS.";
+"intelligence.availability.unsupportedDevice" = "Ce Mac ne prend pas en charge le modèle de langue intégré.";
+
+/* Intelligence/SemanticIndex.swift */
+"search.semanticLanguageUndetermined" = "La langue de cet enregistrement n'a pas pu être déterminée.";
+"search.semanticLanguageUnsupportedFor" = "La recherche par le sens ne prend pas en charge %@.";
+
+/* Model/CoreModels.swift */
+"annotation.bookmark" = "Marque-page";
+"annotation.chapter" = "Chapitre";
+"annotation.comment" = "Commentaire";
+"annotation.highlight" = "Surlignage";
+"channelMode.mixed" = "Mixage";
+"channelMode.separatedSources" = "Sources séparées par canal";
+"speaker.defaultName" = "Locuteur %d";
+
+/* Pipeline/FolderWatcher.swift */
+"pipeline.folderUnreadable" = "dossier illisible : %@";
+
+/* Pipeline/MediaImporter.swift */
+"import.unsupported" = "format non pris en charge";
+
+/* Pipeline/TranscriptionPipeline.swift */
+"pipeline.normalizedAudioMissing" = "l'audio normalisé a été supprimé, réimporter le fichier";
+"pipeline.recordingIdentifier" = "identifiant de l'enregistrement";
+"pipeline.recordingNotFound" = "enregistrement %lld";
+
+/* Recording/AudioDevices.swift */
+"recording.audioEngineUnavailable" = "moteur audio indisponible";
+"recording.inputDeviceDefaultName" = "Entrée %lld";
+"recording.inputDeviceRejected" = "périphérique d'entrée refusé (%d)";
+
+/* Recording/CapturePermissions.swift */
+"permission.microphone.denied" = "Accès au micro refusé. Autorisez Transcriber dans Réglages Système ▸ Confidentialité et sécurité ▸ Microphone.";
+"permission.screen.denied" = "Capture du son système refusée. Autorisez Transcriber dans Réglages Système ▸ Confidentialité et sécurité ▸ Enregistrement de l'écran, puis relancez l'application.";
+
+/* Recording/RecordingSession.swift */
+"channel.generic" = "Voie %d";
+"channel.microphone" = "Micro";
+"channel.system" = "Système";
+"recording.invalidRecordingFormat" = "format d'enregistrement invalide";
+"recording.microphoneConversionFailed" = "conversion du micro impossible";
+"recording.noAudioInput" = "aucune entrée audio disponible";
+"recording.notRecording" = "aucun enregistrement en cours";
+
+/* Recording/SystemAudioCapture.swift */
+"recording.invalidCaptureFormat" = "format de capture invalide";
+"recording.noDisplayForCapture" = "aucun écran disponible pour la capture audio";
+"recording.systemAudioDenied" = "capture système refusée : autorisez l'enregistrement d'écran dans Réglages Système ▸ Confidentialité et sécurité";
+
+/* Speakers/DocumentSearch.swift */
+"error.invalidPattern" = "expression invalide : %@";
+"review.reason.inaudible" = "Passage inaudible";
+"review.reason.lowConfidence" = "Mots peu sûrs";
+"review.reason.overlap" = "Voix superposées";
+"review.reason.uncertainSpeaker" = "Locuteur incertain";
+
+/* Speakers/SpeakerOperations.swift */
+"error.noSegmentSelected" = "aucun segment sélectionné";
+"error.noSpeakerToMerge" = "aucun locuteur à fusionner";
+"error.segmentMergeFailed" = "fusion impossible";
+"error.selectAtLeastTwoSegments" = "sélectionner au moins deux segments";
+"error.speakerCreationFailed" = "création du locuteur impossible";
+"error.splitPointOutsideSegment" = "point de coupe hors du segment";
+"error.subject.segment" = "segment %lld";
+"error.subject.segments" = "segments";
+"error.subject.speaker" = "locuteur %lld";
+
+/* Speakers/VoiceLibrary.swift */
+"error.subject.speakerOrPerson" = "locuteur ou personne";
+
+/* Support/TranscriberError.swift */
+"error.audioDecoding" = "Lecture audio impossible : %@";
+"error.cancelled" = "Traitement annulé";
+"error.engineFailure" = "Échec du moteur : %@";
+"error.invalidOperation" = "Opération impossible : %@";
+"error.modelUnavailable" = "Modèle indisponible : %@";
+"error.noAudioTrack" = "Aucune piste audio dans %@";
+"error.notFound" = "Introuvable : %@";
+"error.unsupportedFile" = "Format non pris en charge : %@";
+
+/* Support/Workspace.swift */
+"error.libraryAlreadyExists" = "une bibliothèque existe déjà à cet emplacement";

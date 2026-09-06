@@ -1,0 +1,186 @@
+/* Transcriber, chaînes du cœur métier. Fichier produit, ne pas modifier à la main. */
+
+/* Audio/AudioEnhancement.swift */
+"audio.invalidFormat" = "ongeldig formaat";
+
+/* Audio/AudioNormalizer.swift */
+"audio.bufferUnavailable" = "buffer niet beschikbaar";
+"audio.channelMissing" = "kanaal %d ontbreekt in het bestand";
+"audio.incompleteExtraction" = "onvolledige extractie (%.1f s van de verwachte %.1f s)";
+"audio.invalidOutputFormat" = "ongeldig uitvoerformaat";
+"audio.readFailed" = "kon niet beginnen met lezen";
+"audio.readInterrupted" = "lezen onderbroken";
+"audio.unreadableMultichannelFormat" = "onleesbaar meerkanaalsformaat";
+"audio.unreadableTrack" = "onleesbaar audiospoor";
+
+/* Audio/FFmpegTool.swift */
+"audio.ffmpegMissing" = "FFmpeg is vereist om %@ te lezen, maar is niet gevonden.";
+
+/* Audio/MediaInspector.swift */
+"audio.trackChannels" = "%d kan.";
+
+/* Audio/SpeechCompactor.swift */
+"model.vad.unavailable" = "spraakdetector (%@)";
+
+/* Automation/PostProcessingScript.swift */
+"script.notExecutable" = "Bestand is niet uitvoerbaar: %@";
+"script.timedOut" = "Het script duurde langer dan %lld seconden en is gestopt.";
+
+/* Automation/StreamImporter.swift */
+"import.stream.defaultTitle" = "Geïmporteerde media";
+"import.stream.installationHint" = "Installeer yt-dlp (voer bijvoorbeeld “brew install yt-dlp” uit) om te importeren vanaf een webadres.";
+"import.stream.noAudioFile" = "er is geen audiobestand opgehaald";
+"import.stream.unexpectedResponse" = "onverwacht antwoord van het downloadprogramma";
+
+/* Database/LibraryOrganisation.swift */
+"library.chapterTitle" = "Hoofdstuk %d";
+"library.folderCycle" = "Een map kan zijn eigen bovenliggende map niet bevatten";
+
+/* Engines/ModelCatalog.swift */
+"model.diarizer.details" = "Segmentatie, stemafdrukken en VBx-clustering. De standaard diarisatie-engine.";
+"model.parakeet.details" = "25 Europese talen, waaronder Nederlands. Ingebouwde interpunctie, hoofdlettergebruik en tijdstempels per woord. Hallucineert vrijwel nooit bij stiltes.";
+"model.parakeet110m.details" = "Licht model: snelle download en snellere verwerking, met een klein verlies aan nauwkeurigheid.";
+"model.parakeetV2.details" = "Engelstalige versie, sneller bij puur Engels.";
+"model.vad.details" = "Spraakdetectie: stiltes kunnen vóór de transcriptie worden overgeslagen, voor een snellere verwerking.";
+
+/* Engines/ModelComparison.swift */
+"error.missingNormalizedAudio" = "de genormaliseerde audio ontbreekt, voer eerst een volledige verwerking uit";
+
+/* Engines/ParakeetEngine.swift */
+"model.parakeetJa.name" = "Parakeet TDT 0.6B (Japans)";
+
+/* Export/DocxExporter.swift */
+"export.meta.duration" = "Duur: %@";
+"export.meta.language" = "Taal: %@";
+"export.meta.speakers" = "Sprekers: %@";
+
+/* Export/EditorialExporter.swift */
+"export.speakerPrefix" = "%@: ";
+
+/* Export/PdfExporter.swift */
+"export.pdf.contextUnavailable" = "PDF-tekencontext niet beschikbaar";
+"export.pdf.creationFailed" = "kan het PDF-bestand niet aanmaken";
+
+/* Export/TemplateExporter.swift */
+"export.template.meetingMinutes.content" = "# {{title}}\n\n*{{date}} · {{duration}} · {{speakerCount}} deelnemers*\n\n## Deelnemers\n{{#speakers}}\n- **{{name}}**: {{speakingTime}} ({{turnCount}} beurten)\n{{/speakers}}\n\n## Bespreking\n{{#segments}}\n**{{speaker}}** ({{start}}): {{text}}\n{{/segments}}";
+"export.template.meetingMinutes.name" = "Vergaderverslag";
+"export.template.quotes.content" = "# Citaten: {{title}}\n\n{{#segments}}\n> {{text}}\n> ({{speaker}}, {{start}})\n\n{{/segments}}";
+"export.template.quotes.name" = "Citaten voor artikel";
+"export.template.verbatim.content" = "{{title}}\nDuur: {{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
+"export.template.verbatim.name" = "Zittingsverslag";
+
+/* Export/TranscriptExporter.swift */
+"export.format.csv" = "CSV (.csv)";
+"export.format.docx" = "Word (.docx)";
+"export.format.fcpxml" = "Final Cut Pro (.fcpxml)";
+"export.format.json" = "Volledige JSON (.json)";
+"export.format.markdown" = "Markdown (.md)";
+"export.format.pdf" = "PDF (.pdf)";
+"export.format.premiereMarkers" = "Premiere-markeerpunten (.txt)";
+"export.format.rttm" = "RTTM (.rttm)";
+"export.format.srt" = "SRT-ondertitels (.srt)";
+"export.format.tsv" = "TSV (.tsv)";
+"export.format.txt" = "Platte tekst (.txt)";
+"export.format.vtt" = "WebVTT-ondertitels (.vtt)";
+"export.meta.importedOn" = "Geïmporteerd op %@";
+"export.meta.model" = "Model: %@";
+
+/* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.externalDisabled" = "de verbinding met een extern model is uitgeschakeld";
+"intelligence.error.invalidEndpoint" = "ongeldig adres van de dienst";
+"intelligence.error.serviceResponse" = "antwoord van de dienst: %@";
+"intelligence.error.unexpectedResponse" = "onverwacht formaat van het antwoord";
+"intelligence.error.unreadableResponse" = "onleesbaar antwoord";
+"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.ollama" = "Ollama (op je Mac of je netwerk)";
+"intelligence.provider.openAI" = "OpenAI";
+"intelligence.warning.dataLeavesMac" = "De inhoud van transcripten wordt naar %@ verstuurd. Deze gegevens verlaten je Mac.";
+"intelligence.warning.staysOnMac" = "Het model draait op je Mac. Er worden geen gegevens verstuurd.";
+
+/* Intelligence/LocalIntelligence.swift */
+"intelligence.availability.available" = "Het systeemtaalmodel is gereed.";
+"intelligence.availability.modelNotReady" = "Het systeem downloadt het taalmodel.";
+"intelligence.availability.notEnabled" = "Schakel Apple Intelligence in via Systeeminstellingen om deze functies te gebruiken.";
+"intelligence.availability.unavailableOSVersion" = "Voor deze functies is een nieuwere versie van macOS vereist.";
+"intelligence.availability.unsupportedDevice" = "Deze Mac ondersteunt het ingebouwde taalmodel niet.";
+
+/* Intelligence/SemanticIndex.swift */
+"search.semanticLanguageUndetermined" = "De taal van deze opname kon niet worden bepaald.";
+"search.semanticLanguageUnsupportedFor" = "Semantisch zoeken ondersteunt %@ niet.";
+
+/* Model/CoreModels.swift */
+"annotation.bookmark" = "Bladwijzer";
+"annotation.chapter" = "Hoofdstuk";
+"annotation.comment" = "Opmerking";
+"annotation.highlight" = "Markering";
+"channelMode.mixed" = "Gemengd";
+"channelMode.separatedSources" = "Aparte bronnen per kanaal";
+"speaker.defaultName" = "Spreker %d";
+
+/* Pipeline/FolderWatcher.swift */
+"pipeline.folderUnreadable" = "Onleesbare map: %@";
+
+/* Pipeline/MediaImporter.swift */
+"import.unsupported" = "niet-ondersteund formaat";
+
+/* Pipeline/TranscriptionPipeline.swift */
+"pipeline.normalizedAudioMissing" = "De genormaliseerde audio is verwijderd. Importeer het bestand opnieuw.";
+"pipeline.recordingIdentifier" = "identificatie van de opname";
+"pipeline.recordingNotFound" = "opname %lld";
+
+/* Recording/AudioDevices.swift */
+"recording.audioEngineUnavailable" = "Audio-engine niet beschikbaar";
+"recording.inputDeviceDefaultName" = "Ingang %lld";
+"recording.inputDeviceRejected" = "Invoerapparaat geweigerd (%d)";
+
+/* Recording/CapturePermissions.swift */
+"permission.microphone.denied" = "Toegang tot de microfoon is geweigerd. Sta Transcriber toe via Systeeminstellingen ▸ Privacy en beveiliging ▸ Microfoon.";
+"permission.screen.denied" = "Opname van systeemaudio geweigerd. Sta Transcriber toe via Systeeminstellingen ▸ Privacy en beveiliging ▸ Schermopname en start de app daarna opnieuw.";
+
+/* Recording/RecordingSession.swift */
+"channel.generic" = "Kanaal %d";
+"channel.microphone" = "Microfoon";
+"channel.system" = "Systeem";
+"recording.invalidRecordingFormat" = "Ongeldig opnameformaat";
+"recording.microphoneConversionFailed" = "Kan het microfoonsignaal niet converteren";
+"recording.noAudioInput" = "Geen audio-invoer beschikbaar";
+"recording.notRecording" = "Geen opname bezig";
+
+/* Recording/SystemAudioCapture.swift */
+"recording.invalidCaptureFormat" = "Ongeldig formaat voor het vastleggen van audio";
+"recording.noDisplayForCapture" = "Geen scherm beschikbaar voor het vastleggen van audio";
+"recording.systemAudioDenied" = "Opname van systeemaudio geweigerd. Sta schermopname toe via Systeeminstellingen ▸ Privacy en beveiliging.";
+
+/* Speakers/DocumentSearch.swift */
+"error.invalidPattern" = "ongeldige expressie: %@";
+"review.reason.inaudible" = "Onverstaanbare passage";
+"review.reason.lowConfidence" = "Onzekere woorden";
+"review.reason.overlap" = "Overlappende stemmen";
+"review.reason.uncertainSpeaker" = "Onzekere sprekertoewijzing";
+
+/* Speakers/SpeakerOperations.swift */
+"error.noSegmentSelected" = "geen segment geselecteerd";
+"error.noSpeakerToMerge" = "geen spreker om samen te voegen";
+"error.segmentMergeFailed" = "de segmenten konden niet worden samengevoegd";
+"error.selectAtLeastTwoSegments" = "selecteer minstens twee segmenten";
+"error.speakerCreationFailed" = "de spreker kon niet worden aangemaakt";
+"error.splitPointOutsideSegment" = "het splitspunt ligt buiten het segment";
+"error.subject.segment" = "segment %lld";
+"error.subject.segments" = "segmenten";
+"error.subject.speaker" = "spreker %lld";
+
+/* Speakers/VoiceLibrary.swift */
+"error.subject.speakerOrPerson" = "spreker of persoon";
+
+/* Support/TranscriberError.swift */
+"error.audioDecoding" = "Kan audio niet lezen: %@";
+"error.cancelled" = "Verwerking geannuleerd";
+"error.engineFailure" = "Fout in de engine: %@";
+"error.invalidOperation" = "Bewerking niet mogelijk: %@";
+"error.modelUnavailable" = "Model niet beschikbaar: %@";
+"error.noAudioTrack" = "Geen audiospoor in %@";
+"error.notFound" = "Niet gevonden: %@";
+"error.unsupportedFile" = "Niet-ondersteund formaat: %@";
+
+/* Support/Workspace.swift */
+"error.libraryAlreadyExists" = "er bestaat al een bibliotheek op deze locatie";

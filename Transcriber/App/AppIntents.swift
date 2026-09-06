@@ -1,0 +1,198 @@
+import AppIntents
+import Foundation
+import SwiftUI
+import TranscriberCore
+
+/// Actions Raccourcis (AUT-03) et service macOS (IMP-11).
+///
+/// Chaque action reste locale : elle passe par le même cœur que l'application et n'ouvre
+/// aucune connexion.
+
+@available(macOS 14.0, *)
+struct TranscribeFileIntent: AppIntent {
+
+    static let title: LocalizedStringResource = "Transcribe a File"
+    static let description = IntentDescription(
+        "Transcribes an audio or video file and identifies the speakers, entirely on your Mac.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "File")
+    var file: IntentFile
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        guard let url = file.fileURL else {
+            throw IntentError.message(String(localized: "The file could not be read."))
+        }
+        let bridge = IntentBridge.shared
+        let recording = try bridge.importAndQueue(url: url)
+        return .result(value: recording.title)
+    }
+}
+
+@available(macOS 14.0, *)
+struct SearchTranscriptsIntent: AppIntent {
+
+    static let title: LocalizedStringResource = "Search Transcripts"
+    static let description = IntentDescription(
+        "Searches for a word or phrase in all local transcripts.")
+
+    @Parameter(title: "Search")
+    var query: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<[String]> {
+        let hits = try IntentBridge.shared.search(query)
+        return .result(
+            value: hits.prefix(20).map { hit in
+                let time = TranscriptExporter.timecode(hit.start, includeMilliseconds: false)
+                return
+                    "\(hit.recordingTitle) · \(time) · \(hit.speakerName ?? String(localized: "Unknown Speaker")) : \(hit.snippet)"
+            })
+    }
+}
+
+@available(macOS 14.0, *)
+struct ExportTranscriptIntent: AppIntent {
+
+    static let title: LocalizedStringResource = "Export a Transcript"
+    static let description = IntentDescription(
+        "Returns the text of a transcript that has already been produced.")
+
+    @Parameter(title: "Recording Title")
+    var title: String
+
+    @Parameter(title: "Format", default: .markdown)
+    var format: ExportFormatAppEnum
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let text = try IntentBridge.shared.export(title: title, format: format.exportFormat)
+        return .result(value: text)
+    }
+}
+
+@available(macOS 14.0, *)
+enum ExportFormatAppEnum: String, AppEnum {
+    case text, markdown, json, srt, vtt
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Format")
+    static let caseDisplayRepresentations: [ExportFormatAppEnum: DisplayRepresentation] = [
+        .text: DisplayRepresentation(
+            title: LocalizedStringResource(
+                "exportFormat.text", defaultValue: "Text",
+                comment: "Shortcuts export format: plain text (.txt), listed next to Markdown, JSON, SRT and WebVTT. It names a file format, not the Text settings tab.")),
+        .markdown: "Markdown", .json: "JSON", .srt: "SRT", .vtt: "WebVTT",
+    ]
+
+    var exportFormat: ExportFormat {
+        switch self {
+        case .text: return .txt
+        case .markdown: return .markdown
+        case .json: return .json
+        case .srt: return .srt
+        case .vtt: return .vtt
+        }
+    }
+}
+
+enum IntentError: Error, CustomLocalizedStringResourceConvertible {
+    case message(String)
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .message(let text): return LocalizedStringResource(stringLiteral: text)
+        }
+    }
+}
+
+@available(macOS 14.0, *)
+struct TranscriberShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: TranscribeFileIntent(),
+            phrases: ["Transcribe with \(.applicationName)"],
+            shortTitle: "Transcribe",
+            systemImageName: "waveform")
+        AppShortcut(
+            intent: SearchTranscriptsIntent(),
+            phrases: ["Search in \(.applicationName)"],
+            shortTitle: "Search",
+            systemImageName: "magnifyingglass")
+    }
+}
+
+/// Point d'entrée partagé entre les actions Raccourcis et le service du Finder.
+@MainActor
+final class IntentBridge {
+
+    static let shared = IntentBridge()
+
+    /// Renseigné au démarrage de l'application.
+    weak var model: AppModel?
+
+    @discardableResult
+    func importAndQueue(url: URL) throws -> Recording {
+        guard let model, let store = model.store else {
+            throw IntentError.message(String(localized: "The app is not ready."))
+        }
+        guard MediaFormats.isSupported(url) else {
+            throw IntentError.message(
+                String(localized: "Unsupported format: \(url.lastPathComponent)"))
+        }
+        var recording = Recording(
+            sourcePath: url.path,
+            title: url.deletingPathExtension().lastPathComponent,
+            mediaKind: MediaFormats.kind(for: url) ?? .audio,
+            fileFormat: url.pathExtension.lowercased())
+        recording = try store.insert(recording)
+        model.enqueue(recording)
+        model.selection = recording.id
+        return recording
+    }
+
+    func search(_ query: String) throws -> [SearchHit] {
+        guard let store = model?.store else {
+            throw IntentError.message(String(localized: "The app is not ready."))
+        }
+        return try store.search(query)
+    }
+
+    func export(title: String, format: ExportFormat) throws -> String {
+        guard let store = model?.store else {
+            throw IntentError.message(String(localized: "The app is not ready."))
+        }
+        let recordings = try store.allRecordings()
+        guard
+            let recording = recordings.first(where: {
+                $0.title.localizedCaseInsensitiveContains(title)
+            }), let id = recording.id, let document = try store.loadDocument(recordingId: id)
+        else {
+            throw IntentError.message(String(localized: "No transcript matches “\(title)”."))
+        }
+        return String(
+            decoding: try TranscriptExporter.render(document, format: format), as: UTF8.self)
+    }
+}
+
+/// IMP-10 et IMP-11 · Service macOS : « Transcrire avec Transcriber » apparaît dans le menu
+/// contextuel du Finder et dans le menu Services de toutes les applications.
+final class TranscriberService: NSObject {
+
+    @objc
+    func transcribeFiles(
+        _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString>
+    ) {
+        let urls =
+            (pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+        let supported = MediaImporter.expand(urls)
+        guard !supported.isEmpty else {
+            error.pointee = String(localized: "No supported audio or video file.") as NSString
+            return
+        }
+        Task { @MainActor in
+            NSApp.activate(ignoringOtherApps: true)
+            IntentBridge.shared.model?.importFiles(supported)
+        }
+    }
+}

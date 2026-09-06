@@ -1,0 +1,283 @@
+import Foundation
+import Observation
+import SwiftUI
+import TranscriberCore
+
+/// État de l'éditeur pour un enregistrement : document observé, sélection, corrections.
+@MainActor
+@Observable
+final class DocumentModel {
+
+    let recordingId: Int64
+    private let store: LibraryStore
+    private let operations: SpeakerOperations
+    private let library: VoiceLibrary
+    /// Rechercher-remplacer sur le document courant (EDI-07).
+    let search: DocumentSearch
+
+    private(set) var document: TranscriptDocument?
+    private(set) var statistics: [SpeakerStatistics] = []
+    private(set) var waveform: [Float] = []
+    private(set) var annotations: [Annotation] = []
+    var selectedSegmentIds: Set<Int64> = []
+    var lastError: String?
+
+    private var observationTask: Task<Void, Never>?
+
+    init(recordingId: Int64, store: LibraryStore, similarityThreshold: Float) {
+        self.recordingId = recordingId
+        self.store = store
+        self.operations = SpeakerOperations(store: store)
+        self.library = VoiceLibrary(store: store, similarityThreshold: similarityThreshold)
+        self.search = DocumentSearch(store: store)
+        observe()
+    }
+
+    private func observe() {
+        observationTask?.cancel()
+        observationTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                for try await value in store.observeDocument(recordingId: recordingId) {
+                    self.document = value
+                    self.statistics = (try? self.store.statistics(recordingId: self.recordingId)) ?? []
+                    self.annotations =
+                        (try? self.store.annotations(recordingId: self.recordingId)) ?? []
+                    self.loadWaveformIfNeeded()
+                }
+            } catch {
+                self.lastError = error.localizedDescription
+            }
+        }
+    }
+
+    private func loadWaveformIfNeeded() {
+        guard waveform.isEmpty,
+            let path = document?.recording.normalizedAudioPath
+        else { return }
+        let peaksURL = URL(fileURLWithPath: path).deletingPathExtension()
+            .appendingPathExtension("peaks")
+        let values = AudioNormalizer.loadWaveform(at: peaksURL)
+        if !values.isEmpty { waveform = values }
+    }
+
+    // MARK: - Accès
+
+    var segments: [Segment] { document?.segments ?? [] }
+    var speakers: [Speaker] { document?.speakers ?? [] }
+
+    func words(of segment: Segment) -> [Word] {
+        guard let id = segment.id else { return [] }
+        return document?.words[id] ?? []
+    }
+
+    func speaker(id: Int64?) -> Speaker? { document?.speaker(id: id) }
+
+    /// Segment lu à un instant donné, pour le défilement automatique.
+    func segment(at time: Double) -> Segment? {
+        segments.last { $0.start <= time } ?? segments.first
+    }
+
+    /// Mot lu à un instant donné (EDI-02).
+    func word(at time: Double, in segment: Segment) -> Word? {
+        words(of: segment).last { $0.start <= time }
+    }
+
+    var chapters: [Annotation] { annotations.filter { $0.kind == .chapter } }
+    var marks: [Annotation] { annotations.filter { $0.kind != .chapter } }
+
+    // MARK: - Reperes et chapitres (EDI-08, EDI-09)
+
+    @discardableResult
+    func addAnnotation(kind: AnnotationKind, at time: Double, text: String = "") -> Annotation? {
+        do {
+            let created = try store.addAnnotation(
+                Annotation(recordingId: recordingId, kind: kind, start: time, text: text))
+            reloadAnnotations()
+            return created
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
+    func updateAnnotation(_ annotation: Annotation, text: String) {
+        var value = annotation
+        value.text = text
+        try? store.updateAnnotation(value)
+        reloadAnnotations()
+    }
+
+    func deleteAnnotation(_ annotation: Annotation) {
+        guard let id = annotation.id else { return }
+        try? store.deleteAnnotation(id: id)
+        reloadAnnotations()
+    }
+
+    func generateChapters() {
+        do {
+            _ = try store.generateChapters(recordingId: recordingId)
+            reloadAnnotations()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func clearChapters() {
+        for chapter in chapters { deleteAnnotation(chapter) }
+    }
+
+    private func reloadAnnotations() {
+        annotations = (try? store.annotations(recordingId: recordingId)) ?? []
+    }
+
+    // MARK: - Corrections de diarisation
+
+    private func perform(
+        _ name: String, undoManager: UndoManager?,
+        action: () throws -> SpeakerOperations.UndoToken
+    ) {
+        do {
+            let token = try action()
+            undoManager?.setActionName(name)
+            undoManager?.registerUndo(withTarget: self) { target in
+                MainActor.assumeIsolated {
+                    target.revert(token, name: name, undoManager: undoManager)
+                }
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func revert(
+        _ token: SpeakerOperations.UndoToken, name: String, undoManager: UndoManager?
+    ) {
+        do {
+            try operations.revert(token)
+            // On ne peut pas rejouer l'opération sans refaire le calcul : on réinscrit
+            // simplement l'inverse pour permettre un aller-retour cohérent.
+            undoManager?.setActionName(name)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// DIA-05
+    func rename(speakerId: Int64, to name: String, undoManager: UndoManager?) {
+        perform(String(localized: "Rename Speaker"), undoManager: undoManager) {
+            try operations.rename(speakerId: speakerId, to: name)
+        }
+    }
+
+    /// DIA-06
+    func merge(speakerIds: [Int64], into survivor: Int64, undoManager: UndoManager?) {
+        perform(String(localized: "Merge Speakers"), undoManager: undoManager) {
+            try operations.merge(speakerIds: speakerIds, into: survivor)
+        }
+    }
+
+    /// DIA-07
+    func splitSpeaker(speakerId: Int64, segmentIds: [Int64], undoManager: UndoManager?) {
+        perform(String(localized: "Split Speaker"), undoManager: undoManager) {
+            try operations.split(speakerId: speakerId, movingSegments: segmentIds)
+        }
+    }
+
+    /// DIA-08
+    func reassign(segmentIds: [Int64], to speakerId: Int64?, undoManager: UndoManager?) {
+        perform(String(localized: "Reassign Segments"), undoManager: undoManager) {
+            try operations.reassign(segmentIds: segmentIds, to: speakerId)
+        }
+    }
+
+    /// DIA-09
+    func splitSegment(segmentId: Int64, at time: Double, undoManager: UndoManager?) {
+        perform(String(localized: "Split Segment"), undoManager: undoManager) {
+            try operations.splitSegment(segmentId: segmentId, at: time)
+        }
+    }
+
+    func mergeSegments(segmentIds: [Int64], undoManager: UndoManager?) {
+        perform(String(localized: "Merge Segments"), undoManager: undoManager) {
+            try operations.mergeSegments(segmentIds: segmentIds)
+        }
+    }
+
+    /// EDI-01
+    func updateText(segmentId: Int64, text: String, undoManager: UndoManager?) {
+        perform(String(localized: "Edit Text"), undoManager: undoManager) {
+            try operations.updateText(segmentId: segmentId, text: text)
+        }
+    }
+
+    // MARK: - Bibliothèque de voix
+
+    func people() -> [VoiceLibrary.PersonSummary] {
+        (try? library.allPeople()) ?? []
+    }
+
+    /// VOX-04 · L'utilisateur déclare qu'un locuteur est une personne connue.
+    func enroll(speakerId: Int64, personName: String) {
+        do {
+            _ = try library.enroll(speakerId: speakerId, personName: personName)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func detach(speakerId: Int64) {
+        do {
+            try library.detach(speakerId: speakerId)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Exports
+
+    func export(format: ExportFormat, options: ExportOptions, to url: URL) {
+        guard let document else { return }
+        do {
+            try TranscriptExporter.write(document, format: format, options: options, to: url)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func copyToPasteboard(format: ExportFormat, options: ExportOptions) {
+        guard let document, let data = try? TranscriptExporter.render(document, format: format, options: options)
+        else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(String(decoding: data, as: UTF8.self), forType: .string)
+    }
+
+    func exportTemplate(_ template: TemplateExporter.Template, to url: URL) {
+        guard let document else { return }
+        do {
+            let text = TemplateExporter.render(template, document: document)
+            try Data(text.utf8).write(to: url, options: .atomic)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func copyTemplateToPasteboard(_ template: TemplateExporter.Template) {
+        guard let document else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            TemplateExporter.render(template, document: document), forType: .string)
+    }
+
+    func suggestedFileName(extension ext: String) -> String {
+        let base =
+            document?.recording.title.replacingOccurrences(of: "/", with: "-")
+            ?? String(localized: "transcript")
+        return "\(base).\(ext)"
+    }
+
+    func suggestedFileName(for format: ExportFormat) -> String {
+        guard let document else { return "\(String(localized: "transcript")).\(format.fileExtension)" }
+        return TranscriptExporter.suggestedFileName(for: document, format: format)
+    }
+}

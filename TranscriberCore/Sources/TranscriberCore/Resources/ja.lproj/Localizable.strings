@@ -1,0 +1,186 @@
+/* Transcriber, chaînes du cœur métier. Fichier produit, ne pas modifier à la main. */
+
+/* Audio/AudioEnhancement.swift */
+"audio.invalidFormat" = "無効なフォーマット";
+
+/* Audio/AudioNormalizer.swift */
+"audio.bufferUnavailable" = "バッファが利用できません";
+"audio.channelMissing" = "ファイルにチャンネル%dがありません";
+"audio.incompleteExtraction" = "抽出が不完全です（%.1f秒、想定%.1f秒）";
+"audio.invalidOutputFormat" = "無効な出力フォーマット";
+"audio.readFailed" = "読み取りを開始できません";
+"audio.readInterrupted" = "読み取りが中断されました";
+"audio.unreadableMultichannelFormat" = "読み取れないマルチチャンネルフォーマット";
+"audio.unreadableTrack" = "読み取れないオーディオトラック";
+
+/* Audio/FFmpegTool.swift */
+"audio.ffmpegMissing" = "%@の読み取りにはFFmpegが必要ですが、見つかりませんでした。";
+
+/* Audio/MediaInspector.swift */
+"audio.trackChannels" = "%dch";
+
+/* Audio/SpeechCompactor.swift */
+"model.vad.unavailable" = "音声区間検出器（%@）";
+
+/* Automation/PostProcessingScript.swift */
+"script.notExecutable" = "ファイルに実行権限がありません：%@";
+"script.timedOut" = "スクリプトが%lld秒を超えたため停止しました。";
+
+/* Automation/StreamImporter.swift */
+"import.stream.defaultTitle" = "読み込んだメディア";
+"import.stream.installationHint" = "URLから読み込むには、yt-dlpをインストールしてください（例：「brew install yt-dlp」を実行）。";
+"import.stream.noAudioFile" = "音声ファイルを取得できませんでした";
+"import.stream.unexpectedResponse" = "ダウンローダーから予期しない応答が返されました";
+
+/* Database/LibraryOrganisation.swift */
+"library.chapterTitle" = "チャプター%d";
+"library.folderCycle" = "フォルダは自身の親フォルダを含むことはできません";
+
+/* Engines/ModelCatalog.swift */
+"model.diarizer.details" = "セグメンテーション、声紋の埋め込み、VBxクラスタリング。デフォルトの話者分離エンジンです。";
+"model.parakeet.details" = "フランス語を含む25のヨーロッパ言語に対応。句読点、大文字小文字、単語単位のタイムスタンプをそのまま出力します。無音部分でハルシネーションはほとんど起こりません。";
+"model.parakeet110m.details" = "軽量モデル：ダウンロードが速く処理もより高速ですが、精度はわずかに下がります。";
+"model.parakeetV2.details" = "英語専用バージョン。英語だけの音声ではより高速です。";
+"model.vad.details" = "音声区間検出：文字起こしの前に無音をスキップして、処理を高速化します。";
+
+/* Engines/ModelComparison.swift */
+"error.missingNormalizedAudio" = "正規化済みの音声がありません。先に完全な処理を実行してください";
+
+/* Engines/ParakeetEngine.swift */
+"model.parakeetJa.name" = "Parakeet TDT 0.6B（日本語）";
+
+/* Export/DocxExporter.swift */
+"export.meta.duration" = "長さ：%@";
+"export.meta.language" = "言語：%@";
+"export.meta.speakers" = "話者：%@";
+
+/* Export/EditorialExporter.swift */
+"export.speakerPrefix" = "%@：";
+
+/* Export/PdfExporter.swift */
+"export.pdf.contextUnavailable" = "PDFの描画コンテキストを利用できません";
+"export.pdf.creationFailed" = "PDFファイルを作成できません";
+
+/* Export/TemplateExporter.swift */
+"export.template.meetingMinutes.content" = "# {{title}}\n\n*{{date}} · {{duration}} · 参加者{{speakerCount}}名*\n\n## 参加者\n{{#speakers}}\n- **{{name}}**：{{speakingTime}}（{{turnCount}}ターン）\n{{/speakers}}\n\n## 議事\n{{#segments}}\n**{{speaker}}** ({{start}})：{{text}}\n{{/segments}}";
+"export.template.meetingMinutes.name" = "会議の議事録";
+"export.template.quotes.content" = "# 引用：{{title}}\n\n{{#segments}}\n> {{text}}\n> （{{speaker}}、{{start}}）\n\n{{/segments}}";
+"export.template.quotes.name" = "記事用の引用";
+"export.template.verbatim.content" = "{{title}}\n長さ：{{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
+"export.template.verbatim.name" = "審理逐語録";
+
+/* Export/TranscriptExporter.swift */
+"export.format.csv" = "CSV (.csv)";
+"export.format.docx" = "Word (.docx)";
+"export.format.fcpxml" = "Final Cut Pro (.fcpxml)";
+"export.format.json" = "完全なJSON (.json)";
+"export.format.markdown" = "Markdown (.md)";
+"export.format.pdf" = "PDF (.pdf)";
+"export.format.premiereMarkers" = "Premiereマーカー (.txt)";
+"export.format.rttm" = "RTTM (.rttm)";
+"export.format.srt" = "SRT字幕 (.srt)";
+"export.format.tsv" = "TSV (.tsv)";
+"export.format.txt" = "プレーンテキスト (.txt)";
+"export.format.vtt" = "WebVTT字幕 (.vtt)";
+"export.meta.importedOn" = "読み込み日時：%@";
+"export.meta.model" = "モデル：%@";
+
+/* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.externalDisabled" = "外部モデルへの接続がオフになっています";
+"intelligence.error.invalidEndpoint" = "サービスのアドレスが無効です";
+"intelligence.error.serviceResponse" = "サービスの応答：%@";
+"intelligence.error.unexpectedResponse" = "応答の形式が想定と異なります";
+"intelligence.error.unreadableResponse" = "応答を読み取れません";
+"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.ollama" = "Ollama（お使いのMacまたはネットワーク上）";
+"intelligence.provider.openAI" = "OpenAI";
+"intelligence.warning.dataLeavesMac" = "文字起こしの内容が%@に送信されます。このデータはMacの外に出ます。";
+"intelligence.warning.staysOnMac" = "モデルはお使いのMac上で動作します。データはどこにも送信されません。";
+
+/* Intelligence/LocalIntelligence.swift */
+"intelligence.availability.available" = "システム言語モデルの準備ができています。";
+"intelligence.availability.modelNotReady" = "システムが言語モデルをダウンロードしています。";
+"intelligence.availability.notEnabled" = "これらの機能を使うには、システム設定でApple Intelligenceをオンにしてください。";
+"intelligence.availability.unavailableOSVersion" = "これらの機能には、より新しいバージョンのmacOSが必要です。";
+"intelligence.availability.unsupportedDevice" = "このMacは内蔵の言語モデルに対応していません。";
+
+/* Intelligence/SemanticIndex.swift */
+"search.semanticLanguageUndetermined" = "この録音の言語を判別できませんでした。";
+"search.semanticLanguageUnsupportedFor" = "意味検索は%@に対応していません。";
+
+/* Model/CoreModels.swift */
+"annotation.bookmark" = "ブックマーク";
+"annotation.chapter" = "チャプター";
+"annotation.comment" = "コメント";
+"annotation.highlight" = "ハイライト";
+"channelMode.mixed" = "ミックス";
+"channelMode.separatedSources" = "チャンネルごとに音源を分離";
+"speaker.defaultName" = "話者%d";
+
+/* Pipeline/FolderWatcher.swift */
+"pipeline.folderUnreadable" = "フォルダを読み取れません：%@";
+
+/* Pipeline/MediaImporter.swift */
+"import.unsupported" = "非対応のフォーマット";
+
+/* Pipeline/TranscriptionPipeline.swift */
+"pipeline.normalizedAudioMissing" = "正規化済みの音声が削除されています。ファイルを読み込み直してください。";
+"pipeline.recordingIdentifier" = "録音の識別子";
+"pipeline.recordingNotFound" = "録音%lld";
+
+/* Recording/AudioDevices.swift */
+"recording.audioEngineUnavailable" = "オーディオエンジンを利用できません";
+"recording.inputDeviceDefaultName" = "入力%lld";
+"recording.inputDeviceRejected" = "入力デバイスが拒否されました (%d)";
+
+/* Recording/CapturePermissions.swift */
+"permission.microphone.denied" = "マイクへのアクセスが拒否されました。システム設定 ▸ プライバシーとセキュリティ ▸ マイクで、Transcriberを許可してください。";
+"permission.screen.denied" = "システムオーディオの収録が拒否されました。システム設定 ▸ プライバシーとセキュリティ ▸ 画面収録でTranscriberを許可し、アプリを再起動してください。";
+
+/* Recording/RecordingSession.swift */
+"channel.generic" = "チャンネル%d";
+"channel.microphone" = "マイク";
+"channel.system" = "システム";
+"recording.invalidRecordingFormat" = "無効な録音フォーマット";
+"recording.microphoneConversionFailed" = "マイク入力を変換できません";
+"recording.noAudioInput" = "利用できるオーディオ入力がありません";
+"recording.notRecording" = "録音中ではありません";
+
+/* Recording/SystemAudioCapture.swift */
+"recording.invalidCaptureFormat" = "無効なキャプチャフォーマット";
+"recording.noDisplayForCapture" = "オーディオキャプチャに使用できるディスプレイがありません";
+"recording.systemAudioDenied" = "システムオーディオの収録が拒否されました。システム設定 ▸ プライバシーとセキュリティで画面収録を許可してください。";
+
+/* Speakers/DocumentSearch.swift */
+"error.invalidPattern" = "式が無効です：%@";
+"review.reason.inaudible" = "聞き取れない箇所";
+"review.reason.lowConfidence" = "信頼度の低い単語";
+"review.reason.overlap" = "発話の重なり";
+"review.reason.uncertainSpeaker" = "不確かな話者";
+
+/* Speakers/SpeakerOperations.swift */
+"error.noSegmentSelected" = "セグメントが選択されていません";
+"error.noSpeakerToMerge" = "結合する話者がありません";
+"error.segmentMergeFailed" = "セグメントを結合できませんでした";
+"error.selectAtLeastTwoSegments" = "セグメントを2つ以上選択してください";
+"error.speakerCreationFailed" = "話者を作成できませんでした";
+"error.splitPointOutsideSegment" = "分割位置がセグメントの範囲外です";
+"error.subject.segment" = "セグメント%lld";
+"error.subject.segments" = "セグメント";
+"error.subject.speaker" = "話者%lld";
+
+/* Speakers/VoiceLibrary.swift */
+"error.subject.speakerOrPerson" = "話者または人物";
+
+/* Support/TranscriberError.swift */
+"error.audioDecoding" = "音声を読み取れません：%@";
+"error.cancelled" = "処理をキャンセルしました";
+"error.engineFailure" = "エンジンエラー：%@";
+"error.invalidOperation" = "操作を実行できません：%@";
+"error.modelUnavailable" = "モデルを利用できません：%@";
+"error.noAudioTrack" = "%@にオーディオトラックがありません";
+"error.notFound" = "見つかりません：%@";
+"error.unsupportedFile" = "非対応のフォーマット：%@";
+
+/* Support/Workspace.swift */
+"error.libraryAlreadyExists" = "この場所にはすでにライブラリが存在します";

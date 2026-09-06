@@ -1,0 +1,368 @@
+import Foundation
+import GRDB
+
+/// Document complet chargé pour l'éditeur : l'enregistrement, ses locuteurs, ses segments
+/// et les mots horodatés.
+public struct TranscriptDocument: Sendable, Hashable {
+    public var recording: Recording
+    public var speakers: [Speaker]
+    public var segments: [Segment]
+    /// Mots indexés par identifiant de segment.
+    public var words: [Int64: [Word]]
+
+    public init(
+        recording: Recording, speakers: [Speaker] = [], segments: [Segment] = [],
+        words: [Int64: [Word]] = [:]
+    ) {
+        self.recording = recording
+        self.speakers = speakers
+        self.segments = segments
+        self.words = words
+    }
+
+    public func speaker(id: Int64?) -> Speaker? {
+        guard let id else { return nil }
+        return speakers.first { $0.id == id }
+    }
+
+    public var duration: Double {
+        max(recording.duration, segments.last?.end ?? 0)
+    }
+}
+
+/// Résultat de recherche plein texte (ORG-04).
+public struct SearchHit: Sendable, Hashable, Identifiable {
+    public var id: Int64 { segmentId }
+    public let segmentId: Int64
+    public let recordingId: Int64
+    public let recordingTitle: String
+    public let speakerName: String?
+    public let start: Double
+    public let snippet: String
+
+    public init(
+        segmentId: Int64, recordingId: Int64, recordingTitle: String, speakerName: String?,
+        start: Double, snippet: String
+    ) {
+        self.segmentId = segmentId
+        self.recordingId = recordingId
+        self.recordingTitle = recordingTitle
+        self.speakerName = speakerName
+        self.start = start
+        self.snippet = snippet
+    }
+}
+
+/// Statistiques de parole par locuteur (DIA-11).
+public struct SpeakerStatistics: Sendable, Hashable, Identifiable {
+    public var id: Int64 { speakerId }
+    public let speakerId: Int64
+    public let name: String
+    public let colorIndex: Int
+    public let speakingTime: Double
+    public let turnCount: Int
+    public let wordCount: Int
+
+    /// Mots par minute.
+    public var wordsPerMinute: Double {
+        speakingTime > 0 ? Double(wordCount) / (speakingTime / 60) : 0
+    }
+}
+
+/// Façade de persistance : toutes les lectures et écritures de l'application passent ici.
+public final class LibraryStore: Sendable {
+
+    public let database: AppDatabase
+
+    public init(database: AppDatabase) {
+        self.database = database
+    }
+
+    // MARK: - Enregistrements
+
+    @discardableResult
+    public func insert(_ recording: Recording) throws -> Recording {
+        try database.write { db in
+            var value = recording
+            try value.insert(db)
+            return value
+        }
+    }
+
+    public func update(_ recording: Recording) throws {
+        try database.write { db in try recording.update(db) }
+    }
+
+    public func recording(id: Int64) throws -> Recording? {
+        try database.read { db in try Recording.fetchOne(db, key: id) }
+    }
+
+    public func recordingByChecksum(_ checksum: String) throws -> Recording? {
+        try database.read { db in
+            try Recording.filter(Column("checksum") == checksum).fetchOne(db)
+        }
+    }
+
+    public func allRecordings() throws -> [Recording] {
+        try database.read { db in
+            try Recording.order(Column("importedAt").desc).fetchAll(db)
+        }
+    }
+
+    public func deleteRecording(id: Int64, workspace: Workspace) throws {
+        try database.write { db in _ = try Recording.deleteOne(db, key: id) }
+        // Suppression définitive et vérifiable des dérivés (PRI-05).
+        let directory = workspace.directory(forRecording: id)
+        if FileManager.default.fileExists(atPath: directory.path) {
+            try FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    /// Observation continue de la bibliothèque, pour rafraîchir l'interface pendant les traitements.
+    public func observeRecordings() -> AsyncValueObservation<[Recording]> {
+        ValueObservation
+            .tracking { db in try Recording.order(Column("importedAt").desc).fetchAll(db) }
+            .values(in: database.writer)
+    }
+
+    // MARK: - Document
+
+    public func loadDocument(recordingId: Int64) throws -> TranscriptDocument? {
+        try database.read { db in
+            guard let recording = try Recording.fetchOne(db, key: recordingId) else { return nil }
+            let speakers = try Speaker
+                .filter(Column("recordingId") == recordingId)
+                .order(Column("colorIndex"))
+                .fetchAll(db)
+            let segments = try Segment
+                .filter(Column("recordingId") == recordingId)
+                .order(Column("orderIndex"))
+                .fetchAll(db)
+            let segmentIds = segments.compactMap(\.id)
+            let words = try Word
+                .filter(segmentIds.contains(Column("segmentId")))
+                .order(Column("segmentId"), Column("orderIndex"))
+                .fetchAll(db)
+            let grouped = Dictionary(grouping: words, by: \.segmentId)
+            return TranscriptDocument(
+                recording: recording, speakers: speakers, segments: segments, words: grouped)
+        }
+    }
+
+    public func observeDocument(recordingId: Int64) -> AsyncValueObservation<TranscriptDocument?> {
+        ValueObservation
+            .tracking { db -> TranscriptDocument? in
+                guard let recording = try Recording.fetchOne(db, key: recordingId) else { return nil }
+                let speakers = try Speaker
+                    .filter(Column("recordingId") == recordingId)
+                    .order(Column("colorIndex")).fetchAll(db)
+                let segments = try Segment
+                    .filter(Column("recordingId") == recordingId)
+                    .order(Column("orderIndex")).fetchAll(db)
+                let segmentIds = segments.compactMap(\.id)
+                let words = try Word
+                    .filter(segmentIds.contains(Column("segmentId")))
+                    .order(Column("segmentId"), Column("orderIndex")).fetchAll(db)
+                return TranscriptDocument(
+                    recording: recording, speakers: speakers, segments: segments,
+                    words: Dictionary(grouping: words, by: \.segmentId))
+            }
+            .values(in: database.writer)
+    }
+
+    /// Remplace intégralement le contenu transcrit d'un enregistrement, en une transaction.
+    public func replaceTranscript(
+        recordingId: Int64,
+        speakers: [Speaker],
+        segments: [(segment: Segment, words: [Word])],
+        labelForSegment: [Int: String?]
+    ) throws {
+        try database.write { db in
+            try Segment.filter(Column("recordingId") == recordingId).deleteAll(db)
+            try Speaker.filter(Column("recordingId") == recordingId).deleteAll(db)
+
+            var labelToId: [String: Int64] = [:]
+            for var speaker in speakers {
+                speaker.recordingId = recordingId
+                try speaker.insert(db)
+                labelToId[speaker.engineLabel] = speaker.id
+            }
+
+            for (index, pair) in segments.enumerated() {
+                var segment = pair.segment
+                segment.recordingId = recordingId
+                segment.orderIndex = index
+                if let label = labelForSegment[index] ?? nil {
+                    segment.speakerId = labelToId[label]
+                }
+                try segment.insert(db)
+                guard let segmentId = segment.id else { continue }
+                for (wordIndex, var word) in pair.words.enumerated() {
+                    word.segmentId = segmentId
+                    word.orderIndex = wordIndex
+                    try word.insert(db)
+                }
+            }
+        }
+    }
+
+    // MARK: - Recherche plein texte
+
+    public func search(_ query: String, limit: Int = 200, recordingId: Int64? = nil) throws
+        -> [SearchHit]
+    {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return [] }
+        guard let pattern = try? FTS5Pattern(matchingAllPrefixesIn: trimmed) else { return [] }
+
+        return try database.read { db in
+            var sql = """
+                SELECT segment.id AS segmentId,
+                       segment.recordingId AS recordingId,
+                       recording.title AS recordingTitle,
+                       speaker.displayName AS speakerName,
+                       speaker.isNamed AS speakerIsNamed,
+                       speaker.colorIndex AS speakerColorIndex,
+                       segment.start AS start,
+                       snippet(segment_ft, 0, '⟦', '⟧', '…', 12) AS snippet
+                FROM segment_ft
+                JOIN segment ON segment.rowid = segment_ft.rowid
+                JOIN recording ON recording.id = segment.recordingId
+                LEFT JOIN speaker ON speaker.id = segment.speakerId
+                WHERE segment_ft MATCH ?
+                """
+            var arguments: [any DatabaseValueConvertible] = [pattern]
+            if let recordingId {
+                sql += " AND segment.recordingId = ?"
+                arguments.append(recordingId)
+            }
+            sql += " ORDER BY bm25(segment_ft), segment.start LIMIT ?"
+            arguments.append(limit)
+
+            let rows = try Row.fetchAll(db, sql: sql, arguments: StatementArguments(arguments))
+            return rows.map { row in
+                SearchHit(
+                    segmentId: row["segmentId"],
+                    recordingId: row["recordingId"],
+                    recordingTitle: row["recordingTitle"],
+                    speakerName: (row["speakerName"] as String?).map {
+                        SpeakerNaming.resolve(
+                            displayName: $0, isNamed: row["speakerIsNamed"] ?? false,
+                            colorIndex: row["speakerColorIndex"] ?? 0)
+                    },
+                    start: row["start"],
+                    snippet: row["snippet"])
+            }
+        }
+    }
+
+    // MARK: - Statistiques
+
+    public func statistics(recordingId: Int64) throws -> [SpeakerStatistics] {
+        try database.read { db in
+            let sql = """
+                SELECT speaker.id AS speakerId,
+                       speaker.displayName AS name,
+                       speaker.isNamed AS isNamed,
+                       speaker.colorIndex AS colorIndex,
+                       COALESCE(SUM(segment.end - segment.start), 0) AS speakingTime,
+                       COUNT(segment.id) AS turnCount,
+                       (SELECT COUNT(*) FROM word
+                          JOIN segment s2 ON s2.id = word.segmentId
+                         WHERE s2.speakerId = speaker.id) AS wordCount
+                FROM speaker
+                LEFT JOIN segment ON segment.speakerId = speaker.id
+                WHERE speaker.recordingId = ?
+                GROUP BY speaker.id
+                ORDER BY speakingTime DESC
+                """
+            let rows = try Row.fetchAll(db, sql: sql, arguments: [recordingId])
+            return rows.map { row in
+                SpeakerStatistics(
+                    speakerId: row["speakerId"],
+                    name: SpeakerNaming.resolve(
+                        displayName: row["name"], isNamed: row["isNamed"],
+                        colorIndex: row["colorIndex"]),
+                    colorIndex: row["colorIndex"],
+                    speakingTime: row["speakingTime"] ?? 0,
+                    turnCount: row["turnCount"] ?? 0,
+                    wordCount: row["wordCount"] ?? 0)
+            }
+        }
+    }
+
+    // MARK: - Points de reprise
+
+    public func saveCheckpoint(recordingId: Int64, stage: ProcessingStage, payload: Data) throws {
+        try database.write { db in
+            try Checkpoint
+                .filter(Column("recordingId") == recordingId && Column("stage") == stage.rawValue)
+                .deleteAll(db)
+            var checkpoint = Checkpoint(recordingId: recordingId, stage: stage, payload: payload)
+            try checkpoint.insert(db)
+        }
+    }
+
+    public func checkpoint(recordingId: Int64, stage: ProcessingStage) throws -> Data? {
+        try database.read { db in
+            try Checkpoint
+                .filter(Column("recordingId") == recordingId && Column("stage") == stage.rawValue)
+                .fetchOne(db)?.payload
+        }
+    }
+
+    public func clearCheckpoints(recordingId: Int64) throws {
+        try database.write { db in
+            try Checkpoint.filter(Column("recordingId") == recordingId).deleteAll(db)
+        }
+    }
+
+    // MARK: - Dossiers et étiquettes
+
+    public func allFolders() throws -> [Folder] {
+        try database.read { db in try Folder.order(Column("name")).fetchAll(db) }
+    }
+
+    @discardableResult
+    public func createFolder(name: String, parentId: Int64? = nil) throws -> Folder {
+        try database.write { db in
+            var folder = Folder(name: name, parentId: parentId)
+            try folder.insert(db)
+            return folder
+        }
+    }
+
+    public func allTags() throws -> [Tag] {
+        try database.read { db in try Tag.order(Column("name")).fetchAll(db) }
+    }
+
+    // MARK: - Confidentialité
+
+    /// Supprime l'audio normalisé en conservant la transcription (PRI-02).
+    ///
+    /// Le traitement laisse plusieurs dérivés dans le dossier de l'enregistrement : audio
+    /// normalisé, version traitée, version compactée sans les silences, voies séparées. Ne
+    /// supprimer que le fichier référencé laisserait de l'audio sur le disque alors que
+    /// l'utilisateur a demandé qu'il n'en reste rien.
+    public func discardAudio(recordingId: Int64, workspace: Workspace) throws {
+        guard var recording = try recording(id: recordingId) else { return }
+        let manager = FileManager.default
+        let directory = workspace.directory(forRecording: recordingId)
+
+        if let contents = try? manager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil)
+        {
+            for file in contents where ["wav", "peaks", "m4a", "caf"].contains(file.pathExtension) {
+                try? manager.removeItem(at: file)
+            }
+        }
+        // L'audio a pu être écrit hors du dossier de l'enregistrement.
+        if let path = recording.normalizedAudioPath {
+            let url = URL(fileURLWithPath: path)
+            try? manager.removeItem(at: url)
+            try? manager.removeItem(at: url.deletingPathExtension().appendingPathExtension("peaks"))
+        }
+        recording.normalizedAudioPath = nil
+        try update(recording)
+    }
+}

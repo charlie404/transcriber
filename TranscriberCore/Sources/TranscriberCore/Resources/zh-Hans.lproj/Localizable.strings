@@ -1,0 +1,186 @@
+/* Transcriber, chaînes du cœur métier. Fichier produit, ne pas modifier à la main. */
+
+/* Audio/AudioEnhancement.swift */
+"audio.invalidFormat" = "格式无效";
+
+/* Audio/AudioNormalizer.swift */
+"audio.bufferUnavailable" = "缓冲区不可用";
+"audio.channelMissing" = "文件中缺少声道 %d";
+"audio.incompleteExtraction" = "提取不完整（已提取 %.1f 秒，预期 %.1f 秒）";
+"audio.invalidOutputFormat" = "输出格式无效";
+"audio.readFailed" = "无法开始读取";
+"audio.readInterrupted" = "读取已中断";
+"audio.unreadableMultichannelFormat" = "无法读取的多声道格式";
+"audio.unreadableTrack" = "无法读取的音轨";
+
+/* Audio/FFmpegTool.swift */
+"audio.ffmpegMissing" = "读取 %@ 需要 FFmpeg，但未找到 FFmpeg。";
+
+/* Audio/MediaInspector.swift */
+"audio.trackChannels" = "%d 声道";
+
+/* Audio/SpeechCompactor.swift */
+"model.vad.unavailable" = "语音检测器（%@）";
+
+/* Automation/PostProcessingScript.swift */
+"script.notExecutable" = "文件不可执行：%@";
+"script.timedOut" = "脚本运行超过 %lld 秒，已被停止。";
+
+/* Automation/StreamImporter.swift */
+"import.stream.defaultTitle" = "导入的媒体";
+"import.stream.installationHint" = "安装 yt-dlp（例如运行“brew install yt-dlp”）即可从网址导入。";
+"import.stream.noAudioFile" = "未获取到音频文件";
+"import.stream.unexpectedResponse" = "下载工具返回了意外的响应";
+
+/* Database/LibraryOrganisation.swift */
+"library.chapterTitle" = "第 %d 章";
+"library.folderCycle" = "文件夹不能包含它的上级文件夹";
+
+/* Engines/ModelCatalog.swift */
+"model.diarizer.details" = "分段、声纹嵌入和 VBx 聚类。默认的说话人分离引擎。";
+"model.parakeet.details" = "支持 25 种欧洲语言，包括法语。原生支持标点、大小写和逐字时间戳。在静音处几乎不会产生幻觉。";
+"model.parakeet110m.details" = "轻量模型：下载快、处理更快，代价是精度略有下降。";
+"model.parakeetV2.details" = "纯英语版本，处理纯英语内容更快。";
+"model.vad.details" = "语音检测：可在转写前跳过静音，加快处理速度。";
+
+/* Engines/ModelComparison.swift */
+"error.missingNormalizedAudio" = "标准化音频缺失，需要先运行一次完整处理";
+
+/* Engines/ParakeetEngine.swift */
+"model.parakeetJa.name" = "Parakeet TDT 0.6B（日语）";
+
+/* Export/DocxExporter.swift */
+"export.meta.duration" = "时长：%@";
+"export.meta.language" = "语言：%@";
+"export.meta.speakers" = "说话人：%@";
+
+/* Export/EditorialExporter.swift */
+"export.speakerPrefix" = "%@：";
+
+/* Export/PdfExporter.swift */
+"export.pdf.contextUnavailable" = "PDF 绘图上下文不可用";
+"export.pdf.creationFailed" = "无法创建 PDF 文件";
+
+/* Export/TemplateExporter.swift */
+"export.template.meetingMinutes.content" = "# {{title}}\n\n*{{date}} · {{duration}} · {{speakerCount}} 位参与者*\n\n## 参与者\n{{#speakers}}\n- **{{name}}**：{{speakingTime}}（{{turnCount}} 个轮次）\n{{/speakers}}\n\n## 讨论\n{{#segments}}\n**{{speaker}}**（{{start}}）：{{text}}\n{{/segments}}";
+"export.template.meetingMinutes.name" = "会议纪要";
+"export.template.quotes.content" = "# 引语：{{title}}\n\n{{#segments}}\n> {{text}}\n> （{{speaker}}，{{start}}）\n\n{{/segments}}";
+"export.template.quotes.name" = "文章引语";
+"export.template.verbatim.content" = "{{title}}\n时长：{{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
+"export.template.verbatim.name" = "庭审文字稿";
+
+/* Export/TranscriptExporter.swift */
+"export.format.csv" = "CSV (.csv)";
+"export.format.docx" = "Word (.docx)";
+"export.format.fcpxml" = "Final Cut Pro (.fcpxml)";
+"export.format.json" = "完整 JSON (.json)";
+"export.format.markdown" = "Markdown (.md)";
+"export.format.pdf" = "PDF (.pdf)";
+"export.format.premiereMarkers" = "Premiere 标记 (.txt)";
+"export.format.rttm" = "RTTM (.rttm)";
+"export.format.srt" = "SRT 字幕 (.srt)";
+"export.format.tsv" = "TSV (.tsv)";
+"export.format.txt" = "纯文本 (.txt)";
+"export.format.vtt" = "WebVTT 字幕 (.vtt)";
+"export.meta.importedOn" = "导入时间：%@";
+"export.meta.model" = "模型：%@";
+
+/* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.externalDisabled" = "外部模型连接已关闭";
+"intelligence.error.invalidEndpoint" = "服务地址无效";
+"intelligence.error.serviceResponse" = "服务返回：%@";
+"intelligence.error.unexpectedResponse" = "意外的响应格式";
+"intelligence.error.unreadableResponse" = "无法读取响应";
+"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.ollama" = "Ollama（在你的 Mac 或网络上）";
+"intelligence.provider.openAI" = "OpenAI";
+"intelligence.warning.dataLeavesMac" = "文字稿内容将发送到 %@。这些数据会离开你的 Mac。";
+"intelligence.warning.staysOnMac" = "模型在你的 Mac 上运行，不会向外发送任何数据。";
+
+/* Intelligence/LocalIntelligence.swift */
+"intelligence.availability.available" = "系统语言模型已就绪。";
+"intelligence.availability.modelNotReady" = "系统正在下载语言模型。";
+"intelligence.availability.notEnabled" = "在“系统设置”中打开 Apple Intelligence 才能使用这些功能。";
+"intelligence.availability.unavailableOSVersion" = "这些功能需要更新版本的 macOS。";
+"intelligence.availability.unsupportedDevice" = "这台 Mac 不支持内置的语言模型。";
+
+/* Intelligence/SemanticIndex.swift */
+"search.semanticLanguageUndetermined" = "无法确定这段录音的语言。";
+"search.semanticLanguageUnsupportedFor" = "语义搜索不支持 %@。";
+
+/* Model/CoreModels.swift */
+"annotation.bookmark" = "书签";
+"annotation.chapter" = "章节";
+"annotation.comment" = "批注";
+"annotation.highlight" = "高亮";
+"channelMode.mixed" = "混合";
+"channelMode.separatedSources" = "各声道独立音源";
+"speaker.defaultName" = "说话人 %d";
+
+/* Pipeline/FolderWatcher.swift */
+"pipeline.folderUnreadable" = "无法读取文件夹：%@";
+
+/* Pipeline/MediaImporter.swift */
+"import.unsupported" = "格式不受支持";
+
+/* Pipeline/TranscriptionPipeline.swift */
+"pipeline.normalizedAudioMissing" = "标准化音频已被删除，需要重新导入文件。";
+"pipeline.recordingIdentifier" = "录音标识符";
+"pipeline.recordingNotFound" = "录音 %lld";
+
+/* Recording/AudioDevices.swift */
+"recording.audioEngineUnavailable" = "音频引擎不可用";
+"recording.inputDeviceDefaultName" = "输入 %lld";
+"recording.inputDeviceRejected" = "输入设备被拒绝（%d）";
+
+/* Recording/CapturePermissions.swift */
+"permission.microphone.denied" = "麦克风访问权限被拒绝。在“系统设置”▸“隐私与安全性”▸“麦克风”中允许 Transcriber 访问。";
+"permission.screen.denied" = "系统音频采集被拒绝。在“系统设置”▸“隐私与安全性”▸“屏幕录制”中允许 Transcriber，然后重新打开 App。";
+
+/* Recording/RecordingSession.swift */
+"channel.generic" = "声道 %d";
+"channel.microphone" = "麦克风";
+"channel.system" = "系统";
+"recording.invalidRecordingFormat" = "录音格式无效";
+"recording.microphoneConversionFailed" = "无法转换麦克风输入";
+"recording.noAudioInput" = "没有可用的音频输入";
+"recording.notRecording" = "没有正在进行的录音";
+
+/* Recording/SystemAudioCapture.swift */
+"recording.invalidCaptureFormat" = "采集格式无效";
+"recording.noDisplayForCapture" = "没有可用于音频采集的显示器";
+"recording.systemAudioDenied" = "系统音频采集被拒绝。在“系统设置”▸“隐私与安全性”中允许屏幕录制。";
+
+/* Speakers/DocumentSearch.swift */
+"error.invalidPattern" = "表达式无效：%@";
+"review.reason.inaudible" = "听不清的段落";
+"review.reason.lowConfidence" = "低置信度词";
+"review.reason.overlap" = "语音重叠";
+"review.reason.uncertainSpeaker" = "说话人存疑";
+
+/* Speakers/SpeakerOperations.swift */
+"error.noSegmentSelected" = "未选择片段";
+"error.noSpeakerToMerge" = "没有可合并的说话人";
+"error.segmentMergeFailed" = "无法合并这些片段";
+"error.selectAtLeastTwoSegments" = "至少需要选择两个片段";
+"error.speakerCreationFailed" = "无法创建说话人";
+"error.splitPointOutsideSegment" = "拆分点在片段之外";
+"error.subject.segment" = "片段 %lld";
+"error.subject.segments" = "片段";
+"error.subject.speaker" = "说话人 %lld";
+
+/* Speakers/VoiceLibrary.swift */
+"error.subject.speakerOrPerson" = "说话人或人物";
+
+/* Support/TranscriberError.swift */
+"error.audioDecoding" = "无法读取音频：%@";
+"error.cancelled" = "处理已取消";
+"error.engineFailure" = "引擎故障：%@";
+"error.invalidOperation" = "操作无法完成：%@";
+"error.modelUnavailable" = "模型不可用：%@";
+"error.noAudioTrack" = "%@ 中没有音轨";
+"error.notFound" = "找不到：%@";
+"error.unsupportedFile" = "格式不受支持：%@";
+
+/* Support/Workspace.swift */
+"error.libraryAlreadyExists" = "该位置已存在一个资料库";

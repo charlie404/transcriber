@@ -1,0 +1,222 @@
+import Foundation
+import GRDB
+
+/// Accès à la base SQLite locale (GRDB, mode WAL, FTS5).
+///
+/// Toute la persistance de l'application passe par ici. La base vit dans l'espace de travail
+/// choisi par l'utilisateur, par défaut `~/Library/Application Support/<bundle-id>/`.
+public final class AppDatabase: Sendable {
+
+    public let writer: any DatabaseWriter
+
+    public init(writer: any DatabaseWriter) throws {
+        self.writer = writer
+        try AppDatabase.migrator.migrate(writer)
+    }
+
+    /// Base sur disque, en mode WAL, résistante à une coupure brutale.
+    public static func open(at url: URL) throws -> AppDatabase {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var config = Configuration()
+        config.prepareDatabase { db in
+            try db.execute(sql: "PRAGMA foreign_keys = ON")
+            try db.execute(sql: "PRAGMA journal_mode = WAL")
+            try db.execute(sql: "PRAGMA synchronous = NORMAL")
+        }
+        config.busyMode = .timeout(5)
+        let pool = try DatabasePool(path: url.path, configuration: config)
+        return try AppDatabase(writer: pool)
+    }
+
+    /// Base en mémoire, pour les tests.
+    public static func inMemory() throws -> AppDatabase {
+        var config = Configuration()
+        config.prepareDatabase { db in
+            try db.execute(sql: "PRAGMA foreign_keys = ON")
+        }
+        return try AppDatabase(writer: DatabaseQueue(configuration: config))
+    }
+
+    public func read<T>(_ block: @Sendable (Database) throws -> T) throws -> T {
+        try writer.read(block)
+    }
+
+    public func write<T>(_ block: @Sendable (Database) throws -> T) throws -> T {
+        try writer.write(block)
+    }
+
+    // MARK: - Migrations
+
+    static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        #if DEBUG
+        migrator.eraseDatabaseOnSchemaChange = false
+        #endif
+
+        migrator.registerMigration("v1.schema") { db in
+            try db.create(table: "folder") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull()
+                t.column("parentId", .integer).references("folder", onDelete: .cascade)
+                t.column("createdAt", .datetime).notNull()
+            }
+
+            try db.create(table: "person") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull()
+                t.column("notes", .text)
+                t.column("createdAt", .datetime).notNull()
+            }
+
+            try db.create(table: "recording") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("sourcePath", .text).notNull()
+                t.column("sourceBookmark", .blob)
+                t.column("checksum", .text).indexed()
+                t.column("title", .text).notNull()
+                t.column("duration", .double).notNull().defaults(to: 0)
+                t.column("mediaKind", .text).notNull()
+                t.column("fileFormat", .text).notNull().defaults(to: "")
+                t.column("importedAt", .datetime).notNull()
+                t.column("language", .text)
+                t.column("asrModel", .text)
+                t.column("diarizationModel", .text)
+                t.column("status", .text).notNull()
+                t.column("stage", .text).notNull()
+                t.column("errorMessage", .text)
+                t.column("folderId", .integer).references("folder", onDelete: .setNull)
+                t.column("normalizedAudioPath", .text)
+                t.column("forcedSpeakerCount", .integer)
+                t.column("clusteringThreshold", .double)
+                t.column("notes", .text)
+            }
+
+            try db.create(table: "speaker") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade).indexed()
+                t.column("engineLabel", .text).notNull()
+                t.column("displayName", .text).notNull()
+                t.column("personId", .integer).references("person", onDelete: .setNull).indexed()
+                t.column("colorIndex", .integer).notNull().defaults(to: 0)
+                t.column("embedding", .blob)
+                t.column("speakingTime", .double).notNull().defaults(to: 0)
+            }
+
+            try db.create(table: "segment") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade).indexed()
+                t.column("speakerId", .integer).references("speaker", onDelete: .setNull).indexed()
+                t.column("start", .double).notNull()
+                t.column("end", .double).notNull()
+                t.column("text", .text).notNull()
+                t.column("averageConfidence", .double).notNull().defaults(to: 1)
+                t.column("speakerQuality", .double).notNull().defaults(to: 1)
+                t.column("orderIndex", .integer).notNull().defaults(to: 0)
+            }
+            try db.create(index: "segment_on_recording_order", on: "segment", columns: ["recordingId", "orderIndex"])
+
+            try db.create(table: "word") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("segmentId", .integer).notNull()
+                    .references("segment", onDelete: .cascade).indexed()
+                t.column("start", .double).notNull()
+                t.column("end", .double).notNull()
+                t.column("text", .text).notNull()
+                t.column("confidence", .double).notNull().defaults(to: 1)
+                t.column("orderIndex", .integer).notNull().defaults(to: 0)
+            }
+
+            try db.create(table: "voiceEmbedding") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("personId", .integer).notNull()
+                    .references("person", onDelete: .cascade).indexed()
+                t.column("vector", .blob).notNull()
+                t.column("sourceRecordingId", .integer).references("recording", onDelete: .setNull)
+                t.column("duration", .double).notNull().defaults(to: 0)
+                t.column("createdAt", .datetime).notNull()
+            }
+
+            try db.create(table: "tag") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull().unique()
+                t.column("colorIndex", .integer).notNull().defaults(to: 0)
+            }
+
+            try db.create(table: "recordingTag") { t in
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade)
+                t.column("tagId", .integer).notNull().references("tag", onDelete: .cascade)
+                t.primaryKey(["recordingId", "tagId"])
+            }
+
+            try db.create(table: "annotation") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade).indexed()
+                t.column("kind", .text).notNull()
+                t.column("start", .double).notNull()
+                t.column("end", .double)
+                t.column("text", .text).notNull().defaults(to: "")
+                t.column("createdAt", .datetime).notNull()
+            }
+
+            try db.create(table: "checkpoint") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade).indexed()
+                t.column("stage", .text).notNull()
+                t.column("payload", .blob).notNull()
+                t.column("createdAt", .datetime).notNull()
+            }
+        }
+
+        // Recherche plein texte (ORG-04). Les colonnes de filtrage ne sont pas indexées.
+        migrator.registerMigration("v1.fts") { db in
+            try db.create(virtualTable: "segment_ft", using: FTS5()) { t in
+                t.synchronize(withTable: "segment")
+                t.tokenizer = .unicode61(diacritics: .remove)
+                t.column("text")
+                t.column("recordingId").notIndexed()
+                t.column("speakerId").notIndexed()
+                t.column("start").notIndexed()
+            }
+        }
+
+        // Un locuteur porte désormais l'information « a-t-il été nommé », pour que
+        // l'étiquette par défaut suive la langue de l'interface.
+        migrator.registerMigration("v2.speakerNaming") { db in
+            try db.alter(table: "speaker") { t in
+                t.add(column: "isNamed", .boolean).notNull().defaults(to: false)
+            }
+            // Les locuteurs déjà rattachés à une personne ont un nom voulu.
+            try db.execute(sql: "UPDATE speaker SET isNamed = 1 WHERE personId IS NOT NULL")
+        }
+
+        // Sources séparées par canal, chevauchements de parole et passages inaudibles.
+        migrator.registerMigration("v3.channelsAndOverlap") { db in
+            try db.alter(table: "recording") { t in
+                t.add(column: "channelMode", .text).notNull().defaults(to: ChannelMode.mixed.rawValue)
+            }
+            try db.alter(table: "segment") { t in
+                t.add(column: "hasOverlap", .boolean).notNull().defaults(to: false)
+                t.add(column: "isInaudible", .boolean).notNull().defaults(to: false)
+            }
+        }
+
+        // Recherche sémantique locale : une empreinte par segment.
+        migrator.registerMigration("v4.semanticIndex") { db in
+            try db.create(table: "segmentEmbedding") { t in
+                t.primaryKey("segmentId", .integer)
+                    .references("segment", onDelete: .cascade)
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade).indexed()
+                t.column("vector", .blob).notNull()
+            }
+        }
+
+        return migrator
+    }
+}
