@@ -154,7 +154,8 @@ struct GeneralSettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
+        Task {
+            guard let url = await FilePanel.choose(panel) else { return }
             model.settings.watchedFolderPath = url.path
             model.startWatchingIfNeeded()
         }
@@ -635,7 +636,8 @@ struct AutomationSettingsView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
+        Task {
+            guard let url = await FilePanel.choose(panel) else { return }
             model.addScript(
                 PostProcessingScript(name: url.lastPathComponent, path: url.path))
         }
@@ -735,8 +737,11 @@ struct PrivacySettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = String(localized: "Move Here")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        message = model.moveWorkspace(to: url.appendingPathComponent(Workspace.bundleIdentifier))
-        usage = model.workspace.usage()
+        Task {
+            guard let url = await FilePanel.choose(panel) else { return }
+            message = model.moveWorkspace(
+                to: url.appendingPathComponent(Workspace.bundleIdentifier))
+            usage = model.workspace.usage()
+        }
     }
 }

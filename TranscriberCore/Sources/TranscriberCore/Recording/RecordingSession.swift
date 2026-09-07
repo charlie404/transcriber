@@ -85,6 +85,12 @@ public actor RecordingSession {
         case stopped
     }
 
+    /// Un bloc capturé, tel qu'il quitte sa source.
+    private enum CaptureBlock: Sendable {
+        case microphone(samples: [Float], time: Double?)
+        case system(samples: [Float], level: Float, time: Double?)
+    }
+
     public static let sampleRate: Double = 16000
 
     /// Reprise après un changement de périphérique : CoreAudio met quelques centaines de
@@ -92,6 +98,10 @@ public actor RecordingSession {
     /// échoue donc souvent.
     private static let recoveryAttempts = 3
     private static let recoveryDelay: Duration = .milliseconds(300)
+    /// Délai laissé au tap d'entrée pour livrer un bloc après un changement de configuration.
+    /// Le tap sert un bloc toutes les 85 ms environ à 48 kHz : une demi-seconde tranche sans
+    /// ambiguïté entre un moteur qui tourne et un périphérique réellement perdu.
+    private static let deliveryGrace: Duration = .milliseconds(500)
 
     private let destination: URL
     private let sources: CaptureSources
@@ -108,6 +118,15 @@ public actor RecordingSession {
     private var hardwareListener: AudioObjectPropertyListenerBlock?
     private let hardwareQueue = DispatchQueue(label: "com.boldhouse.transcriber.recording.devices")
     private var levelContinuations: [UUID: AsyncStream<CaptureLevels>.Continuation] = [:]
+    /// File des blocs capturés, dans leur ordre d'arrivée.
+    ///
+    /// Les blocs se rangent maintenant à la suite les uns des autres : leur ordre porte donc
+    /// tout le montage. Le tap d'entrée et ScreenCaptureKit livrent depuis leurs propres files,
+    /// et confier chaque bloc à une tâche indépendante ne garantissait rien de l'ordre dans
+    /// lequel l'acteur les reprenait. Un consommateur unique, alimenté par cette file, rend
+    /// cette garantie.
+    private var captureFeed: AsyncStream<CaptureBlock>.Continuation?
+    private var captureDrain: Task<Void, Never>?
     /// Rappel alimenté en continu pour la transcription en direct (REC-07).
     private var liveSampleHandler: (@Sendable ([Float]) -> Void)?
 
@@ -168,15 +187,18 @@ public actor RecordingSession {
         self.writer = writer
         diagnostics = CaptureDiagnostics()
 
+        startCaptureDrain()
+
         do {
             if sources.microphone {
                 try startMicrophone(writer: writer, deviceID: deviceID)
                 startHardwareWatch()
             }
             if sources.systemAudio {
+                let feed = captureFeed
                 let capture = SystemAudioCapture(sampleRate: Self.sampleRate)
-                try await capture.start { [weak self] samples, level, time in
-                    Task { await self?.handleSystem(samples: samples, level: level, at: time) }
+                try await capture.start { samples, level, time in
+                    feed?.yield(.system(samples: samples, level: level, time: time))
                 } onFailure: { [weak self] message in
                     Task { await self?.noteSystemFailure(message) }
                 }
@@ -191,6 +213,33 @@ public actor RecordingSession {
         state = .recording(startedAt: Date())
     }
 
+    /// Ouvre la file des blocs et son unique consommateur. Un seul lecteur suffit à garantir
+    /// que les blocs sont écrits dans l'ordre où les sources les ont livrés.
+    private func startCaptureDrain() {
+        let (stream, feed) = AsyncStream<CaptureBlock>.makeStream(bufferingPolicy: .unbounded)
+        captureFeed = feed
+        captureDrain = Task { [weak self] in
+            for await block in stream {
+                guard let self else { return }
+                switch block {
+                case let .microphone(samples, time):
+                    await self.handleMicrophone(samples: samples, at: time)
+                case let .system(samples, level, time):
+                    await self.handleSystem(samples: samples, level: level, at: time)
+                }
+            }
+        }
+    }
+
+    /// Ferme la file et attend qu'elle soit vidée dans le fichier : la couper laisserait les
+    /// derniers blocs dans la file, soit la fin de l'enregistrement.
+    private func drainCaptureFeed() async {
+        captureFeed?.finish()
+        captureFeed = nil
+        await captureDrain?.value
+        captureDrain = nil
+    }
+
     /// Défait un démarrage interrompu à mi-chemin : sans cela, une source refusée laisserait
     /// l'autre en marche et un fichier d'en-tête vide sur le disque.
     private func abandonStart() async {
@@ -198,6 +247,7 @@ public actor RecordingSession {
         stopHardwareWatch()
         await systemCapture?.stop()
         systemCapture = nil
+        await drainCaptureFeed()
         writer = nil
         try? FileManager.default.removeItem(at: destination)
     }
@@ -227,16 +277,16 @@ public actor RecordingSession {
                     value: "Cannot convert the microphone input", comment: ""))
         }
 
+        let feed = captureFeed
         input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) {
-            [weak self] buffer, when in
-            guard let self else { return }
+            buffer, when in
             guard let converted = Self.convert(buffer, using: converter, to: target) else { return }
             let samples = Self.floats(from: converted)
             guard !samples.isEmpty else { return }
             // L'horodatage du bloc voyage avec les échantillons : c'est la seule base de temps
             // commune avec la capture système, qui ne démarre pas au même instant.
             let time = Self.captureTime(of: when)
-            Task { await self.handleMicrophone(samples: samples, at: time) }
+            feed?.yield(.microphone(samples: samples, time: time))
         }
 
         engine.prepare()
@@ -252,7 +302,7 @@ public actor RecordingSession {
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
         ) { [weak self] _ in
-            Task { await self?.recoverFromDeviceChange() }
+            Task { await self?.handleConfigurationChange() }
         }
     }
 
@@ -312,6 +362,41 @@ public actor RecordingSession {
         // s'intéresse qu'au cas où il n'y a plus de moteur : sinon, brancher un casque
         // couperait le son au lieu de le rétablir.
         guard case .recording = state, sources.microphone, engine == nil else { return }
+        await recoverFromDeviceChange()
+    }
+
+    /// Suite à donner à un changement de configuration du moteur d'entrée.
+    enum ConfigurationChangeOutcome: Sendable, Equatable {
+        /// Le tap livre toujours : le moteur ne faisait qu'annoncer son propre démarrage.
+        case ignore
+        /// Plus rien n'arrive : le périphérique a réellement changé.
+        case recover
+    }
+
+    /// Un moteur qui démarre publie lui-même un changement de configuration, avant que le tap
+    /// n'ait servi son premier bloc. Le prendre pour une coupure relançait le moteur, dont le
+    /// démarrage publiait un nouveau changement : sept redémarrages par seconde, un tap
+    /// démonté avant chaque premier bloc, et un enregistrement qui n'écrivait jamais rien
+    /// pendant que le chronomètre tournait. On ne relance donc que si le tap s'est tu.
+    static func configurationChangeOutcome(
+        framesBefore: Int, framesAfter: Int, isRecording: Bool, sameEngine: Bool
+    ) -> ConfigurationChangeOutcome {
+        guard isRecording, sameEngine else { return .ignore }
+        return framesAfter == framesBefore ? .recover : .ignore
+    }
+
+    private func handleConfigurationChange() async {
+        guard case .recording = state, sources.microphone else { return }
+        let observed = engine
+        let framesBefore = diagnostics.microphoneFrames
+        try? await Task.sleep(for: Self.deliveryGrace)
+
+        let isRecording: Bool
+        if case .recording = state { isRecording = true } else { isRecording = false }
+        let outcome = Self.configurationChangeOutcome(
+            framesBefore: framesBefore, framesAfter: diagnostics.microphoneFrames,
+            isRecording: isRecording, sameEngine: engine === observed)
+        guard outcome == .recover else { return }
         await recoverFromDeviceChange()
     }
 
@@ -419,6 +504,7 @@ public actor RecordingSession {
         stopHardwareWatch()
         await systemCapture?.stop()
         systemCapture = nil
+        await drainCaptureFeed()
 
         // La session est refermée avant que `finish()` ne puisse lever : une écriture fautive
         // ne doit pas laisser l'état à `.recording` avec des vumètres qui ne finissent jamais.
@@ -497,11 +583,23 @@ final class StereoWriter: @unchecked Sendable {
         /// Source arrêtée : la voie est comblée par du silence au lieu de retenir l'autre.
         var closed = false
         var lastArrival = Date()
+        /// Vrai dès le premier bloc reçu : c'est celui-là que l'horodatage place, les
+        /// suivants se contentent de le suivre.
+        var started = false
     }
 
     /// Les tranches bornent l'écriture : vider un arriéré d'une heure en un seul tampon
     /// demanderait plusieurs centaines de mégaoctets d'un coup, au moment précis de l'arrêt.
     private static let chunk = 1 << 18
+
+    /// Écart au-delà duquel l'horodatage reprend la main sur le fil des échantillons.
+    ///
+    /// L'horodatage d'un bloc du tap d'entrée n'est pas exact à l'échantillon : mesuré sur un
+    /// enregistrement, il avance de 100 ms pour des blocs qui portent 85 ms d'audio, puis
+    /// rattrape d'un coup ; l'écart avec le fil des échantillons oscille ainsi de ±64 ms sans
+    /// qu'aucune trame ne manque. La tolérance doit donc rester bien au-dessus de cette gigue
+    /// et bien en dessous d'une vraie coupure, qui coûte au moins le délai de reprise.
+    private static let resyncTolerance: TimeInterval = 0.25
 
     private var file: AVAudioFile?
     private let format: AVAudioFormat
@@ -603,13 +701,25 @@ final class StereoWriter: @unchecked Sendable {
         // Une voie qui se remet à livrer n'est plus muette.
         channel.closed = false
 
+        // Trame où le bloc se rangerait s'il suivait simplement le précédent.
+        let contiguous = writtenFrames + channel.pending.count
         let startFrame: Int
         if let time {
             if origin == nil { origin = time }
-            startFrame = Int(((time - (origin ?? time)) * format.sampleRate).rounded())
+            let placed = Int(((time - (origin ?? time)) * format.sampleRate).rounded())
+            // Le rééchantillonnage ne rend jamais exactement le nombre de trames que
+            // l'horodatage désigne : replacer chaque bloc à la trame calculée décalait la voie
+            // d'un échantillon à chaque bloc, comblé par un zéro ou rogné d'autant, soit une
+            // rupture toutes les 85 ms et un grésillement continu à la relecture.
+            // L'horodatage pose donc le début de la voie et rattrape une vraie coupure ; entre
+            // les deux, les échantillons se suivent.
+            let tolerance = Int(Self.resyncTolerance * format.sampleRate)
+            startFrame =
+                (!channel.started || abs(placed - contiguous) > tolerance) ? placed : contiguous
         } else {
-            startFrame = writtenFrames + channel.pending.count
+            startFrame = contiguous
         }
+        channel.started = true
 
         var index = startFrame - writtenFrames
         var source = samples[...]

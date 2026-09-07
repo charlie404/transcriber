@@ -120,6 +120,44 @@ de la fenêtre (`count of sheets of window 1`) distingue « rien ne s'ouvre » d
 s'ouvre mal », et une capture du panneau montre quel filtre s'applique vraiment : en mode
 fichiers les médias sont sélectionnables, en mode dossier ils sont grisés.
 
+**Le moteur d'entrée signale un changement de configuration à son propre démarrage.**
+`AVAudioEngineConfigurationChange` n'annonce pas que le casque a été débranché : le moteur en
+publie un environ 150 ms après `start()`, avant que le tap n'ait livré son premier bloc. Le
+traiter comme une coupure le relançait, et ce redémarrage publiait à son tour un changement :
+sept relances par seconde, un tap démonté avant chaque premier bloc, un fichier réduit à son
+en-tête de 4 096 octets, et un chronomètre qui tournait comme si tout allait bien. Une reprise
+ne se déclenche donc que si le tap s'est réellement tu, constaté une demi-seconde plus tard.
+Corollaire de méthode : rien dans l'application ne montre ce cycle, puisque chaque itération
+recrée l'objet qui aurait pu en témoigner. Ce que l'OS publie sur le périphérique
+(`kAudioDevicePropertyDeviceIsRunningSomewhere`), échantillonné depuis un autre processus
+pendant l'enregistrement, le rend visible d'un coup : marche/arrêt toutes les deux secondes.
+
+**L'horodatage d'un bloc capturé n'est pas exact à l'échantillon.** Mesuré sur un
+enregistrement micro : l'horodatage du tap avance de 100 ms pour des blocs qui portent 85 ms
+d'audio, puis rattrape d'un coup ; l'écart avec le fil des échantillons oscille de ±64 ms sans
+qu'aucune trame ne manque. Replacer chaque bloc à la trame que son horodatage désigne comblait
+donc du silence ou rognait des échantillons à presque chaque bloc, soit 30 000 trames abîmées
+en 14 secondes : un grésillement continu. L'horodatage sert à poser le début d'une voie, ce qui
+aligne micro et système puisqu'ils ne démarrent pas ensemble, et à rattraper une vraie coupure
+au-delà de 250 ms ; entre les deux, les échantillons se suivent. Corollaire : l'ordre porte
+désormais le montage, les blocs passent donc par une file à consommateur unique et non par une
+tâche indépendante par bloc, qui ne garantit aucun ordre d'arrivée.
+
+Corollaire de mesure : ce défaut ne s'apprécie ni à l'oreille ni en cherchant les zéros isolés
+du fichier, qu'un signal réel produit naturellement en nombre. Ce qui le montre est le compte
+des trames comblées et rognées, relevé dans l'écrivain pendant un enregistrement réel : il passe
+de 30 000 à 0. Deux relevés identiques à la trame près, entre deux exécutions différentes,
+disent au passage que la cause est arithmétique et non concurrente.
+
+**Un pointeur pris dans `withUnsafeBufferPointer` ne survit pas à la fermeture.** La capture
+d'audio système lisait la description du flux ainsi, hors de la portée du tableau : le format
+devenait aléatoire, `AVAudioPCMBuffer` levait une exception Objective-C sur un format non-PCM,
+et l'application tombait dès le premier bloc, sur la file de ScreenCaptureKit. Même famille de
+piège juste à côté : `CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer` fait pointer la
+liste sur la mémoire du `CMBlockBuffer` au lieu de la recopier ; le tampon rendu désigne de la
+mémoire libérée dès que ce bloc est relâché. `CMSampleBufferCopyPCMDataIntoAudioBufferList`
+copie, lui.
+
 **Démonter une vue AppKit coûte plus cher que reconstruire du SwiftUI.** Dans le volet
 de détail, l'intuition « moins de vues construites, donc plus rapide » est fausse et mène à
 des corrections qui aggravent le défaut : mesuré sur un changement de sélection, supprimer une
@@ -198,7 +236,7 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 199 cas.
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 231 cas.
 `CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
 vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
 `ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,

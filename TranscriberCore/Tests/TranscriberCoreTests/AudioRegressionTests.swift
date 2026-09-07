@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreAudio
+import CoreMedia
 import Foundation
 import XCTest
 
@@ -63,6 +64,36 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertEqual(
             systemStart, 12800, accuracy: 32,
             "la voie système doit être précédée de 0,8 s de silence, pas collée au début")
+    }
+
+    /// Un flux ininterrompu ne se replace pas bloc par bloc sur son horodatage. Le
+    /// rééchantillonnage de 48 vers 16 kHz ne rend jamais exactement les 1365,33 trames que
+    /// l'horodatage désigne pour un bloc de 4096 : chaque bloc était comblé d'un zéro ou rogné
+    /// d'un échantillon, soit une rupture toutes les 85 ms et un grésillement continu.
+    func testKeepsResampledBlocksContiguousDespiteTimestampRounding() throws {
+        let url = try temporaryDirectory().appendingPathComponent("continuous.wav")
+        let writer = try StereoWriter(url: url, sampleRate: 16000, stereo: false)
+
+        let start = 1_000.0
+        let blockDuration = 4096.0 / 48000  // le tap d'entrée sert 4096 trames à 48 kHz
+        var appended = 0
+        for block in 0..<40 {
+            // Le convertisseur rend tantôt 1365 trames, tantôt 1366 : c'est cet écart avec
+            // l'horodatage qui était comblé ou rogné.
+            let count = block % 3 == 0 ? 1366 : 1365
+            writer.appendLeft(
+                [Float](repeating: 0.5, count: count),
+                at: start + Double(block) * blockDuration)
+            appended += count
+        }
+        _ = try writer.finish()
+
+        let microphone = try channels(of: url)[0]
+        XCTAssertEqual(
+            microphone.count, appended, "aucun échantillon n'est ni perdu ni comblé de silence")
+        XCTAssertNil(
+            microphone.firstIndex { $0 < 0.4 },
+            "aucun zéro ne doit s'intercaler entre deux blocs consécutifs")
     }
 
     /// Une voie qui s'interrompt puis reprend doit retrouver sa place, et non repartir à la
@@ -156,6 +187,102 @@ final class AudioRegressionTests: XCTestCase {
         let chosen = RecordingSession.recoveryDeviceID(
             pinned: 34, available: [12, 34], fallback: 12)
         XCTAssertEqual(chosen, 34)
+    }
+
+    /// Le moteur d'entrée publie un changement de configuration à son propre démarrage, avant
+    /// que le tap n'ait livré son premier bloc. Le traiter comme une coupure le relançait, et
+    /// ce redémarrage publiait à son tour un changement : sept relances par seconde, un tap
+    /// démonté avant chaque premier bloc, un fichier qui restait vide et un chronomètre qui
+    /// tournait quand même.
+    func testIgnoresConfigurationChangeWhileMicrophoneKeepsDelivering() {
+        let outcome = RecordingSession.configurationChangeOutcome(
+            framesBefore: 0, framesAfter: 8192, isRecording: true, sameEngine: true)
+        XCTAssertEqual(outcome, .ignore, "un moteur qui livre encore ne doit pas être relancé")
+    }
+
+    func testRecoversWhenMicrophoneStopsDeliveringAfterConfigurationChange() {
+        let outcome = RecordingSession.configurationChangeOutcome(
+            framesBefore: 48000, framesAfter: 48000, isRecording: true, sameEngine: true)
+        XCTAssertEqual(outcome, .recover, "un tap qui s'est tu appelle une reprise")
+    }
+
+    /// Un changement peut arriver après qu'une reprise a déjà remplacé le moteur : le
+    /// rattraper couperait un micro qui vient de repartir.
+    func testIgnoresConfigurationChangeAimedAtAReplacedEngine() {
+        let outcome = RecordingSession.configurationChangeOutcome(
+            framesBefore: 48000, framesAfter: 48000, isRecording: true, sameEngine: false)
+        XCTAssertEqual(outcome, .ignore)
+    }
+
+    // MARK: - Audio du système
+
+    /// Le tampon rendu pointait sur la mémoire du `CMBlockBuffer`, libérée à la sortie de la
+    /// fonction, et le format était lu à une adresse déjà rendue : `AVAudioPCMBuffer` levait
+    /// une exception ObjC sur un format devenu non-PCM et l'application tombait dès le premier
+    /// bloc d'audio système.
+    func testKeepsSystemAudioSamplesAfterTheSourceBlockIsReleased() throws {
+        let format = try XCTUnwrap(
+            AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2,
+                interleaved: false))
+        var extracted: AVAudioPCMBuffer?
+        do {
+            let sample = try makeAudioSampleBuffer(frames: 512, format: format)
+            extracted = SystemAudioCapture.audioBuffer(from: sample)
+        }
+        let buffer = try XCTUnwrap(extracted, "le bloc doit être exploitable")
+
+        XCTAssertEqual(buffer.format.commonFormat, .pcmFormatFloat32)
+        XCTAssertEqual(buffer.format.sampleRate, 48000)
+        XCTAssertEqual(buffer.format.channelCount, 2)
+        XCTAssertEqual(buffer.frameLength, 512)
+
+        let left = try XCTUnwrap(buffer.floatChannelData?[0])
+        let right = try XCTUnwrap(buffer.floatChannelData?[1])
+        XCTAssertEqual(left[100], 100 / 512.0, accuracy: 0.0001)
+        XCTAssertEqual(right[100], 200 / 512.0, accuracy: 0.0001)
+    }
+
+    /// Construit un bloc d'échantillons comparable à ceux que sert ScreenCaptureKit :
+    /// float32 non entrelacé, une rampe par canal.
+    private func makeAudioSampleBuffer(frames: Int, format: AVAudioFormat) throws -> CMSampleBuffer {
+        let source = try XCTUnwrap(
+            AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)))
+        source.frameLength = AVAudioFrameCount(frames)
+        for channel in 0..<Int(format.channelCount) {
+            let samples = try XCTUnwrap(source.floatChannelData?[channel])
+            for index in 0..<frames {
+                samples[index] = Float(channel + 1) * Float(index) / Float(frames)
+            }
+        }
+
+        var asbd = format.streamDescription.pointee
+        var description: CMAudioFormatDescription?
+        XCTAssertEqual(
+            CMAudioFormatDescriptionCreate(
+                allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
+                magicCookieSize: 0, magicCookie: nil, extensions: nil,
+                formatDescriptionOut: &description), noErr)
+
+        var timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: CMTimeScale(format.sampleRate)),
+            presentationTimeStamp: CMTime(value: 0, timescale: CMTimeScale(format.sampleRate)),
+            decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        XCTAssertEqual(
+            CMSampleBufferCreate(
+                allocator: kCFAllocatorDefault, dataBuffer: nil, dataReady: false,
+                makeDataReadyCallback: nil, refcon: nil, formatDescription: description,
+                sampleCount: frames, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample), noErr)
+        let buffer = try XCTUnwrap(sample)
+        XCTAssertEqual(
+            CMSampleBufferSetDataBufferFromAudioBufferList(
+                buffer, blockBufferAllocator: kCFAllocatorDefault,
+                blockBufferMemoryAllocator: kCFAllocatorDefault, flags: 0,
+                bufferList: source.audioBufferList), noErr)
+        XCTAssertEqual(CMSampleBufferSetDataReady(buffer), noErr)
+        return buffer
     }
 
     /// Une reprise impossible restait muette : chronomètre et vumètre continuaient comme si

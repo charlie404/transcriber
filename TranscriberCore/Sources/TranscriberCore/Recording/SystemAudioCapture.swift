@@ -97,21 +97,32 @@ extension SystemAudioCapture: SCStreamDelegate {
     }
 }
 
+extension SystemAudioCapture {
+
+    /// Tampon audio d'un bloc ScreenCaptureKit, dans le format que le bloc annonce lui-même.
+    ///
+    /// La description du flux appartient au tampon d'échantillons et vit le temps de l'appel :
+    /// on la passe telle quelle. La recopier dans un tableau local puis en garder l'adresse
+    /// hors de la portée de ce tableau rendait le format aléatoire, et `AVAudioPCMBuffer`
+    /// levait alors une exception ObjC sur un format devenu non-PCM : l'application tombait
+    /// dès le premier bloc d'audio système.
+    static func audioBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {
+        guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
+            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description),
+            let format = AVAudioFormat(streamDescription: asbd)
+        else { return nil }
+        return AVAudioPCMBuffer.fromSampleBuffer(sampleBuffer, format: format)
+    }
+}
+
 extension SystemAudioCapture: SCStreamOutput {
 
     func stream(
         _ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType
     ) {
         guard type == .audio, let handler, let targetFormat else { return }
-        guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
-            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
-            let sourceFormat = AVAudioFormat(streamDescription: [asbd].withUnsafeBufferPointer { $0.baseAddress! })
-        else { return }
-
-        guard
-            let buffer = try? AVAudioPCMBuffer.fromSampleBuffer(
-                sampleBuffer, format: sourceFormat)
-        else { return }
+        guard let buffer = Self.audioBuffer(from: sampleBuffer) else { return }
+        let sourceFormat = buffer.format
 
         let samples: [Float]
         if sourceFormat.sampleRate == targetFormat.sampleRate, sourceFormat.channelCount == 1 {
@@ -137,7 +148,12 @@ extension SystemAudioCapture: SCStreamOutput {
 extension AVAudioPCMBuffer {
 
     /// Recopie les échantillons d'un `CMSampleBuffer` dans un tampon audio exploitable.
-    static func fromSampleBuffer(_ sampleBuffer: CMSampleBuffer, format: AVAudioFormat) throws
+    ///
+    /// La copie est indispensable : `CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer`
+    /// se contente de faire pointer la liste sur la mémoire du `CMBlockBuffer`, laquelle est
+    /// libérée dès la sortie de la fonction. Le tampon rendu désignait alors de la mémoire
+    /// morte.
+    static func fromSampleBuffer(_ sampleBuffer: CMSampleBuffer, format: AVAudioFormat)
         -> AVAudioPCMBuffer?
     {
         let frames = CMSampleBufferGetNumSamples(sampleBuffer)
@@ -146,17 +162,8 @@ extension AVAudioPCMBuffer {
         else { return nil }
         buffer.frameLength = AVAudioFrameCount(frames)
 
-        var blockBuffer: CMBlockBuffer?
-        let list = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
-        let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
-            sampleBuffer,
-            bufferListSizeNeededOut: nil,
-            bufferListOut: buffer.mutableAudioBufferList,
-            bufferListSize: MemoryLayout<AudioBufferList>.size * list.count,
-            blockBufferAllocator: kCFAllocatorDefault,
-            blockBufferMemoryAllocator: kCFAllocatorDefault,
-            flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,
-            blockBufferOut: &blockBuffer)
+        let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(
+            sampleBuffer, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
         guard status == noErr else { return nil }
         return buffer
     }
