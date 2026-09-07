@@ -327,3 +327,4 @@ xcrun stapler staple Transcriber.app
 Le code de ce dépôt appartient à son auteur. Les modèles et bibliothèques tiers gardent leur
 licence : Parakeet TDT (CC-BY-4.0), pyannote community-1, FluidAudio (Apache 2.0), GRDB (MIT),
 FFmpeg (LGPL/GPL selon la compilation retenue).
+# transcriber
