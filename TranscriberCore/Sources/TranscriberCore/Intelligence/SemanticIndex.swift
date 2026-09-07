@@ -196,9 +196,9 @@ public struct SemanticIndex: Sendable {
     public func clear(recordingId: Int64? = nil) throws {
         try store.database.write { db in
             if let recordingId {
-                try SegmentEmbedding.filter(Column("recordingId") == recordingId).deleteAll(db)
+                _ = try SegmentEmbedding.filter(Column("recordingId") == recordingId).deleteAll(db)
             } else {
-                try SegmentEmbedding.deleteAll(db)
+                _ = try SegmentEmbedding.deleteAll(db)
             }
         }
     }
@@ -357,8 +357,12 @@ public struct SemanticIndex: Sendable {
     ///
     /// Tous les scores renvoyés viennent ainsi du même modèle : leur classement et le seuil
     /// `minimumSimilarity` sont enfin comparables.
+    /// Les filtres de l'écran de recherche sont appliqués en SQL, avant le tri et la
+    /// limite : les écarter après coup aurait vidé la liste dès que les meilleurs scores de
+    /// la bibliothèque entière viennent d'un dossier que l'utilisateur avait exclu.
     public func search(
-        _ query: String, language: String? = nil, limit: Int = 40, minimumSimilarity: Float = 0.35
+        _ query: String, filters: SearchFilters = .empty, language: String? = nil,
+        limit: Int = 40, minimumSimilarity: Float = 0.35
     ) throws -> [Result] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 3 else { return [] }
@@ -380,6 +384,14 @@ public struct SemanticIndex: Sendable {
             let queryVector = Self.vector(for: trimmed, embedding: embedding)
         else { return [] }
 
+        // Clauses et arguments sont figés avant la lecture : le tuple de `sqlRestriction`
+        // n'est pas Sendable, la fermeture de lecture ne doit capturer que des valeurs.
+        let restriction = filters.sqlRestriction()
+        let whereClause =
+            restriction.clauses.isEmpty
+            ? "" : "WHERE " + restriction.clauses.joined(separator: " AND ")
+        let restrictionArguments = StatementArguments(restriction.arguments) ?? StatementArguments()
+
         return try store.database.read { db in
             let rows = try Row.fetchAll(
                 db,
@@ -393,7 +405,9 @@ public struct SemanticIndex: Sendable {
                       JOIN segment ON segment.id = segmentEmbedding.segmentId
                       JOIN recording ON recording.id = segment.recordingId
                       LEFT JOIN speaker ON speaker.id = segment.speakerId
-                    """)
+                    \(whereClause)
+                    """,
+                arguments: restrictionArguments)
 
             var results: [Result] = []
             results.reserveCapacity(min(rows.count, limit))

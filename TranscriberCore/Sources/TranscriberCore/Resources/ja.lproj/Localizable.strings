@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "セグメントを2つ以上選択してください";
 "error.speakerCreationFailed" = "話者を作成できませんでした";
 "error.splitPointOutsideSegment" = "分割位置がセグメントの範囲外です";
+"error.splitLeavesHalfEmpty" = "分割位置により片方に単語が残りません";
 "error.subject.segment" = "セグメント%lld";
 "error.subject.segments" = "セグメント";
 "error.subject.speaker" = "話者%lld";

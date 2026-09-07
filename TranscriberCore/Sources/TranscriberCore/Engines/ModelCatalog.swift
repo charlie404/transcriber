@@ -102,8 +102,47 @@ public enum ModelCatalog {
         descriptors.map(state(of:))
     }
 
+    // MARK: - Verrou de téléchargement (C3)
+
+    /// Autorise ou interdit tout accès réseau des moteurs.
+    ///
+    /// FluidAudio n'ouvre le réseau que si `ModelHub.offlineMode` est faux, et toutes ses
+    /// surfaces de téléchargement y passent : transcription, diarisation, détection de
+    /// parole, rattrapage du vocabulaire. C'est donc le seul point d'application qui les
+    /// couvre toutes, y compris la comparaison de modèles et la transcription en direct,
+    /// qui ne traversent pas le pipeline. Un modèle déjà installé continue de se charger :
+    /// le verrou ne se manifeste que lorsqu'un fichier manque, sous la forme d'un
+    /// `TranscriberError.modelUnavailable`.
+    public static func setDownloadsAllowed(_ allowed: Bool) {
+        ModelHub.offlineMode = !allowed
+    }
+
+    public static var downloadsAllowed: Bool {
+        !ModelHub.offlineMode
+    }
+
+    /// Lève le verrou le temps d'une opération que l'utilisateur a explicitement demandée.
+    ///
+    /// Cliquer « Download » ou lancer `transcriber models install` est le consentement :
+    /// sans cette levée, le bouton d'installation deviendrait inopérant dès que les
+    /// téléchargements automatiques sont refusés, ce qui n'est pas ce que le réglage promet.
+    static func withDownloadsTemporarilyAllowed<T>(_ body: () async throws -> T) async rethrows
+        -> T
+    {
+        let previous = ModelHub.offlineMode
+        ModelHub.offlineMode = false
+        defer { ModelHub.offlineMode = previous }
+        return try await body()
+    }
+
     /// Téléchargement explicite d'un modèle.
     public static func install(_ descriptor: ModelDescriptor) async throws {
+        try await withDownloadsTemporarilyAllowed {
+            try await performInstall(descriptor)
+        }
+    }
+
+    private static func performInstall(_ descriptor: ModelDescriptor) async throws {
         switch descriptor.id {
         case "parakeet-tdt-0.6b-v3":
             _ = try await AsrModels.download(version: .v3)

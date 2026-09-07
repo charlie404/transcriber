@@ -125,17 +125,35 @@ public struct MCPServer: Sendable {
 
         case "merge_speakers":
             let target = try int(arguments["into_speaker_id"], name: "into_speaker_id")
-            let sources = (arguments["speaker_ids"] as? [Any] ?? []).compactMap {
-                try? int($0, name: "speaker_ids")
+            // La fusion est irréversible : un identifiant illisible doit la faire échouer
+            // entière plutôt que d'amputer la liste en silence, sans que l'agent puisse
+            // constater l'écart avec ce qu'il a demandé.
+            guard let rawSources = arguments["speaker_ids"] as? [Any] else {
+                throw TranscriberError.invalidOperation(
+                    "integer array parameter expected: speaker_ids")
             }
+            let sources = try rawSources.map { try int($0, name: "speaker_ids") }
             _ = try speakerOperations.merge(speakerIds: sources, into: target)
             return "\(sources.count) speaker(s) merged into \(target)."
 
         case "reassign_segment":
             let segmentId = try int(arguments["segment_id"], name: "segment_id")
-            let speakerId = arguments["speaker_id"].flatMap { try? int($0, name: "speaker_id") }
+            // Clé absente ou `null` explicite : détachement voulu, l'équivalent du bouton
+            // « No Speaker » de l'application. Toute autre valeur doit échouer : la traiter
+            // comme un détachement retirerait son locuteur au segment sans que l'agent, qui
+            // reçoit une confirmation, ait le moyen de s'en apercevoir.
+            let requested = arguments["speaker_id"]
+            let speakerId: Int64?
+            if let requested, !(requested is NSNull) {
+                speakerId = try int(requested, name: "speaker_id")
+            } else {
+                speakerId = nil
+            }
             _ = try speakerOperations.reassign(segmentIds: [segmentId], to: speakerId)
-            return "Segment \(segmentId) reassigned."
+            if let speakerId {
+                return "Segment \(segmentId) reassigned to speaker \(speakerId)."
+            }
+            return "Segment \(segmentId) detached from its speaker."
 
         case "list_people":
             let people = try VoiceLibrary(store: store).allPeople()
@@ -232,7 +250,7 @@ public struct MCPServer: Sendable {
         ],
         [
             "name": "reassign_segment",
-            "description": "Assigns a segment to a different speaker.",
+            "description": "Assigns a segment to a different speaker. Omit speaker_id, or pass null, to detach the segment from any speaker.",
             "inputSchema": [
                 "type": "object",
                 "properties": [

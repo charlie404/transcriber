@@ -55,7 +55,7 @@
 "export.meta.speakers" = "Locuteurs : %@";
 
 /* Export/EditorialExporter.swift */
-"export.speakerPrefix" = "%@ : ";
+"export.speakerPrefix" = "%@ : ";
 
 /* Export/PdfExporter.swift */
 "export.pdf.contextUnavailable" = "contexte PDF indisponible";
@@ -138,7 +138,7 @@
 "permission.screen.denied" = "Capture du son système refusée. Autorisez Transcriber dans Réglages Système ▸ Confidentialité et sécurité ▸ Enregistrement de l'écran, puis relancez l'application.";
 
 /* Recording/RecordingSession.swift */
-"channel.generic" = "Voie %d";
+"channel.generic" = "Canal %d";
 "channel.microphone" = "Micro";
 "channel.system" = "Système";
 "recording.invalidRecordingFormat" = "format d'enregistrement invalide";
@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "sélectionner au moins deux segments";
 "error.speakerCreationFailed" = "création du locuteur impossible";
 "error.splitPointOutsideSegment" = "point de coupe hors du segment";
+"error.splitLeavesHalfEmpty" = "le point de coupe laisse une moitié sans mot";
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segments";
 "error.subject.speaker" = "locuteur %lld";

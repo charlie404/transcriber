@@ -30,18 +30,23 @@ public enum AudioEnhancement {
     }
 
     /// Applique le traitement demandé et écrit le résultat. Retourne nil si rien à faire.
+    ///
+    /// Le nombre de voies du fichier est conservé : le réduire à une seule ferait retomber
+    /// la diarisation par canal sur un traitement global et perdrait les libellés de source.
     public static func process(audioURL: URL, destination: URL, options: Options) throws -> URL? {
         guard !options.isIdentity else { return nil }
-        var samples = try AudioNormalizer.loadSamples(audioURL)
-        guard !samples.isEmpty else { return nil }
+        var channels = try AudioNormalizer.loadChannels(audioURL)
+        guard let frames = channels.first?.count, frames > 0 else { return nil }
 
         if options.reduceNoise {
-            samples = spectralDenoise(samples, strength: Float(options.noiseReductionStrength))
+            channels = channels.map {
+                spectralDenoise($0, strength: Float(options.noiseReductionStrength))
+            }
         }
         if options.normalizeLoudness {
-            samples = normalize(samples, targetDb: Float(options.targetLevelDb))
+            channels = normalize(channels: channels, targetDb: Float(options.targetLevelDb))
         }
-        try write(samples, to: destination)
+        try write(channels, to: destination)
         return destination
     }
 
@@ -72,6 +77,40 @@ public enum AudioEnhancement {
         return output
     }
 
+    /// Mise à niveau d'un fichier multicanal. Le gain est calculé sur l'ensemble des voies
+    /// puis appliqué à toutes : le calculer voie par voie égaliserait le micro et l'audio
+    /// système, et effacerait l'écart de niveau qui distingue les deux sources.
+    public static func normalize(channels: [[Float]], targetDb: Float = -16) -> [[Float]] {
+        guard channels.count > 1 else { return channels.map { normalize($0, targetDb: targetDb) } }
+
+        var totalSquares: Float = 0
+        var totalCount = 0
+        var peak: Float = 0
+        for channel in channels where !channel.isEmpty {
+            var meanSquare: Float = 0
+            vDSP_measqv(channel, 1, &meanSquare, vDSP_Length(channel.count))
+            totalSquares += meanSquare * Float(channel.count)
+            totalCount += channel.count
+            var channelPeak: Float = 0
+            vDSP_maxmgv(channel, 1, &channelPeak, vDSP_Length(channel.count))
+            peak = max(peak, channelPeak)
+        }
+        guard totalCount > 0 else { return channels }
+        let rms = (totalSquares / Float(totalCount)).squareRoot()
+        guard rms > 0.000_01 else { return channels }
+
+        var gain = pow(10, (targetDb - 20 * log10(rms)) / 20)
+        if peak > 0 { gain = min(gain, 0.891 / peak) }  // -1 dBFS
+        guard abs(gain - 1) > 0.01 else { return channels }
+
+        return channels.map { channel in
+            var output = [Float](repeating: 0, count: channel.count)
+            var factor = gain
+            vDSP_vsmul(channel, 1, &factor, &output, 1, vDSP_Length(channel.count))
+            return output
+        }
+    }
+
     /// Niveau efficace du fichier, en dBFS, pour l'afficher avant traitement.
     public static func loudness(of samples: [Float]) -> Float {
         guard !samples.isEmpty else { return -120 }
@@ -98,20 +137,24 @@ public enum AudioEnhancement {
         vDSP_hann_window(&window, vDSP_Length(frameSize), Int32(vDSP_HANN_DENORM))
 
         let frameCount = (samples.count - frameSize) / hop + 1
-        var magnitudes = [[Float]](repeating: [Float](repeating: 0, count: halfSize), count: frameCount)
-        var phasesReal = magnitudes
-        var phasesImaginary = magnitudes
-        var frameEnergy = [Float](repeating: 0, count: frameCount)
 
+        // Un seul jeu de tampons, réutilisé d'une trame à l'autre : conserver le
+        // spectrogramme complet coûtait 1,5 Go par heure d'audio, soit 4,6 Go pour une
+        // réunion de trois heures, pour trois secondes de calcul. L'analyse est refaite à
+        // chaque passe, ce qui rend exactement le même résultat.
+        var windowed = [Float](repeating: 0, count: frameSize)
         var real = [Float](repeating: 0, count: halfSize)
         var imaginary = [Float](repeating: 0, count: halfSize)
+        var amplitudes = [Float](repeating: 0, count: halfSize)
 
-        // Analyse
-        for frame in 0..<frameCount {
+        /// Analyse une trame : remplit `amplitudes`, `real` et `imaginary`.
+        func analyse(_ frame: Int) {
             let offset = frame * hop
-            var windowed = [Float](repeating: 0, count: frameSize)
-            vDSP_vmul(Array(samples[offset..<offset + frameSize]), 1, window, 1, &windowed, 1, vDSP_Length(frameSize))
-
+            samples.withUnsafeBufferPointer { input in
+                vDSP_vmul(
+                    input.baseAddress! + offset, 1, window, 1, &windowed, 1,
+                    vDSP_Length(frameSize))
+            }
             real.withUnsafeMutableBufferPointer { realPointer in
                 imaginary.withUnsafeMutableBufferPointer { imaginaryPointer in
                     var split = DSPSplitComplex(
@@ -122,53 +165,50 @@ public enum AudioEnhancement {
                         }
                     }
                     vDSP_fft_zrip(setup, &split, 1, log2n, FFTDirection(FFT_FORWARD))
-                    var amplitudes = [Float](repeating: 0, count: halfSize)
                     vDSP_zvabs(&split, 1, &amplitudes, 1, vDSP_Length(halfSize))
-                    magnitudes[frame] = amplitudes
                 }
             }
-            phasesReal[frame] = real
-            phasesImaginary[frame] = imaginary
-            frameEnergy[frame] = magnitudes[frame].reduce(0, +)
         }
 
-        // Le bruit est estimé sur le décile le plus calme : ces trames ne contiennent
-        // pratiquement que le fond sonore.
+        // Passe 1 : l'énergie de chaque trame, seule mesure à conserver pour tout le fichier.
+        var frameEnergy = [Float](repeating: 0, count: frameCount)
+        for frame in 0..<frameCount {
+            analyse(frame)
+            frameEnergy[frame] = amplitudes.reduce(0, +)
+        }
+
+        // Passe 2 · Le bruit est estimé sur le décile le plus calme : ces trames ne
+        // contiennent pratiquement que le fond sonore.
         let quietCount = max(1, frameCount / 10)
         let quietFrames = frameEnergy.enumerated().sorted { $0.element < $1.element }
             .prefix(quietCount).map(\.offset)
         var noiseProfile = [Float](repeating: 0, count: halfSize)
         for frame in quietFrames {
-            for bin in 0..<halfSize { noiseProfile[bin] += magnitudes[frame][bin] }
+            analyse(frame)
+            for bin in 0..<halfSize { noiseProfile[bin] += amplitudes[bin] }
         }
         let inverse = 1 / Float(quietFrames.count)
         for bin in 0..<halfSize { noiseProfile[bin] *= inverse }
 
-        // Synthèse par recouvrement-addition
+        // Passe 3 · Soustraction puis synthèse par recouvrement-addition.
         var output = [Float](repeating: 0, count: samples.count)
-        var normalisation = [Float](repeating: 0, count: samples.count)
+        var reconstructed = [Float](repeating: 0, count: frameSize)
 
         for frame in 0..<frameCount {
-            var amplitudes = magnitudes[frame]
+            analyse(frame)
             for bin in 0..<halfSize {
-                let cleaned = amplitudes[bin] - strength * noiseProfile[bin]
+                let original = amplitudes[bin]
+                let cleaned = original - strength * noiseProfile[bin]
                 // Plancher spectral : on garde une fraction du signal d'origine plutôt que
                 // de le mettre à zéro, ce qui produirait des artefacts audibles.
-                amplitudes[bin] = max(cleaned, 0.08 * amplitudes[bin])
+                let kept = max(cleaned, 0.08 * original)
+                let ratio = original > 0 ? kept / original : 0
+                real[bin] *= ratio
+                imaginary[bin] *= ratio
             }
 
-            var frameReal = phasesReal[frame]
-            var frameImaginary = phasesImaginary[frame]
-            for bin in 0..<halfSize {
-                let original = magnitudes[frame][bin]
-                let ratio = original > 0 ? amplitudes[bin] / original : 0
-                frameReal[bin] *= ratio
-                frameImaginary[bin] *= ratio
-            }
-
-            var reconstructed = [Float](repeating: 0, count: frameSize)
-            frameReal.withUnsafeMutableBufferPointer { realPointer in
-                frameImaginary.withUnsafeMutableBufferPointer { imaginaryPointer in
+            real.withUnsafeMutableBufferPointer { realPointer in
+                imaginary.withUnsafeMutableBufferPointer { imaginaryPointer in
                     var split = DSPSplitComplex(
                         realp: realPointer.baseAddress!, imagp: imaginaryPointer.baseAddress!)
                     vDSP_fft_zrip(setup, &split, 1, log2n, FFTDirection(FFT_INVERSE))
@@ -186,15 +226,32 @@ public enum AudioEnhancement {
             let offset = frame * hop
             for index in 0..<frameSize where offset + index < output.count {
                 output[offset + index] += reconstructed[index]
-                normalisation[offset + index] += window[index] * window[index]
             }
         }
 
-        for index in 0..<output.count where normalisation[index] > 0.0001 {
-            output[index] /= normalisation[index]
+        // La somme des carrés de la fenêtre ne dépend que de la position dans le saut : deux
+        // trames se recouvrent partout, sauf sur la première et la dernière demi-trame. Une
+        // table de `hop` entrées remplace un tableau aussi long que l'audio (230 Mo par heure).
+        var overlapSquares = [Float](repeating: 0, count: hop)
+        for index in 0..<hop {
+            overlapSquares[index] =
+                window[index + hop] * window[index + hop] + window[index] * window[index]
+        }
+        let lastOffset = (frameCount - 1) * hop
+        let covered = min(lastOffset + frameSize, output.count)
+        for index in 0..<covered {
+            let normalisation: Float
+            if index < hop {
+                normalisation = window[index] * window[index]
+            } else if index < lastOffset + hop {
+                normalisation = overlapSquares[index % hop]
+            } else {
+                let position = index - lastOffset
+                normalisation = window[position] * window[position]
+            }
+            if normalisation > 0.0001 { output[index] /= normalisation }
         }
         // Les bords non couverts par une trame complète gardent le signal d'origine.
-        let covered = (frameCount - 1) * hop + frameSize
         if covered < samples.count {
             output.replaceSubrange(covered..<samples.count, with: samples[covered..<samples.count])
         }
@@ -204,10 +261,16 @@ public enum AudioEnhancement {
     // MARK: - Écriture
 
     static func write(_ samples: [Float], to destination: URL) throws {
+        try write([samples], to: destination)
+    }
+
+    static func write(_ channels: [[Float]], to destination: URL) throws {
+        guard let frames = channels.first?.count else { return }
+        let channelCount = channels.count
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: AudioNormalizer.targetSampleRate,
-            AVNumberOfChannelsKey: 1,
+            AVNumberOfChannelsKey: channelCount,
             AVLinearPCMBitDepthKey: 16,
             AVLinearPCMIsFloatKey: false,
             AVLinearPCMIsBigEndianKey: false,
@@ -220,7 +283,7 @@ public enum AudioEnhancement {
         guard
             let format = AVAudioFormat(
                 commonFormat: .pcmFormatFloat32, sampleRate: AudioNormalizer.targetSampleRate,
-                channels: 1, interleaved: false)
+                channels: AVAudioChannelCount(channelCount), interleaved: false)
         else {
             throw TranscriberError.audioDecodingFailed(
                 NSLocalizedString(
@@ -229,15 +292,18 @@ public enum AudioEnhancement {
 
         let chunk = 1 << 18
         var offset = 0
-        while offset < samples.count {
-            let count = min(chunk, samples.count - offset)
+        while offset < frames {
+            let count = min(chunk, frames - offset)
             guard
                 let buffer = AVAudioPCMBuffer(
                     pcmFormat: format, frameCapacity: AVAudioFrameCount(count))
             else { break }
             buffer.frameLength = AVAudioFrameCount(count)
-            samples.withUnsafeBufferPointer { source in
-                buffer.floatChannelData?[0].update(from: source.baseAddress! + offset, count: count)
+            for (index, samples) in channels.enumerated() where samples.count >= offset + count {
+                samples.withUnsafeBufferPointer { source in
+                    buffer.floatChannelData?[index].update(
+                        from: source.baseAddress! + offset, count: count)
+                }
             }
             try file.write(from: buffer)
             offset += count

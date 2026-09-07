@@ -7,17 +7,27 @@ struct PeopleView: View {
     @Environment(AppModel.self) private var model
 
     @State private var people: [VoiceLibrary.PersonSummary] = []
-    @State private var selection: Int64?
+    @State private var selection: Set<Int64> = []
     @State private var appearances: [SearchHit] = []
     @State private var showPurgeConfirmation = false
+    /// Profils que la confirmation de suppression s'apprête à effacer.
+    @State private var deletionTargets: [Int64] = []
+
+    /// Profil unique désigné : la fiche détaillée n'a de sens que sur un seul.
+    private var singleSelection: Int64? {
+        selection.count == 1 ? selection.first : nil
+    }
 
     var body: some View {
+        // Sans hauteur imposée, le HSplitView se règle sur la hauteur de son contenu et se
+        // retrouve centré au milieu du volet : la liste des personnes flottait à mi-écran.
         HSplitView {
             list
-                .frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
+                .frame(minWidth: 220, idealWidth: 290, maxWidth: 400, maxHeight: .infinity)
             detail
-                .frame(minWidth: 400)
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("People")
         .toolbar {
             ToolbarItem {
@@ -39,6 +49,24 @@ struct PeopleView: View {
                 "All voiceprints and profiles will be permanently deleted. The transcripts and the names already assigned in your files are kept."
             )
         }
+        .confirmationDialog(
+            deletionTargets.count == 1
+                ? Text("Delete this profile?")
+                : Text("Delete \(deletionTargets.count) profiles?"),
+            isPresented: Binding(
+                get: { !deletionTargets.isEmpty },
+                set: { if !$0 { deletionTargets = [] } })
+        ) {
+            Button("Delete", role: .destructive) {
+                delete(deletionTargets)
+                deletionTargets = []
+            }
+            Button("Cancel", role: .cancel) { deletionTargets = [] }
+        } message: {
+            Text(
+                "Their voiceprints are deleted. The transcripts and the names already assigned in your files are kept."
+            )
+        }
         .task { reload() }
         .onChange(of: selection) { _, _ in loadAppearances() }
     }
@@ -58,11 +86,20 @@ struct PeopleView: View {
                 }
                 .tag(summary.person.id ?? -1)
                 .contextMenu {
+                    let targets = RecordingSelection.targets(
+                        clicked: summary.person.id ?? -1, selection: selection,
+                        visibleOrder: people.compactMap(\.person.id))
                     Button("Delete Profile", role: .destructive) {
-                        delete(summary.person.id)
+                        deletionTargets = targets
                     }
                 }
             }
+        }
+        .onDeleteCommand { deletionTargets = orderedSelection() }
+        .onKeyPress(.deleteForward) {
+            guard !selection.isEmpty else { return .ignored }
+            deletionTargets = orderedSelection()
+            return .handled
         }
         .overlay {
             if people.isEmpty {
@@ -76,7 +113,9 @@ struct PeopleView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if let selection, let summary = people.first(where: { $0.person.id == selection }) {
+        if let selection = singleSelection,
+            let summary = people.first(where: { $0.person.id == selection })
+        {
             VStack(alignment: .leading, spacing: 12) {
                 Text(summary.person.name).font(.title2.bold())
                 HStack(spacing: 14) {
@@ -125,19 +164,28 @@ struct PeopleView: View {
 
     private func reload() {
         people = model.voiceLibrary.map { (try? $0.allPeople()) ?? [] } ?? []
+        // Un profil supprimé ou fusionné doit quitter la sélection, sinon le compteur de la
+        // confirmation annonce plus de fiches que la liste n'en contient.
+        selection = RecordingSelection.pruned(selection, keeping: people.compactMap(\.person.id))
+    }
+
+    private func orderedSelection() -> [Int64] {
+        RecordingSelection.ordered(selection, following: people.compactMap(\.person.id))
     }
 
     private func loadAppearances() {
-        guard let selection, let library = model.voiceLibrary else {
+        guard let selection = singleSelection, let library = model.voiceLibrary else {
             appearances = []
             return
         }
         appearances = (try? library.appearances(personId: selection)) ?? []
     }
 
-    private func delete(_ id: Int64?) {
-        guard let id, let library = model.voiceLibrary else { return }
-        try? library.deletePerson(id)
+    /// Un seul rechargement pour tout le lot : `reload` relit la bibliothèque de voix entière,
+    /// l'appeler par profil rendrait la suppression d'une longue sélection visiblement lente.
+    private func delete(_ ids: [Int64]) {
+        guard let library = model.voiceLibrary else { return }
+        for id in ids { try? library.deletePerson(id) }
         reload()
     }
 

@@ -40,6 +40,63 @@ public struct SearchFilters: Sendable, Hashable {
     }
 }
 
+extension SearchFilters {
+
+    /// Clauses SQL communes à la recherche plein texte et à la recherche par le sens.
+    ///
+    /// Les deux interrogent les mêmes tables `segment`, `recording` et `speaker` : sans ce
+    /// partage, la recherche par le sens ignorait les filtres affichés à l'écran et
+    /// rapportait des passages venus de dossiers que l'utilisateur avait écartés.
+    public func sqlRestriction() -> (clauses: [String], arguments: [any DatabaseValueConvertible]) {
+        var clauses: [String] = []
+        var arguments: [any DatabaseValueConvertible] = []
+        if let folderId {
+            clauses.append("recording.folderId = ?")
+            arguments.append(folderId)
+        }
+        if !tagIds.isEmpty {
+            let placeholders = tagIds.map { _ in "?" }.joined(separator: ",")
+            clauses.append(
+                "recording.id IN (SELECT recordingId FROM recordingTag WHERE tagId IN (\(placeholders)))"
+            )
+            arguments.append(contentsOf: tagIds.map { $0 as any DatabaseValueConvertible })
+        }
+        if let speakerName {
+            clauses.append("speaker.displayName = ?")
+            arguments.append(speakerName)
+        }
+        if let personId {
+            clauses.append("speaker.personId = ?")
+            arguments.append(personId)
+        }
+        if let language {
+            clauses.append("recording.language = ?")
+            arguments.append(language)
+        }
+        if let importedAfter {
+            clauses.append("recording.importedAt >= ?")
+            arguments.append(importedAfter)
+        }
+        if let importedBefore {
+            clauses.append("recording.importedAt <= ?")
+            arguments.append(importedBefore)
+        }
+        if let minimumDuration {
+            clauses.append("recording.duration >= ?")
+            arguments.append(minimumDuration)
+        }
+        if let maximumDuration {
+            clauses.append("recording.duration <= ?")
+            arguments.append(maximumDuration)
+        }
+        if onlyLowConfidence {
+            clauses.append("(segment.averageConfidence < 0.6 OR segment.speakerQuality < 0.5)")
+        }
+        return (clauses, arguments)
+    }
+}
+
+
 extension LibraryStore {
 
     // MARK: - Dossiers (ORG-02)
@@ -186,7 +243,12 @@ extension LibraryStore {
                 LEFT JOIN speaker ON speaker.id = segment.speakerId
                 """
 
+            // Une requête faite uniquement de ponctuation ne produit aucun jeton indexable :
+            // l'initialiseur du motif renvoie nil, la table FTS n'entre pas dans le FROM, et
+            // plus rien ne doit la nommer ailleurs dans la requête.
+            var usesFullText = false
             if trimmed.count >= 2, let pattern = try? FTS5Pattern(matchingAllPrefixesIn: trimmed) {
+                usesFullText = true
                 source = """
                     FROM segment_ft
                     JOIN segment ON segment.rowid = segment_ft.rowid
@@ -196,54 +258,17 @@ extension LibraryStore {
                 clauses.append("segment_ft MATCH ?")
                 arguments.append(pattern)
             }
-            if let folderId = filters.folderId {
-                clauses.append("recording.folderId = ?")
-                arguments.append(folderId)
-            }
-            if !filters.tagIds.isEmpty {
-                let placeholders = filters.tagIds.map { _ in "?" }.joined(separator: ",")
-                clauses.append(
-                    "recording.id IN (SELECT recordingId FROM recordingTag WHERE tagId IN (\(placeholders)))"
-                )
-                arguments.append(contentsOf: filters.tagIds.map { $0 as any DatabaseValueConvertible })
-            }
-            if let speakerName = filters.speakerName {
-                clauses.append("speaker.displayName = ?")
-                arguments.append(speakerName)
-            }
-            if let personId = filters.personId {
-                clauses.append("speaker.personId = ?")
-                arguments.append(personId)
-            }
-            if let language = filters.language {
-                clauses.append("recording.language = ?")
-                arguments.append(language)
-            }
-            if let after = filters.importedAfter {
-                clauses.append("recording.importedAt >= ?")
-                arguments.append(after)
-            }
-            if let before = filters.importedBefore {
-                clauses.append("recording.importedAt <= ?")
-                arguments.append(before)
-            }
-            if let minimum = filters.minimumDuration {
-                clauses.append("recording.duration >= ?")
-                arguments.append(minimum)
-            }
-            if let maximum = filters.maximumDuration {
-                clauses.append("recording.duration <= ?")
-                arguments.append(maximum)
-            }
-            if filters.onlyLowConfidence {
-                clauses.append("(segment.averageConfidence < 0.6 OR segment.speakerQuality < 0.5)")
-            }
+            let restriction = filters.sqlRestriction()
+            clauses.append(contentsOf: restriction.clauses)
+            arguments.append(contentsOf: restriction.arguments)
 
             let whereClause = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
             let snippet =
-                trimmed.count >= 2
+                usesFullText
                 ? "snippet(segment_ft, 0, '⟦', '⟧', '…', 12)" : "substr(segment.text, 1, 220)"
-            let order = trimmed.count >= 2 ? "bm25(segment_ft), segment.start" : "recording.importedAt DESC, segment.start"
+            let order =
+                usesFullText
+                ? "bm25(segment_ft), segment.start" : "recording.importedAt DESC, segment.start"
 
             let sql = """
                 SELECT segment.id AS segmentId, segment.recordingId AS recordingId,
@@ -332,7 +357,7 @@ extension LibraryStore {
             .sorted()
 
         try database.write { db in
-            try Annotation
+            _ = try Annotation
                 .filter(Column("recordingId") == recordingId && Column("kind") == AnnotationKind.chapter.rawValue)
                 .deleteAll(db)
         }
@@ -341,17 +366,16 @@ extension LibraryStore {
         let starts = [0.0] + cuts
         for (index, start) in starts.enumerated() {
             let end = index + 1 < starts.count ? starts[index + 1] : document.duration
+            // Le titre reste du contenu, tiré du transcript. Un libellé de repli traduit
+            // serait figé en base dans la langue de l'interface du jour, au milieu de titres
+            // dans la langue du fichier, et n'en bougerait plus. Les appelants composent le
+            // leur à l'affichage, à partir du rang du chapitre.
             let title = document.segments.first { $0.start >= start }?.text.prefix(60) ?? ""
             created.append(
                 try addAnnotation(
                     Annotation(
                         recordingId: recordingId, kind: .chapter, start: start, end: end,
-                        text: title.isEmpty
-                            ? String(
-                                format: NSLocalizedString(
-                                    "library.chapterTitle", bundle: .module, value: "Chapter %d",
-                                    comment: ""), index + 1)
-                            : String(title))))
+                        text: String(title))))
         }
         return created
     }

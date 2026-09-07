@@ -61,7 +61,7 @@ struct SearchView: View {
                 } label: {
                     Label("Filters", systemImage: showFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
-                .help("Restrict by folder, speaker, language, or date")
+                .help("Restrict by folder, speaker, or language")
             }
 
             if showFilters { filterBar }
@@ -69,7 +69,9 @@ struct SearchView: View {
             if mode == .semantic {
                 HStack(spacing: 8) {
                     if isIndexing {
-                        ProgressView().controlSize(.small)
+                        ProgressView(value: model.indexingProgress)
+                            .progressViewStyle(.linear)
+                            .frame(width: 120)
                         Text("Indexing…").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text(
@@ -145,7 +147,7 @@ struct SearchView: View {
                         resultRow(
                             title: result.recordingTitle, speaker: result.speakerName,
                             start: result.start, text: Text(result.text),
-                            trailing: String(format: "%.0f%%", result.similarity * 100))
+                            trailing: String(format: "%.0f%%", locale: .current, result.similarity * 100))
                     }
                     .buttonStyle(.plain)
                 }
@@ -225,7 +227,7 @@ struct SearchView: View {
             results = model.search(filters: filters)
         case .semantic:
             do {
-                semanticResults = try model.semanticSearch(filters.query)
+                semanticResults = try model.semanticSearch(filters)
                 if semanticResults.isEmpty, !filters.query.isEmpty {
                     message = String(localized: "No similar passage found. Consider indexing the library.")
                 }

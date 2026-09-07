@@ -93,6 +93,49 @@ public final class LibraryStore: Sendable {
         try database.write { db in try recording.update(db) }
     }
 
+    /// Écrit les seules colonnes produites par le traitement, sans toucher au reste de la ligne.
+    ///
+    /// Le pipeline garde une copie de l'enregistrement pendant tout le traitement, alors que
+    /// l'utilisateur continue d'écrire sur la même ligne : titre, dossier, mode de canaux,
+    /// suppression de l'audio. Réécrire la ligne entière depuis cette copie effacerait ses
+    /// modifications sans le moindre avertissement. La relecture a lieu dans la transaction
+    /// d'écriture, sinon une modification pourrait encore se glisser entre les deux.
+    ///
+    /// Les doubles optionnels ne sont pas une coquetterie : ils distinguent « ne pas toucher
+    /// à cette colonne » de « y écrire nil ».
+    public func updateProcessingState(
+        recordingId: Int64,
+        status: RecordingStatus? = nil,
+        stage: ProcessingStage? = nil,
+        language: String?? = nil,
+        asrModel: String?? = nil,
+        diarizationModel: String?? = nil,
+        duration: Double? = nil,
+        normalizedAudioPath: String?? = nil,
+        errorMessage: String?? = nil
+    ) throws {
+        try database.write { db in
+            guard var row = try Recording.fetchOne(db, key: recordingId) else { return }
+            var columns: [String] = []
+            if let status { row.status = status; columns.append("status") }
+            if let stage { row.stage = stage; columns.append("stage") }
+            if let language { row.language = language; columns.append("language") }
+            if let asrModel { row.asrModel = asrModel; columns.append("asrModel") }
+            if let diarizationModel {
+                row.diarizationModel = diarizationModel
+                columns.append("diarizationModel")
+            }
+            if let duration { row.duration = duration; columns.append("duration") }
+            if let normalizedAudioPath {
+                row.normalizedAudioPath = normalizedAudioPath
+                columns.append("normalizedAudioPath")
+            }
+            if let errorMessage { row.errorMessage = errorMessage; columns.append("errorMessage") }
+            guard !columns.isEmpty else { return }
+            try row.update(db, columns: columns)
+        }
+    }
+
     public func recording(id: Int64) throws -> Recording? {
         try database.read { db in try Recording.fetchOne(db, key: id) }
     }
@@ -110,12 +153,42 @@ public final class LibraryStore: Sendable {
     }
 
     public func deleteRecording(id: Int64, workspace: Workspace) throws {
+        let recording = try recording(id: id)
         try database.write { db in _ = try Recording.deleteOne(db, key: id) }
         // Suppression définitive et vérifiable des dérivés (PRI-05).
         let directory = workspace.directory(forRecording: id)
         if FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
         }
+        // Un fichier capté ou téléchargé par l'application vit dans l'espace de travail et
+        // n'a plus aucune référence une fois la ligne supprimée : le laisser contredirait la
+        // suppression définitive, et rien ne pourrait plus l'atteindre.
+        if let path = recording?.sourcePath {
+            try removeCapturedSource(path, in: workspace)
+        }
+    }
+
+    /// Supprime la source d'un enregistrement, mais seulement si l'application l'a produite
+    /// elle-même dans `Recordings/` : un fichier importé appartient à l'utilisateur et n'est
+    /// jamais touché (C6).
+    ///
+    /// - Parameter excluding: enregistrement à ignorer dans le décompte des références. Le
+    ///   même fichier peut porter deux lignes quand la détection de doublon est désactivée,
+    ///   et le supprimer casserait l'autre enregistrement.
+    private func removeCapturedSource(
+        _ path: String, in workspace: Workspace, excluding recordingId: Int64? = nil
+    ) throws {
+        // Le séparateur final évite qu'un dossier voisin (« Recordings-old ») passe pour interne.
+        let root = workspace.recordingsDirectory.standardizedFileURL.path + "/"
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        guard url.path.hasPrefix(root) else { return }
+        let stillReferenced = try database.read { db in
+            var request = Recording.filter(Column("sourcePath") == path)
+            if let recordingId { request = request.filter(Column("id") != recordingId) }
+            return try request.fetchCount(db) > 0
+        }
+        guard !stillReferenced else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// Observation continue de la bibliothèque, pour rafraîchir l'interface pendant les traitements.
@@ -311,9 +384,19 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    /// Efface un point de reprise précis. Quand une étape est refaite avec d'autres
+    /// paramètres, ceux des étapes suivantes décrivent un travail qui n'existe plus.
+    public func clearCheckpoint(recordingId: Int64, stage: ProcessingStage) throws {
+        try database.write { db in
+            _ = try Checkpoint
+                .filter(Column("recordingId") == recordingId && Column("stage") == stage.rawValue)
+                .deleteAll(db)
+        }
+    }
+
     public func clearCheckpoints(recordingId: Int64) throws {
         try database.write { db in
-            try Checkpoint.filter(Column("recordingId") == recordingId).deleteAll(db)
+            _ = try Checkpoint.filter(Column("recordingId") == recordingId).deleteAll(db)
         }
     }
 
@@ -361,6 +444,13 @@ public final class LibraryStore: Sendable {
             let url = URL(fileURLWithPath: path)
             try? manager.removeItem(at: url)
             try? manager.removeItem(at: url.deletingPathExtension().appendingPathExtension("peaks"))
+        }
+        // Pour un enregistrement capté par l'application, le fichier d'origine est
+        // précisément l'audio dont l'utilisateur demande qu'il ne reste rien : le garder
+        // viderait la promesse de sa substance. La transcription, elle, reste.
+        if let recordingId = recording.id {
+            try removeCapturedSource(
+                recording.sourcePath, in: workspace, excluding: recordingId)
         }
         recording.normalizedAudioPath = nil
         try update(recording)

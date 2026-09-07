@@ -16,7 +16,16 @@ struct TranscriptEditorView: View {
     @State private var editingText: String = ""
 
     var body: some View {
-        ScrollViewReader { proxy in
+        // L'instant courant est resolu ici en identifiants de segment et de mot. Le passer tel
+        // quel a chaque tour de parole les rendait tous dependants de l'horloge : a chaque
+        // battement, tous les segments visibles et leurs centaines de vues de mot etaient
+        // reconstruits. Ainsi, seuls les deux tours de parole concernes par un changement se
+        // redessinent, et le reste de la liste est ecarte par la comparaison de `SegmentView`.
+        let active = document.segment(at: playback.currentTime)
+        let activeSegmentId = active?.id
+        let activeWordId = active.flatMap { document.word(at: playback.currentTime, in: $0)?.id }
+
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(document.segments) { segment in
@@ -24,7 +33,8 @@ struct TranscriptEditorView: View {
                             segment: segment,
                             speaker: document.speaker(id: segment.speakerId),
                             words: document.words(of: segment),
-                            currentTime: playback.currentTime,
+                            isActive: segment.id != nil && segment.id == activeSegmentId,
+                            activeWordId: segment.id == activeSegmentId ? activeWordId : nil,
                             showTimecodes: appModel.settings.showTimecodes,
                             showConfidence: appModel.settings.showConfidence,
                             isSelected: document.selectedSegmentIds.contains(segment.id ?? -1),
@@ -34,15 +44,17 @@ struct TranscriptEditorView: View {
                             onSelect: { toggleSelection(segment) },
                             onBeginEditing: { beginEditing(segment) },
                             onCommitEditing: { commitEditing(segment) },
+                            onCancelEditing: { cancelEditing() },
                             onSplitHere: { splitHere(segment) },
                             onAssign: { assign(segment, to: $0) },
                             speakers: document.speakers)
+                        .equatable()
                         .id(segment.id ?? -1)
                     }
                 }
                 .padding(20)
             }
-            .onChange(of: currentSegmentId) { _, newValue in
+            .onChange(of: activeSegmentId) { _, newValue in
                 guard followPlayback, let newValue else { return }
                 withAnimation(.easeInOut(duration: 0.25)) {
                     proxy.scrollTo(newValue, anchor: .center)
@@ -61,10 +73,6 @@ struct TranscriptEditorView: View {
                 }
             }
         }
-    }
-
-    private var currentSegmentId: Int64? {
-        document.segment(at: playback.currentTime)?.id
     }
 
     private func toggleSelection(_ segment: Segment) {
@@ -89,6 +97,13 @@ struct TranscriptEditorView: View {
         editingSegmentId = nil
     }
 
+    /// Abandonne l'edition sans rien ecrire : « Annuler » enregistrait la saisie comme
+    /// « Enregistrer », et corrompait donc la transcription par le bouton cense l'en proteger.
+    private func cancelEditing() {
+        editingSegmentId = nil
+        editingText = ""
+    }
+
     private func splitHere(_ segment: Segment) {
         guard let id = segment.id else { return }
         document.splitSegment(
@@ -102,12 +117,20 @@ struct TranscriptEditorView: View {
 }
 
 /// Un tour de parole.
-struct SegmentView: View {
+///
+/// `Equatable` a la main, et non par synthese : les fermetures d'action ne se comparent pas,
+/// et SwiftUI rejouerait donc le corps a chaque image. La comparaison ne porte que sur ce que
+/// la vue affiche reellement, et les tableaux partages avec le document se comparent en temps
+/// constant (Swift teste d'abord l'identite du tampon).
+struct SegmentView: View, Equatable {
 
     let segment: Segment
     let speaker: Speaker?
     let words: [Word]
-    let currentTime: Double
+    /// Le tour de parole en cours de lecture.
+    let isActive: Bool
+    /// Le mot lu, uniquement pour ce tour de parole ; `nil` partout ailleurs.
+    let activeWordId: Int64?
     let showTimecodes: Bool
     let showConfidence: Bool
     let isSelected: Bool
@@ -117,6 +140,7 @@ struct SegmentView: View {
     let onSelect: () -> Void
     let onBeginEditing: () -> Void
     let onCommitEditing: () -> Void
+    let onCancelEditing: () -> Void
     let onSplitHere: () -> Void
     let onAssign: (Int64?) -> Void
     let speakers: [Speaker]
@@ -125,8 +149,21 @@ struct SegmentView: View {
         SpeakerPalette.color(for: speaker?.colorIndex ?? 0)
     }
 
-    private var isActive: Bool {
-        currentTime >= segment.start && currentTime < segment.end
+    nonisolated static func == (lhs: SegmentView, rhs: SegmentView) -> Bool {
+        // Le tour de parole en cours d'edition depend du texte saisi, qui vit dans un etat de
+        // la vue parente et n'apparait pas ici : on le laisse toujours se redessiner.
+        if lhs.isEditing || rhs.isEditing { return false }
+        return lhs.segment == rhs.segment
+            && lhs.words == rhs.words
+            && lhs.speakers == rhs.speakers
+            && lhs.isActive == rhs.isActive
+            && lhs.activeWordId == rhs.activeWordId
+            && lhs.isSelected == rhs.isSelected
+            && lhs.showTimecodes == rhs.showTimecodes
+            && lhs.showConfidence == rhs.showConfidence
+            && lhs.speaker?.id == rhs.speaker?.id
+            && lhs.speaker?.colorIndex == rhs.speaker?.colorIndex
+            && lhs.speaker?.resolvedName == rhs.speaker?.resolvedName
     }
 
     var body: some View {
@@ -171,7 +208,8 @@ struct SegmentView: View {
                         .onSubmit { onCommitEditing() }
                     HStack {
                         Spacer()
-                        Button("Cancel") { onCommitEditing() }
+                        Button("Cancel") { onCancelEditing() }
+                            .keyboardShortcut(.cancelAction)
                         Button("Save") { onCommitEditing() }
                             .keyboardShortcut(.return, modifiers: .command)
                     }
@@ -225,7 +263,7 @@ struct SegmentView: View {
         } else {
             FlowLayout(spacing: 4, lineSpacing: 3) {
                 ForEach(words) { word in
-                    let isCurrent = currentTime >= word.start && currentTime < word.end
+                    let isCurrent = word.id != nil && word.id == activeWordId
                     Text(word.text)
                         .accessibilityHidden(true)
                         .padding(.horizontal, 2)
@@ -237,7 +275,9 @@ struct SegmentView: View {
                         .onTapGesture { onSeek(word.start) }
                         .help(
                             showConfidence
-                                ? String(format: String(localized: "Confidence %.0f%%"), word.confidence * 100)
+                                ? String(
+                                    format: String(localized: "Confidence %.0f%%"),
+                                    locale: .current, word.confidence * 100)
                                 : "")
                 }
             }

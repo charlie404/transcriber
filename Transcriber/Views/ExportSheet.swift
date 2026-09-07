@@ -5,6 +5,16 @@ import UniformTypeIdentifiers
 /// Feuille d'export (section 4.9) avec options de sous-titres (EXP-13).
 struct ExportSheet: View {
 
+    /// Duree en secondes, avec l'unite et le separateur decimal de la langue d'affichage.
+    static func seconds(_ value: Double) -> String {
+        Measurement(value: value, unit: UnitDuration.seconds)
+            .formatted(
+                .measurement(
+                    width: .abbreviated, usage: .asProvided,
+                    numberFormatStyle: .number.precision(.fractionLength(1))))
+    }
+
+
     @Bindable var document: DocumentModel
     @Environment(\.dismiss) private var dismiss
 
@@ -64,10 +74,11 @@ struct ExportSheet: View {
                         HStack {
                             Text("Duration")
                             Spacer()
+                            // Measurement porte l'unite et le separateur decimal de la
+                            // langue : « 0,5 s » en francais, « 0.5秒 » en japonais, sans
+                            // qu'aucune de ces deux formes ait a vivre dans le catalogue.
                             Text(
-                                String(
-                                    format: "%.1f s – %.1f s", options.minSubtitleDuration,
-                                    options.maxSubtitleDuration)
+                                "\(Self.seconds(options.minSubtitleDuration)) – \(Self.seconds(options.maxSubtitleDuration))"
                             )
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -162,7 +173,7 @@ struct DiarizationSettingsSheet: View {
                     HStack {
                         Text("Clustering Threshold")
                         Spacer()
-                        Text(String(format: "%.2f", threshold)).monospacedDigit()
+                        Text(threshold, format: .number.precision(.fractionLength(2))).monospacedDigit()
                     }
                     Slider(value: $threshold, in: 0.3...0.9, step: 0.01)
                     Text(
@@ -180,13 +191,13 @@ struct DiarizationSettingsSheet: View {
                     HStack {
                         Text("Minimum Turn Length")
                         Spacer()
-                        Text(String(format: "%.2f s", minDurationOn)).monospacedDigit()
+                        Text(String(format: "%.2f s", locale: .current, minDurationOn)).monospacedDigit()
                     }
                     Slider(value: $minDurationOn, in: 0.05...1.0, step: 0.05)
                     HStack {
                         Text("Minimum Silence Gap")
                         Spacer()
-                        Text(String(format: "%.2f s", minDurationOff)).monospacedDigit()
+                        Text(String(format: "%.2f s", locale: .current, minDurationOff)).monospacedDigit()
                     }
                     Slider(value: $minDurationOff, in: 0.1...2.0, step: 0.05)
                 }

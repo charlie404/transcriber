@@ -12,19 +12,23 @@ final class SystemAudioCapture: NSObject, @unchecked Sendable {
     private var stream: SCStream?
     private var converter: AVAudioConverter?
     private var targetFormat: AVAudioFormat?
-    private var handler: (@Sendable ([Float], Float) -> Void)?
+    private var handler: (@Sendable ([Float], Float, Double?) -> Void)?
     private let queue = DispatchQueue(label: "com.boldhouse.transcriber.systemaudio")
-    /// Renseigné si le flux s'interrompt de lui-même : sans délégué, une telle panne était
-    /// muette et l'enregistrement continuait sans son.
-    private(set) var failure: String?
+    /// Appelé si le flux s'interrompt de lui-même. Stocker la panne dans une propriété que
+    /// personne ne relisait la laissait muette : l'enregistrement continuait sans son.
+    private var onFailure: (@Sendable (String) -> Void)?
 
     init(sampleRate: Double) {
         self.sampleRate = sampleRate
         super.init()
     }
 
-    func start(handler: @escaping @Sendable ([Float], Float) -> Void) async throws {
+    func start(
+        handler: @escaping @Sendable ([Float], Float, Double?) -> Void,
+        onFailure: @escaping @Sendable (String) -> Void
+    ) async throws {
         self.handler = handler
+        self.onFailure = onFailure
 
         let content: SCShareableContent
         do {
@@ -82,13 +86,14 @@ final class SystemAudioCapture: NSObject, @unchecked Sendable {
         try? await stream?.stopCapture()
         stream = nil
         handler = nil
+        onFailure = nil
     }
 }
 
 extension SystemAudioCapture: SCStreamDelegate {
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        failure = error.localizedDescription
+        onFailure?(error.localizedDescription)
     }
 }
 
@@ -121,7 +126,11 @@ extension SystemAudioCapture: SCStreamOutput {
             samples = RecordingSession.floats(from: converted)
         }
         guard !samples.isEmpty else { return }
-        handler(samples, RecordingSession.level(of: samples))
+        // ScreenCaptureKit horodate ses tampons sur l'horloge hôte, celle-là même que porte
+        // l'`AVAudioTime` du tap d'entrée : c'est ce qui permet d'aligner les deux voies.
+        let presentation = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let time = presentation.isValid ? presentation.seconds : nil
+        handler(samples, RecordingSession.level(of: samples), time)
     }
 }
 

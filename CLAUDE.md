@@ -13,6 +13,9 @@ xcodegen generate
 # Application
 xcodebuild -project Transcriber.xcodeproj -scheme Transcriber -configuration Debug build
 
+# Compilation + remplacement de la copie de /Applications (Debug par défaut)
+Scripts/install_app.sh
+
 # Cœur métier et CLI, sans Xcode
 cd TranscriberCore
 swift build --disable-keychain --disable-netrc
@@ -27,7 +30,7 @@ connexion réseau. Toujours les passer.
 ## Structure
 
 ```
-Transcriber/            Application SwiftUI : Views/, ViewModels/, App/
+Transcriber/            Application SwiftUI : Views/, ViewModels/, App/, Help/
 TranscriberCore/        Cœur métier, testable, partagé avec la CLI et le serveur MCP
   Model/ Database/ Audio/ Engines/ Pipeline/ Recording/ Speakers/ Intelligence/
   Automation/ Export/ Support/
@@ -43,6 +46,14 @@ n'est ni testé ni accessible à la CLI.
 ## Pièges qui cassent en silence
 
 Chacun de ces points a déjà coûté du temps, et aucun ne produit d'erreur visible.
+
+**Réinstaller après toute modification de l'application.** `Scripts/install_app.sh`
+compile puis remplace `/Applications/Transcriber.app`, la copie que l'utilisateur lance
+vraiment. Sans cela, deux exemplaires cohabitent : une correction validée en développement
+reste invisible, une capture d'écran envoyée pour signaler un défaut montre l'ancien code, et
+l'on débogue une version qu'on n'a pas modifiée. Le script refuse d'installer si la signature
+est invalide ou si l'application ne veut pas quitter, plutôt que d'écraser une copie qui
+marche ou d'interrompre une capture en cours.
 
 **Ne jamais éditer `Transcriber.xcodeproj` ni `project.pbxproj`.** Le projet est
 généré, il est absent du dépôt, et toute modification est écrasée au prochain
@@ -74,6 +85,54 @@ de l'amont en 0.15.6, et il possède son propre `CLAUDE.md`, qui ne s'applique q
 Son `.gitignore` amont porte une règle `scripts/` qui, sur un disque insensible à la
 casse, attrape aussi son dossier `Scripts/` : celui-ci est suivi de force, et un fichier
 qu'on y ajouterait réclamerait `git add -f`.
+
+**Marge de la barre latérale : c'est l'alignement du cadre racine qui la tient.** Un
+`.frame(minWidth:)` sans alignement **centre** son enfant dès que celui-ci dépasse la place
+offerte. Une fenêtre plus étroite que ce cadre décale donc tout le contenu de la moitié du
+dépassement, et ce décalage mange le retrait de tête de la barre latérale : la pilule de
+sélection et le bandeau du bas viennent coller au bord gauche. Rien n'est comprimé ni tronqué,
+tout est translaté, et la colonne garde sa largeur déclarée dans les cas fautifs comme dans les
+autres. D'où le piège : chercher la cause du côté des largeurs de colonne ne mène à rien.
+`alignment: .leading` sur le cadre de `TranscriberApp` envoie le débordement du côté du volet
+de détail, qui sait se replier.
+
+Corollaire à retenir : **relever le `minWidth` aggrave le défaut** au lieu de le corriger, car
+il gonfle le contenu et augmente le dépassement dès que la fenêtre passe dessous (mosaïque,
+Stage Manager, écran plus petit, fenêtre déjà ouverte quand le plancher change).
+
+Le défaut est graduel, jamais binaire : la marge perd la moitié du dépassement. Une demi-marge
+ressemble à s'y méprendre à une marge correcte sur une capture d'écran. Il faut donc la
+**mesurer**, pas la juger : décoder la capture, relever l'abscisse du bord de la fenêtre et
+celle où commence la pilule de sélection, et balayer plusieurs largeurs de fenêtre. Une série
+de mesures fait apparaître la rampe ; l'œil, lui, valide des demi-marges.
+
+**Démonter une vue AppKit coûte plus cher que reconstruire du SwiftUI.** Dans le volet
+de détail, l'intuition « moins de vues construites, donc plus rapide » est fausse et mène à
+des corrections qui aggravent le défaut : mesuré sur un changement de sélection, supprimer une
+passe de construction en la remplaçant par un état intermédiaire (`ProgressView`, état « pas de
+transcription », `.id()` sur la vue) fait passer le gel du fil principal de 0,66 s à 1,0-1,7 s,
+alors même que le nombre de vues de segment et de mot construites est divisé par deux. La
+raison est dans le profil : chaque sous-arbre remonté passe par `addSubview` →
+`viewDidMoveToSuperview` → `_setDefaultKeyViewLoop`, qui remet en page tout le sous-arbre
+AppKit ; un `NSSplitViewController` (ce qu'est `.inspector`) s'y recrée entièrement. La règle
+est donc : **garder les conteneurs montés et laisser SwiftUI réconcilier**. C'est pourquoi
+`.inspector` reste attaché même sans transcription, et pourquoi `DocumentModel` lit son premier
+instantané de façon synchrone plutôt que de laisser l'éditeur passer par son état vide.
+
+Même racine pendant la lecture : chaque publication de `currentTime` déclenche une passe de
+contraintes de toute la fenêtre, soit 80 à 120 ms, quelle que soit la longueur de la
+transcription. C'est pourquoi l'horloge est échantillonnée dix fois par seconde et non trente,
+et pourquoi `SegmentView` et le fond de la chronologie sont `Equatable` : sans cela la lecture
+consommait un cœur en continu. Le coût par battement, lui, n'a pas été résolu ; le remonter à
+trente hertz sature de nouveau le fil principal.
+
+Corollaire de mesure : juger à l'œil ne marche pas, et compter les constructions de vues non
+plus. Ce qui compte est la durée pendant laquelle le fil principal ne répond plus. Elle se
+mesure de l'extérieur, en interrogeant l'application par l'API d'accessibilité (ces requêtes
+sont servies par son fil principal) après un clic synthétisé. Deux pièges de méthode : les
+coordonnées d'une fenêtre changent entre deux essais, il faut retrouver les rangées par leur
+libellé ; et `ps -o time` compte tous les fils, donc aussi le travail de la base, ce qui n'est
+pas ce que l'utilisateur subit.
 
 **Swift 6, concurrence stricte `complete`.** Les types traversant les frontières
 d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne l'est pas.
@@ -115,8 +174,12 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, `TranscriberCore/Tests/TranscriberCoreTests/CoreTests.swift`, une
-centaine de cas. Les noms décrivent un comportement observable
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 199 cas.
+`CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
+vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
+`ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,
+`SearchRegressionTests`, `SpeakerRegressionTests`), ce qui évite qu'une correction de plus
+retombe dans un fichier de deux mille lignes. Les noms décrivent un comportement observable
 (`testKeepsTurnsWhenNoSpeechRecognized`). Une correction de bug arrive avec le test qui
 échouait avant elle.
 

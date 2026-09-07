@@ -217,6 +217,58 @@ public final class AppDatabase: Sendable {
             }
         }
 
+        // Piste audio choisie dans un conteneur multipiste : le reglage existait a l'ecran
+        // mais n'etait ecrit nulle part, et le traitement transcrivait toujours la premiere.
+        //
+        // Le nettoyage des orphelins passe d'abord : GRDB desactive les cles etrangeres
+        // pendant une migration puis verifie la base entiere a la fin. Une bibliotheque
+        // ayant perdu la cascade par le passe porte des segments rattaches a un
+        // enregistrement disparu, et cette verification refusait alors d'ouvrir la base.
+        migrator.registerMigration("v5.audioTrack") { db in
+            _ = try purgeOrphans(db)
+            try db.alter(table: "recording") { t in
+                t.add(column: "audioTrackIndex", .integer).notNull().defaults(to: 0)
+            }
+        }
+
         return migrator
+    }
+
+    /// Supprime les lignes rattachees a une ligne parente qui n'existe plus.
+    ///
+    /// Une bibliotheque ayant perdu la cascade par le passe porte des segments rattaches a
+    /// un enregistrement disparu. Ces lignes sont inatteignables depuis l'application, mais
+    /// GRDB verifie la base entiere a la fin de chaque migration : elles empechaient donc
+    /// toute evolution ulterieure du schema.
+    ///
+    /// La verification de SQLite renvoie la table et le `rowid` fautifs : supprimer par
+    /// `rowid` evite d'enumerer les cles etrangeres a la main. Plusieurs passes sont
+    /// necessaires, une suppression rendant orphelines les lignes qui en dependaient, les
+    /// cles etrangeres etant desactivees pendant une migration.
+    @discardableResult
+    static func purgeOrphans(_ db: Database) throws -> Int {
+        var removed = 0
+        for _ in 0..<8 {
+            let violations = try Row.fetchAll(db, sql: "PRAGMA foreign_key_check")
+            guard !violations.isEmpty else { break }
+            var byTable: [String: Set<Int64>] = [:]
+            for row in violations {
+                guard let table = row["table"] as String?, let rowid = row["rowid"] as Int64?
+                else { continue }
+                byTable[table, default: []].insert(rowid)
+            }
+            guard !byTable.isEmpty else { break }
+            for (table, rowids) in byTable {
+                let list = rowids.map(String.init).joined(separator: ",")
+                try db.execute(sql: "DELETE FROM \(table) WHERE rowid IN (\(list))")
+                removed += db.changesCount
+            }
+        }
+        // L'index plein texte est synchronise par declencheurs : une suppression faite les
+        // cles etrangeres desactivees l'a laisse pointer sur des segments disparus.
+        if removed > 0, try db.tableExists("segment_ft") {
+            try db.execute(sql: "INSERT INTO segment_ft(segment_ft) VALUES('rebuild')")
+        }
+        return removed
     }
 }

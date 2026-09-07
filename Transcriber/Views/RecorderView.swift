@@ -5,11 +5,12 @@ import TranscriberCore
 struct RecorderView: View {
 
     @Environment(AppModel.self) private var model
-    @State private var recorder = RecordingModel()
     @State private var lastResult: RecordingResult?
 
+    private var recorder: RecordingModel { model.recorder }
+
     var body: some View {
-        @Bindable var recorder = recorder
+        @Bindable var recorder = model.recorder
 
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -35,7 +36,7 @@ struct RecorderView: View {
     // MARK: - Sections
 
     private var sourcesSection: some View {
-        @Bindable var recorder = recorder
+        @Bindable var recorder = model.recorder
 
         return GroupBox("Sources") {
             VStack(alignment: .leading, spacing: 8) {
@@ -116,7 +117,7 @@ struct RecorderView: View {
     }
 
     private var deviceSection: some View {
-        @Bindable var recorder = recorder
+        @Bindable var recorder = model.recorder
 
         return GroupBox("Input") {
             HStack {
@@ -181,7 +182,7 @@ struct RecorderView: View {
     }
 
     private var controlSection: some View {
-        @Bindable var recorder = recorder
+        @Bindable var recorder = model.recorder
 
         return VStack(alignment: .leading, spacing: 12) {
             Toggle("Show Transcript While Recording", isOn: $recorder.liveTranscriptionEnabled)
@@ -198,7 +199,13 @@ struct RecorderView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(recorder.isRecording ? .red : .accentColor)
-                .disabled(!recorder.sources.microphone && !recorder.sources.systemAudio)
+                .disabled(
+                    (!recorder.sources.microphone && !recorder.sources.systemAudio)
+                        || model.isMenuBarRecording)
+                .help(
+                    model.isMenuBarRecording
+                        ? String(localized: "A recording started from the menu bar is running.")
+                        : String(localized: "Start or stop the recording"))
 
                 if recorder.isRecording {
                     Text(TranscriptExporter.timecode(recorder.elapsed))
@@ -253,6 +260,9 @@ struct RecorderView: View {
             lastResult = result
             model.importRecording(result)
         } else {
+            // Une capture depuis la barre des menus tourne peut-etre deja : deux sessions
+            // sur le meme micro ecriraient deux fichiers rivaux.
+            guard !model.isMenuBarRecording else { return }
             await recorder.start(
                 workspace: model.workspace,
                 engine: recorder.liveTranscriptionEnabled

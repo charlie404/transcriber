@@ -150,21 +150,24 @@ public enum TranscriptExporter {
     ) throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var written: [URL] = []
-        var usedNames: Set<String> = []
+        var usedKeys: Set<String> = []
 
         for document in documents {
-            var name =
+            let suggested =
                 template.map { "\(sanitize(document.recording.title)).\($0.fileExtension)" }
                 ?? suggestedFileName(for: document, format: format)
             // Deux enregistrements peuvent porter le même titre : on ne les écrase pas.
+            // La base et l'extension sont figées avant la boucle, sinon trois homonymes
+            // donneraient « Bilan (2) (3).txt » au lieu de « Bilan (3).txt ».
+            let base = (suggested as NSString).deletingPathExtension
+            let ext = (suggested as NSString).pathExtension
+            var name = suggested
             var suffix = 2
-            while usedNames.contains(name) {
-                let base = (name as NSString).deletingPathExtension
-                let ext = (name as NSString).pathExtension
-                name = "\(base) (\(suffix)).\(ext)"
+            while usedKeys.contains(volumeKey(name)) {
+                name = ext.isEmpty ? "\(base) (\(suffix))" : "\(base) (\(suffix)).\(ext)"
                 suffix += 1
             }
-            usedNames.insert(name)
+            usedKeys.insert(volumeKey(name))
 
             let url = directory.appendingPathComponent(name)
             if let template {
@@ -178,8 +181,25 @@ public enum TranscriptExporter {
         return written
     }
 
-    static func sanitize(_ name: String) -> String {
-        name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+    /// Un titre vide ou commençant par un point produirait un fichier caché, introuvable
+    /// dans le Finder. Le repli reste en anglais et figé : `suggestedFileName` sert aussi
+    /// la CLI, surface destinée aux programmes.
+    public static func sanitize(_ name: String) -> String {
+        let cleaned =
+            name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .drop(while: { $0 == "." })
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "transcript" : cleaned
+    }
+
+    /// Clé de comparaison des noms de fichier, alignée sur le volume de destination :
+    /// APFS et HFS+ ignorent la casse et la normalisation Unicode, deux noms qui n'en
+    /// diffèrent que là désignent le même fichier.
+    static func volumeKey(_ name: String) -> String {
+        name.precomposedStringWithCanonicalMapping.lowercased()
     }
 
     public static func suggestedFileName(for document: TranscriptDocument, format: ExportFormat)
@@ -498,9 +518,10 @@ public enum TranscriptExporter {
             out += "\(index + 1)\n"
             out += "\(vttTimecode(cue.start)) --> \(vttTimecode(cue.end))\n"
             if options.includeSpeakers, let speaker = cue.speaker {
-                out += "<v \(speaker)>" + cue.lines.joined(separator: "\n") + "\n\n"
+                out += "<v \(escapeVTT(speaker))>"
+                    + cue.lines.map(escapeVTT).joined(separator: "\n") + "\n\n"
             } else {
-                out += cue.lines.joined(separator: "\n") + "\n\n"
+                out += cue.lines.map(escapeVTT).joined(separator: "\n") + "\n\n"
             }
         }
         return out
@@ -513,9 +534,21 @@ public enum TranscriptExporter {
     ) -> String {
         func escape(_ value: String) -> String {
             guard separator == "," else {
-                return value.replacingOccurrences(of: "\t", with: " ")
+                // En TSV le séparateur d'enregistrement est la fin de ligne : une cellule
+                // qui en contient décalerait toutes les colonnes suivantes. « \r\n » passe
+                // en premier, sinon les deux passes suivantes produiraient deux espaces.
+                return
+                    value
+                    .replacingOccurrences(of: "\r\n", with: " ")
+                    .replacingOccurrences(of: "\t", with: " ")
+                    .replacingOccurrences(of: "\n", with: " ")
+                    .replacingOccurrences(of: "\r", with: " ")
             }
-            let needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n")
+            // Le CSV, lui, garde la fin de ligne à l'intérieur des guillemets (RFC 4180).
+            // Le test porte sur `isNewline` : « \r\n » est un seul Character en Swift, que
+            // ni `contains("\n")` ni `contains("\r")` ne repèrent.
+            let needsQuotes =
+                value.contains(",") || value.contains("\"") || value.contains(where: \.isNewline)
             let escaped = value.replacingOccurrences(of: "\"", with: "\"\"")
             return needsQuotes ? "\"\(escaped)\"" : escaped
         }
@@ -580,9 +613,22 @@ public enum TranscriptExporter {
         srtTimecode(seconds).replacingOccurrences(of: ",", with: ".")
     }
 
-    /// Découpe un texte en lignes sans couper les mots.
+    /// Le texte d'une réplique WebVTT est balisé : « < » y ouvre un span et la fin de la
+    /// ligne serait avalée à l'affichage. Échapper « > » écarte du même coup la séquence
+    /// « --> », qui ferait sauter le lecteur au sous-titre suivant. Le SRT, lui, n'a pas
+    /// de balisage : y échapper afficherait « &lt; » littéralement.
+    static func escapeVTT(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    /// Découpe un texte en lignes sans couper les mots. Un texte édité à la main peut
+    /// porter un saut de ligne : le traiter comme une séparation de mots évite qu'il coupe
+    /// le bloc de sous-titre en deux. Ne pas découper sur `isWhitespace`, qui avalerait
+    /// l'espace fine insécable posée avant « ;:?!» » par `TranscriptMerger.joinWords`.
     static func wrap(_ text: String, width: Int, maxLines: Int) -> [String] {
-        let words = text.split(separator: " ")
+        let words = text.split(whereSeparator: { $0 == " " || $0.isNewline })
         var lines: [String] = []
         var current = ""
         for word in words {
@@ -607,7 +653,7 @@ public enum TranscriptExporter {
         guard text.count > limit else { return [text] }
         var chunks: [String] = []
         var current = ""
-        for word in text.split(separator: " ") {
+        for word in text.split(whereSeparator: { $0 == " " || $0.isNewline }) {
             if current.count + word.count + 1 > limit, !current.isEmpty {
                 chunks.append(current)
                 current = String(word)

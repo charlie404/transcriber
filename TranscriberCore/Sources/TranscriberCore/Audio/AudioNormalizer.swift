@@ -272,22 +272,52 @@ public enum AudioNormalizer {
 
     // MARK: - Lecture des échantillons
 
-    /// Charge le fichier normalisé en mémoire sous forme de flottants 16 kHz.
-    public static func loadSamples(_ url: URL) throws -> [Float] {
+    /// Charge le fichier normalisé en mémoire, voie par voie.
+    ///
+    /// Le fichier est multicanal dès que micro et système ont été gardés séparés : lire un
+    /// tel fichier dans un tampon mono échoue en -50 sans rien produire.
+    public static func loadChannels(_ url: URL) throws -> [[Float]] {
         let file = try AVAudioFile(forReading: url)
-        let frames = AVAudioFrameCount(file.length)
-        guard frames > 0 else { return [] }
+        let total = Int(file.length)
+        guard total > 0 else { return [] }
+        let format = file.processingFormat
+        let channelCount = Int(format.channelCount)
+        // Lecture par tranches : un tampon de la taille du fichier doublerait le pic mémoire
+        // le temps de la recopie, soit 230 Mo par heure et par voie.
         guard
-            let format = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: file.fileFormat.sampleRate,
-                channels: 1, interleaved: false),
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: format, frameCapacity: AVAudioFrameCount(min(total, 1 << 20)))
         else {
             throw TranscriberError.audioDecodingFailed(url.lastPathComponent)
         }
-        try file.read(into: buffer)
-        guard let channel = buffer.floatChannelData?[0] else { return [] }
-        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+
+        var voices = [[Float]](repeating: [], count: channelCount)
+        for index in voices.indices { voices[index].reserveCapacity(total) }
+        while file.framePosition < file.length {
+            try file.read(into: buffer)
+            let frames = Int(buffer.frameLength)
+            if frames == 0 { break }
+            guard let data = buffer.floatChannelData else { break }
+            for index in 0..<channelCount {
+                voices[index].append(
+                    contentsOf: UnsafeBufferPointer(start: data[index], count: frames))
+            }
+        }
+        return voices
+    }
+
+    /// Charge le fichier normalisé en mémoire sous forme de flottants 16 kHz. Les voies d'un
+    /// fichier multicanal sont mélangées : l'appelant veut le signal, pas une source.
+    public static func loadSamples(_ url: URL) throws -> [Float] {
+        let channels = try loadChannels(url)
+        guard var mixed = channels.first else { return [] }
+        guard channels.count > 1 else { return mixed }
+        for channel in channels.dropFirst() {
+            for index in mixed.indices { mixed[index] += channel[index] }
+        }
+        let scale = 1 / Float(channels.count)
+        for index in mixed.indices { mixed[index] *= scale }
+        return mixed
     }
 
     /// Charge une portion du fichier normalisé (enrôlement d'une voix, écoute d'un extrait).
@@ -334,10 +364,11 @@ public enum AudioNormalizer {
         let total = Int(file.length)
         guard total > 0, buckets > 0 else { return [] }
         let bucketSize = max(1, total / buckets)
+        // Le format réel du fichier, et non un mono imposé : un fichier à sources séparées
+        // ferait échouer la lecture, et la timeline resterait sans forme d'onde.
+        let format = file.processingFormat
+        let channels = Int(format.channelCount)
         guard
-            let format = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: file.fileFormat.sampleRate,
-                channels: 1, interleaved: false),
             let buffer = AVAudioPCMBuffer(
                 pcmFormat: format, frameCapacity: AVAudioFrameCount(min(total, 1 << 20)))
         else { return [] }
@@ -351,13 +382,17 @@ public enum AudioNormalizer {
             try file.read(into: buffer)
             let n = Int(buffer.frameLength)
             if n == 0 { break }
-            guard let channel = buffer.floatChannelData?[0] else { break }
+            guard let data = buffer.floatChannelData else { break }
             var index = 0
             while index < n {
                 let take = min(bucketSize - carryCount, n - index)
-                var localMax: Float = 0
-                vDSP_maxmgv(channel + index, 1, &localMax, vDSP_Length(take))
-                carry = max(carry, localMax)
+                // La crête d'un seau est celle de la voie la plus forte : une voix ne doit
+                // pas disparaître de la timeline parce qu'elle est seule sur son canal.
+                for channel in 0..<channels {
+                    var localMax: Float = 0
+                    vDSP_maxmgv(data[channel] + index, 1, &localMax, vDSP_Length(take))
+                    carry = max(carry, localMax)
+                }
                 carryCount += take
                 index += take
                 if carryCount >= bucketSize {

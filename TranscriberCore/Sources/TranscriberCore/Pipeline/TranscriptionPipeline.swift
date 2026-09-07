@@ -137,7 +137,11 @@ public actor TranscriptionPipeline {
         recording.errorMessage = nil
         recording.asrModel = transcriptionEngine.identifier
         recording.diarizationModel = diarizationEngine.identifier
-        try store.update(recording)
+        // La copie de travail sert aux lectures de tout le traitement, jamais aux écritures :
+        // l'utilisateur continue de modifier la même ligne pendant ce temps.
+        try store.updateProcessingState(
+            recordingId: recordingId, status: .processing, asrModel: transcriptionEngine.identifier,
+            diarizationModel: diarizationEngine.identifier, errorMessage: .some(nil))
 
         do {
             progress(PipelineProgress(step: .preparing, stepFraction: 0))
@@ -184,6 +188,7 @@ public actor TranscriptionPipeline {
             // langue de derive comme reference, et la reprise aggraverait le probleme.
             let referenceLanguage = options.language ?? LanguageRepair.dominantLanguage(of: merged)
 
+            let beforeRepair = merged
             let repair = try await LanguageRepair.repair(
                 segments: merged,
                 audioURL: normalized,
@@ -195,6 +200,27 @@ public actor TranscriptionPipeline {
                         PipelineProgress(step: .merging, stepFraction: 0.5 + value * 0.4))
                 })
             merged = repair.segments
+            // Les passages repris sortent bruts du moteur : sans ce second passage ils
+            // échapperaient au lexique et au retrait des hésitations appliqués plus haut, au
+            // milieu d'un document qui, lui, en a été nettoyé. La langue est celle dans
+            // laquelle la reprise a re-transcrit, jamais `fillerLanguage`. Seuls les segments
+            // réellement remplacés sont repris : les règles de remplacement ne sont pas
+            // idempotentes, les rejouer sur les autres les appliquerait deux fois.
+            if !options.postProcessing.isIdentity, let language = referenceLanguage,
+                beforeRepair.count == merged.count
+            {
+                for index in merged.indices where merged[index] != beforeRepair[index] {
+                    let processed = TextPostProcessor.apply(
+                        options.postProcessing, to: merged[index].words, language: language)
+                    // La fusion écarte déjà tout segment sans texte : plutôt que d'en
+                    // persister un, on garde la reprise telle quelle.
+                    guard !processed.isEmpty else { continue }
+                    merged[index].words = processed
+                    merged[index].text = TranscriptMerger.joinWords(processed)
+                    merged[index].averageConfidence =
+                        processed.reduce(0) { $0 + $1.confidence } / Double(processed.count)
+                }
+            }
             if let reason = repair.outcome.abandonedReason {
                 logger.warning("reprise de langue abandonnee : \(reason)")
             } else if repair.outcome.suspected > 0 {
@@ -219,7 +245,8 @@ public actor TranscriptionPipeline {
 
             recording.status = .done
             recording.stage = .completed
-            try store.update(recording)
+            try store.updateProcessingState(
+                recordingId: recordingId, status: .done, stage: .completed)
             try? store.clearCheckpoints(recordingId: recordingId)
 
             // AUT-05 : les scripts de l'utilisateur s'exécutent en dernier, et leur échec
@@ -238,12 +265,14 @@ public actor TranscriptionPipeline {
             progress(PipelineProgress(step: .finishing, stepFraction: 1, estimatedRemaining: 0))
         } catch is CancellationError {
             recording.status = .cancelled
-            try? store.update(recording)
+            try? store.updateProcessingState(recordingId: recordingId, status: .cancelled)
             throw TranscriberError.cancelled
         } catch {
             recording.status = .failed
             recording.errorMessage = error.localizedDescription
-            try? store.update(recording)
+            try? store.updateProcessingState(
+                recordingId: recordingId, status: .failed,
+                errorMessage: .some(error.localizedDescription))
             throw error
         }
     }
@@ -264,7 +293,7 @@ public actor TranscriptionPipeline {
         }
         let audioURL = URL(fileURLWithPath: audioPath)
         recording.status = .processing
-        try store.update(recording)
+        try store.updateProcessingState(recordingId: recordingId, status: .processing)
 
         do {
             let diarized = try await diarizationEngine.diarize(
@@ -295,14 +324,38 @@ public actor TranscriptionPipeline {
             }
             recording.status = .done
             recording.stage = .completed
-            try store.update(recording)
+            try store.updateProcessingState(
+                recordingId: recordingId, status: .done, stage: .completed)
             progress(PipelineProgress(step: .finishing, stepFraction: 1, estimatedRemaining: 0))
         } catch {
             recording.status = .failed
             recording.errorMessage = error.localizedDescription
-            try? store.update(recording)
+            try? store.updateProcessingState(
+                recordingId: recordingId, status: .failed,
+                errorMessage: .some(error.localizedDescription))
             throw error
         }
+    }
+
+    // MARK: - Points de reprise
+
+    /// Un point de reprise porte les paramètres qui l'ont produit.
+    ///
+    /// Sans eux, changer un réglage puis relancer un traitement interrompu rendrait le
+    /// cache tel quel : le nouveau réglage n'aurait aucun effet, et rien ne le signalerait.
+    /// Un ancien payload échoue au décodage, l'étape est alors refaite : la dégradation va
+    /// dans le bon sens et aucune migration de base n'est nécessaire.
+    private struct NormalizationCheckpoint: Codable {
+        var channelMode: ChannelMode
+        var enhancement: AudioEnhancement.Options
+    }
+
+    private struct DiarizationCheckpoint: Codable {
+        /// Options résolues, celles réellement passées au moteur.
+        var options: DiarizationOptions
+        /// Le mode de canaux commande la diarisation par voie, et reste modifiable après coup.
+        var channelMode: ChannelMode
+        var segments: [DiarizedSegment]
     }
 
     // MARK: - Étapes
@@ -321,11 +374,27 @@ public actor TranscriptionPipeline {
         let directory = workspace.directory(forRecording: recordingId)
         let destination = directory.appendingPathComponent("audio-16k.wav")
 
-        if options.resume, let existing = recording.normalizedAudioPath,
+        // Faute de point de reprise (traitement antérieur à cette écriture, ou déjà mené à
+        // son terme), on garde l'audio en place : sans indice de changement, mieux vaut ne
+        // pas refaire une extraction qui peut durer des minutes.
+        let previous = (try? store.checkpoint(recordingId: recordingId, stage: .normalized))
+            .flatMap { $0 }
+            .flatMap { try? JSONDecoder().decode(NormalizationCheckpoint.self, from: $0) }
+        let inputsChanged =
+            previous.map {
+                $0.channelMode != recording.channelMode || $0.enhancement != options.enhancement
+            } ?? false
+
+        if options.resume, !inputsChanged, let existing = recording.normalizedAudioPath,
             FileManager.default.fileExists(atPath: existing)
         {
             progress(PipelineProgress(step: .extracting, stepFraction: 1))
             return URL(fileURLWithPath: existing)
+        }
+        if inputsChanged {
+            // La diarisation et la transcription en cache décrivent un audio qui n'existe plus.
+            try? store.clearCheckpoint(recordingId: recordingId, stage: .diarized)
+            try? store.clearCheckpoint(recordingId: recordingId, stage: .transcribed)
         }
 
         progress(PipelineProgress(step: .preparing, stepFraction: 0.5))
@@ -333,7 +402,8 @@ public actor TranscriptionPipeline {
         progress(PipelineProgress(step: .extracting, stepFraction: 0))
 
         let normalized = try await AudioNormalizer.normalize(
-            source: recording.sourceURL, info: info, destination: destination,
+            source: recording.sourceURL, info: info, trackIndex: recording.audioTrackIndex,
+            destination: destination,
             // Sources séparées : on garde les canaux pour diariser chaque voie à part.
             preserveChannels: recording.channelMode == .separatedSources,
             progress: { value in
@@ -351,12 +421,31 @@ public actor TranscriptionPipeline {
                 audioURL: normalized.url, destination: enhanced, options: options.enhancement)
             {
                 produced = result
+                // Le chemin des crêtes se déduit du nom de l'audio : un dérivé promu audio de
+                // référence doit écrire les siennes, sinon la timeline cherche un fichier qui
+                // n'existe pas et n'affiche plus aucune forme d'onde.
+                let peaks = result.deletingPathExtension().appendingPathExtension("peaks")
+                if !FileManager.default.fileExists(atPath: peaks.path),
+                    let values = try? AudioNormalizer.computeWaveform(
+                        fileURL: result, buckets: AudioNormalizer.waveformBuckets),
+                    !values.isEmpty
+                {
+                    try? VectorCodec.encode(values).write(to: peaks)
+                }
             }
         }
 
+        if let data = try? JSONEncoder().encode(
+            NormalizationCheckpoint(
+                channelMode: recording.channelMode, enhancement: options.enhancement))
+        {
+            try? store.saveCheckpoint(recordingId: recordingId, stage: .normalized, payload: data)
+        }
         recording.normalizedAudioPath = produced.path
         recording.stage = .normalized
-        try store.update(recording)
+        try store.updateProcessingState(
+            recordingId: recordingId, stage: .normalized, duration: normalized.duration,
+            normalizedAudioPath: .some(produced.path))
         return produced
     }
 
@@ -374,25 +463,30 @@ public actor TranscriptionPipeline {
                     comment: ""))
         }
 
-        if options.resume, let data = try? store.checkpoint(recordingId: recordingId, stage: .diarized),
-            let cached = try? JSONDecoder().decode([DiarizedSegment].self, from: data)
-        {
-            progress(PipelineProgress(step: .diarizing, stepFraction: 1))
-            return cached
-        }
-
+        // Les réglages ont pu changer depuis le lancement : la copie de travail date de là,
+        // et c'est aux paramètres effectifs que le point de reprise doit être confronté.
+        let current = (try? store.recording(id: recordingId)) ?? recording
         var diarizationOptions = options.diarization
-        if let forced = recording.forcedSpeakerCount, forced > 0 {
+        if let forced = current.forcedSpeakerCount, forced > 0 {
             diarizationOptions.numberOfSpeakers = forced
         }
-        if let threshold = recording.clusteringThreshold {
+        if let threshold = current.clusteringThreshold {
             diarizationOptions.clusteringThreshold = threshold
+        }
+        let channelMode = current.channelMode
+
+        if options.resume, let data = try? store.checkpoint(recordingId: recordingId, stage: .diarized),
+            let cached = try? JSONDecoder().decode(DiarizationCheckpoint.self, from: data),
+            cached.options == diarizationOptions, cached.channelMode == channelMode
+        {
+            progress(PipelineProgress(step: .diarizing, stepFraction: 1))
+            return cached.segments
         }
 
         let channelCount = AudioNormalizer.channelCount(of: audioURL)
         let segments: [DiarizedSegment]
 
-        if recording.channelMode == .separatedSources, channelCount > 1 {
+        if channelMode == .separatedSources, channelCount > 1 {
             // DIA-13 · Chaque canal porte une source distincte : on les diarise séparément
             // pour que la diaphonie entre voies ne fusionne pas deux personnes.
             segments = try await diarizeByChannel(
@@ -410,11 +504,14 @@ public actor TranscriptionPipeline {
                 })
         }
 
-        if let data = try? JSONEncoder().encode(segments) {
+        if let data = try? JSONEncoder().encode(
+            DiarizationCheckpoint(
+                options: diarizationOptions, channelMode: channelMode, segments: segments))
+        {
             try? store.saveCheckpoint(recordingId: recordingId, stage: .diarized, payload: data)
         }
         recording.stage = .diarized
-        try store.update(recording)
+        try store.updateProcessingState(recordingId: recordingId, stage: .diarized)
         return segments
     }
 
@@ -526,7 +623,9 @@ public actor TranscriptionPipeline {
         // Une langue imposee reste la reference ; sinon on retient celle qui a ete
         // detectee, en la reevaluant a chaque passage plutot qu'en la figeant.
         recording.language = resolvedLanguage ?? output.language
-        try store.update(recording)
+        try store.updateProcessingState(
+            recordingId: recordingId, stage: .transcribed,
+            language: .some(resolvedLanguage ?? output.language))
         return output
     }
 
@@ -589,7 +688,9 @@ public actor TranscriptionPipeline {
 
         recording.stage = .merged
         if let language { recording.language = language }
-        try store.update(recording)
+        try store.updateProcessingState(
+            recordingId: recordingId, stage: .merged,
+            language: language.map { Optional($0) })
     }
 }
 

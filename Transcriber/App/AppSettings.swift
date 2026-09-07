@@ -86,6 +86,11 @@ final class AppSettings {
         } else {
             self.externalIntelligence = ExternalIntelligence.Configuration()
         }
+
+        // Le verrou hors ligne des moteurs doit etre pose des la lecture des reglages,
+        // avant qu'un chargeur FluidAudio ne soit touche : sans cet appel, le reglage
+        // etait affiche mais lu par personne.
+        ModelCatalog.setDownloadsAllowed(allowModelDownloads)
     }
 
     private enum Keys {
@@ -137,7 +142,12 @@ final class AppSettings {
     var autoStartProcessing: Bool { didSet { defaults.set(autoStartProcessing, forKey: Keys.autoStartProcessing) } }
     var showConfidence: Bool { didSet { defaults.set(showConfidence, forKey: Keys.showConfidence) } }
     var showTimecodes: Bool { didSet { defaults.set(showTimecodes, forKey: Keys.showTimecodes) } }
-    var allowModelDownloads: Bool { didSet { defaults.set(allowModelDownloads, forKey: Keys.allowModelDownloads) } }
+    var allowModelDownloads: Bool {
+        didSet {
+            defaults.set(allowModelDownloads, forKey: Keys.allowModelDownloads)
+            ModelCatalog.setDownloadsAllowed(allowModelDownloads)
+        }
+    }
     var workspacePath: String? { didSet { defaults.set(workspacePath, forKey: Keys.workspacePath) } }
     var normalizeLoudness: Bool { didSet { defaults.set(normalizeLoudness, forKey: Keys.normalizeLoudness) } }
     var reduceNoise: Bool { didSet { defaults.set(reduceNoise, forKey: Keys.reduceNoise) } }

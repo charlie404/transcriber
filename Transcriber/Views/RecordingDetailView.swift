@@ -17,6 +17,7 @@ struct RecordingDetailView: View {
     @State private var showComparison = false
     @State private var showTrackSelection = false
     @State private var followPlayback = true
+    @State private var showInspector = true
 
     var body: some View {
         Group {
@@ -46,11 +47,25 @@ struct RecordingDetailView: View {
 
     private func setUp() {
         guard let store = model.store else { return }
+        // La pile d'annulation appartient a la fenetre, pas au document : sans ce nettoyage,
+        // un ⌘Z apres changement de selection defait une operation sur l'enregistrement
+        // precedent, qui n'est plus a l'ecran.
+        if let previous = document {
+            undoManager?.removeAllActions(withTarget: previous)
+            previous.stopObserving()
+        }
         document = DocumentModel(
             recordingId: recordingId, store: store,
             similarityThreshold: Float(model.settings.similarityThreshold))
         if let recording = model.recording(id: recordingId) {
             playback.load(recording: recording)
+        }
+        // `onChange` n'observe que les changements posterieurs a l'apparition de la vue :
+        // un resultat de recherche, qui pose `pendingSeek` avant de creer cette vue,
+        // n'etait jamais consomme.
+        if let seek = model.pendingSeek, seek.recordingId == recordingId {
+            playback.seek(to: seek.time)
+            model.pendingSeek = nil
         }
     }
 
@@ -60,24 +75,48 @@ struct RecordingDetailView: View {
             header(document: document, recording: recording)
             Divider()
 
-            if document.segments.isEmpty {
-                emptyState(recording: recording)
-            } else {
-                HSplitView {
+            // Colonne escamotable plutot qu'un HSplitView : un panneau lateral fixe ne
+            // se laisse pas comprimer, et il volait sa largeur a la liste et a la barre
+            // laterale des que la fenetre approchait sa taille minimale.
+            //
+            // `inspector` reste attache meme sans transcription : le detacher detruit son
+            // NSSplitViewController, et le remonter au changement de selection impose a
+            // AppKit de reconstruire la boucle de vues clavier puis de remettre en page tout
+            // le sous-arbre. C'est le poste le plus cher d'un changement de selection ; la
+            // liaison ci-dessous garde l'apparence d'avant en le laissant simplement replie.
+            Group {
+                if document.segments.isEmpty {
+                    emptyState(recording: recording)
+                } else {
                     VStack(spacing: 0) {
                         TimelineView(
                             document: document, playback: playback,
-                            duration: max(recording.duration, playback.duration))
+                            recordingDuration: recording.duration)
                         .frame(height: 92)
                         Divider()
                         TranscriptEditorView(
                             document: document, playback: playback,
                             followPlayback: $followPlayback)
                     }
-                    .frame(minWidth: 460)
-
-                    InspectorView(document: document, playback: playback)
-                        .frame(minWidth: 280, idealWidth: 320, maxWidth: 420)
+                }
+            }
+            .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
+            .inspector(
+                isPresented: Binding(
+                    get: { showInspector && !document.segments.isEmpty },
+                    set: { showInspector = $0 })
+            ) {
+                InspectorView(document: document, playback: playback)
+                    .inspectorColumnWidth(min: 230, ideal: 300, max: 420)
+            }
+            // L'inspecteur ne se comprime pas : sous cette largeur il prendrait la place
+            // de l'éditeur, qui deviendrait illisible. On le replie, comme le font Mail
+            // et Notes ; le bouton de la barre d'outils le rouvre.
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.size.width) { _, width in
+                        if width < 560, showInspector { showInspector = false }
+                    }
                 }
             }
 
@@ -122,7 +161,11 @@ struct RecordingDetailView: View {
                 )
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
+                .lineLimit(1)
 
+                // Sans cette contrainte, une colonne étroite comprime les libellés jusqu'à
+                // les casser à un caractère par ligne au lieu de les tronquer : le bandeau
+                // devenait illisible dès la largeur minimale de la fenêtre.
                 HStack(spacing: 8) {
                     Text(TranscriptExporter.timecode(recording.duration, includeMilliseconds: false))
                     if let language = recording.language {
@@ -137,9 +180,14 @@ struct RecordingDetailView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
             }
+            // Une largeur plancher, pas une priorite : donner la priorite au titre affamait
+            // les boutons, qui basculaient en icones seules meme dans une fenetre large.
+            .frame(minWidth: 140, alignment: .leading)
 
-            Spacer()
+            Spacer(minLength: 8)
 
             if let job = model.job(for: recordingId), case .running(let progress) = job.state {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -155,50 +203,78 @@ struct RecordingDetailView: View {
                 }
                 Button("Cancel") { model.cancel(recordingId) }
             } else {
-                Button {
-                    showDiarizationSettings = true
-                } label: {
-                    Label("Diarization", systemImage: "slider.horizontal.3")
+                // Le même rang de boutons en deux tailles : libellés visibles tant qu'ils
+                // tiennent, icônes seules ensuite. Sans ce repli, les boutons gardent leur
+                // largeur et c'est le titre du document qui disparaît.
+                ViewThatFits(in: .horizontal) {
+                    actions(document: document, recording: recording, compact: false)
+                    actions(document: document, recording: recording, compact: true)
                 }
-                .help("Set the number of speakers and the clustering threshold")
-
-                Button {
-                    model.enqueue(recording)
-                } label: {
-                    Label(
-                        recording.status == .done ? "Reprocess" : "Transcribe",
-                        systemImage: "play.circle")
-                }
-
-                Button {
-                    showExport = true
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .disabled(document.segments.isEmpty)
-
-                Menu {
-                    Button("Find and Replace…") { showFindReplace = true }
-                        .disabled(document.segments.isEmpty)
-                    Button("Compare Two Models…") { showComparison = true }
-                    Button("Track and Channels…") { showTrackSelection = true }
-                    Divider()
-                    Button("Bookmark at Playhead") {
-                        document.addAnnotation(kind: .bookmark, at: playback.currentTime)
-                    }
-                    Button("Generate Chapters") { document.generateChapters() }
-                    Divider()
-                    Button("Delete Audio, Keep Text") {
-                        model.discardAudio(recordingId: recordingId)
-                    }
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
-                .menuIndicator(.hidden)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private func actions(document: DocumentModel, recording: Recording, compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                showDiarizationSettings = true
+            } label: {
+                Label("Diarization", systemImage: "slider.horizontal.3")
+                    .labelStyle(AdaptiveLabelStyle(compact: compact))
+            }
+            .help("Set the number of speakers and the clustering threshold")
+
+            Button {
+                model.enqueue(recording)
+            } label: {
+                Label(
+                    recording.status == .done ? "Reprocess" : "Transcribe",
+                    systemImage: "play.circle")
+                    .labelStyle(AdaptiveLabelStyle(compact: compact))
+            }
+            .help(recording.status == .done ? "Reprocess" : "Transcribe")
+
+            Button {
+                showExport = true
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+                    .labelStyle(AdaptiveLabelStyle(compact: compact))
+            }
+            .disabled(document.segments.isEmpty)
+            .help("Export")
+
+            Menu {
+                Button("Find and Replace…") { showFindReplace = true }
+                    .disabled(document.segments.isEmpty)
+                Button("Compare Two Models…") { showComparison = true }
+                Button("Track and Channels…") { showTrackSelection = true }
+                Divider()
+                Button("Bookmark at Playhead") {
+                    document.addAnnotation(kind: .bookmark, at: playback.currentTime)
+                }
+                Button("Generate Chapters") { document.generateChapters() }
+                Divider()
+                Button("Delete Audio, Keep Text") {
+                    model.discardAudio(recordingId: recordingId)
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(AdaptiveLabelStyle(compact: compact))
+            }
+            .menuIndicator(.hidden)
+            .fixedSize()
+
+            Button {
+                showInspector.toggle()
+            } label: {
+                Label("Inspector", systemImage: "sidebar.trailing")
+                    .labelStyle(.iconOnly)
+            }
+            .help("Show or hide the speakers panel")
+        }
     }
 
     @ViewBuilder
@@ -308,7 +384,8 @@ struct PlaybackBar: View {
 
             Picker("Speed", selection: $playback.rate) {
                 ForEach(PlaybackController.availableRates, id: \.self) { rate in
-                    Text(rate == 1 ? "1×" : String(format: "%g×", rate)).tag(rate)
+                    Text(rate == 1 ? "1×" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×")
+                        .tag(rate)
                 }
             }
             .labelsHidden()
@@ -325,3 +402,22 @@ struct PlaybackBar: View {
         .padding(.vertical, 8)
     }
 }
+
+/// Libellé qui se réduit à son icône quand le bandeau manque de place.
+/// Un ternaire entre `.iconOnly` et `.titleAndIcon` ne compile pas : ce sont deux types.
+private struct AdaptiveLabelStyle: LabelStyle {
+
+    let compact: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if compact {
+            configuration.icon
+        } else {
+            HStack(spacing: 4) {
+                configuration.icon
+                configuration.title
+            }
+        }
+    }
+}
+

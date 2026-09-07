@@ -81,18 +81,42 @@ struct SpeakerPanelView: View {
             }
 
             if !document.selectedSegmentIds.isEmpty {
-                HStack {
-                    Text("Segments selected: \(document.selectedSegmentIds.count)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Assign") { assignSelection() }
-                        .disabled(selection.count != 1)
-                    Button("Clear") { document.selectedSegmentIds = [] }
+                // « Auswahl aufheben » et « Zuweisen » ne tiennent pas sur une rangee dans
+                // un inspecteur de 280 points : on empile plutot que de rogner les libelles.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        selectionCounter
+                        Spacer()
+                        assignButton
+                        clearSelectionButton
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        selectionCounter
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 8) {
+                            assignButton.frame(maxWidth: .infinity)
+                            clearSelectionButton.frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             }
         }
         .padding(12)
+    }
+
+    private var selectionCounter: some View {
+        Text("Segments selected: \(document.selectedSegmentIds.count)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    private var assignButton: some View {
+        Button("Assign") { assignSelection() }
+            .disabled(selection.count != 1)
+    }
+
+    private var clearSelectionButton: some View {
+        Button("Clear") { document.selectedSegmentIds = [] }
     }
 
     @ViewBuilder

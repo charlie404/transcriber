@@ -12,7 +12,11 @@ struct RootView: View {
 
         NavigationSplitView {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+                // Ces largeurs ne jouent aucun rôle dans la marge de tête : la colonne garde
+                // exactement la largeur déclarée même quand le contenu déborde de la fenêtre,
+                // elle n'est jamais comprimée. Le retrait de la barre latérale se règle à la
+                // racine de la scène (TranscriberApp), par l'alignement du cadre.
+                .navigationSplitViewColumnWidth(min: 270, ideal: 280, max: 360)
         } detail: {
             detail
         }
@@ -66,6 +70,7 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @State private var renamingFolder: Int64?
     @State private var draftName = ""
+    @FocusState private var renameFieldFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -76,6 +81,9 @@ struct SidebarView: View {
                     .badge(model.recordings.count)
                     .tag(AppModel.SidebarItem.library)
                 Label("Record", systemImage: "record.circle")
+                    // Sans ce reperage, une capture lancee puis quittee ne se signale
+                    // nulle part : l'utilisateur croit avoir tout arrete.
+                    .badge(model.isRecordingAnywhere ? Text("Recording") : nil)
                     .tag(AppModel.SidebarItem.recorder)
                 Label("Queue", systemImage: "list.bullet.indent")
                     .badge(model.activeJobCount)
@@ -115,7 +123,11 @@ struct SidebarView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            OfflineBadge().padding(10)
+            HStack(spacing: 8) {
+                OfflineBadge()
+                HelpButton()
+            }
+            .padding(10)
         }
         .task { model.refreshOrganisation() }
     }
@@ -126,35 +138,69 @@ struct SidebarView: View {
             if renamingFolder == node.id {
                 TextField("Name", text: $draftName)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit {
-                        model.renameFolder(node.id, to: draftName)
-                        renamingFolder = nil
+                    .focused($renameFieldFocused)
+                    .onSubmit { commitRename(node) }
+                    // Cliquer ailleurs vaut validation, comme dans le Finder : perdre le nom
+                    // saisi parce qu'on a cliqué à côté est la déception classique du
+                    // renommage en place.
+                    .onChange(of: renameFieldFocused) { _, focused in
+                        if !focused, renamingFolder == node.id { commitRename(node) }
                     }
+                    .onExitCommand { renamingFolder = nil }
+                    .task { renameFieldFocused = true }
             } else {
                 Label(node.name, systemImage: "folder")
                     .badge(node.recordingCount)
+                    // En geste simultané : un TapGesture ordinaire capterait le clic avant la
+                    // liste et le dossier ne se sélectionnerait plus.
+                    .simultaneousGesture(
+                        TapGesture(count: 2).onEnded { startRename(node) })
             }
         }
         .tag(AppModel.SidebarItem.folder(node.id))
         .contextMenu {
-            Button("Rename") {
-                draftName = node.name
-                renamingFolder = node.id
-            }
+            Button("Rename") { startRename(node) }
             Button("New Subfolder") { model.createFolder(parentId: node.id) }
             Divider()
             Button("Delete", role: .destructive) { model.deleteFolder(node.id) }
         }
         .dropDestination(for: RecordingTransfer.self) { items, _ in
-            model.move(recordingIds: items.map(\.id), toFolder: node.id)
+            model.move(recordingIds: droppedIds(items), toFolder: node.id)
             return true
         }
+    }
+
+    private func startRename(_ node: FolderNode) {
+        draftName = node.name
+        renamingFolder = node.id
+    }
+
+    private func commitRename(_ node: FolderNode) {
+        model.renameFolder(node.id, to: draftName)
+        renamingFolder = nil
+    }
+
+    /// Le lot voyage avec la ligne saisie : c'est la bibliothèque qui l'a figé au départ du
+    /// glisser, la sélection n'est plus consultable ici.
+    private func droppedIds(_ items: [RecordingTransfer]) -> [Int64] {
+        var ids: [Int64] = []
+        for item in items {
+            for id in item.batch ?? [item.id] where !ids.contains(id) { ids.append(id) }
+        }
+        return ids
     }
 }
 
 /// Identifiant transporté lors d'un glisser-déposer d'enregistrement.
 struct RecordingTransfer: Codable, Transferable {
     let id: Int64
+
+    /// Lot auquel appartenait la ligne saisie, figé au début du glisser. La liste ramène la
+    /// sélection à la seule ligne relâchée avant que le dépôt n'arrive : relire la sélection
+    /// à ce moment-là ne rendrait qu'un fichier, et glisser une sélection de dix n'en
+    /// rangerait qu'un. Facultatif pour qu'une charge écrite par une version antérieure se
+    /// décode encore.
+    var batch: [Int64]?
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: .transcriberRecording)
@@ -183,6 +229,25 @@ struct OfflineBadge: View {
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("On-device processing, no data leaves your Mac")
+    }
+}
+
+/// AID-01 · Accès à l'aide depuis la barre latérale, pour ceux qui ne pensent pas au menu Aide.
+struct HelpButton: View {
+
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button {
+            openWindow(id: HelpWindow.id)
+        } label: {
+            Image(systemName: "questionmark.circle")
+                .imageScale(.large)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help("Open Transcriber Help")
+        .accessibilityLabel("Open Transcriber Help")
     }
 }
 
@@ -252,7 +317,15 @@ struct StreamImportSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Import from a URL").font(.title3.bold())
 
-            if StreamImporter.isAvailable {
+            if !model.settings.allowStreamImport {
+                // Le reglage nomme est la seule cause du blocage : le dire, plutot que de
+                // laisser un bouton inerte sans explication.
+                Label(
+                    String(localized: "Import from a URL is turned off in Settings ▸ Automation."),
+                    systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if StreamImporter.isAvailable {
                 Text(
                     "The audio is fetched by yt-dlp, installed on your Mac. Transcription stays entirely on-device."
                 )
@@ -280,7 +353,9 @@ struct StreamImportSheet: View {
                 if isWorking { ProgressView().controlSize(.small) }
                 Button("Import") { start() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!StreamImporter.isAvailable || address.isEmpty || isWorking)
+                    .disabled(
+                        !model.settings.allowStreamImport || !StreamImporter.isAvailable
+                            || address.isEmpty || isWorking)
             }
         }
         .padding(20)

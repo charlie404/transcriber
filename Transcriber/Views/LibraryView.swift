@@ -8,8 +8,10 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @State private var isTargeted = false
-    @State private var taggingRecordingId: Int64?
+    @State private var taggingTargets: [Int64] = []
     @State private var newTagName = ""
+    /// Enregistrements que la confirmation de suppression s'apprête à effacer.
+    @State private var deletionTargets: [Int64] = []
     @State private var filter: StatusFilter = .all
     @State private var sortOrder: [KeyPathComparator<Recording>] = [
         .init(\.importedAt, order: .reverse)
@@ -53,16 +55,9 @@ struct LibraryView: View {
             } else {
                 HSplitView {
                     recordingList
-                        .frame(minWidth: 320, idealWidth: 380, maxWidth: 520, maxHeight: .infinity)
-                    if let id = model.selection, model.recording(id: id) != nil {
-                        RecordingDetailView(recordingId: id)
-                            .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        ContentUnavailableView(
-                            "No File Selected", systemImage: "waveform",
-                            description: Text("Choose a recording to open it."))
-                        .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
-                    }
+                        .frame(minWidth: 240, idealWidth: 340, maxWidth: 520, maxHeight: .infinity)
+                    detail
+                        .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -91,38 +86,57 @@ struct LibraryView: View {
                 } label: {
                     Label("Import from a URL", systemImage: "link")
                 }
-                .help("Get the audio from an online page")
+                .disabled(!model.settings.allowStreamImport)
+                .help(
+                    model.settings.allowStreamImport
+                        ? String(localized: "Get the audio from an online page")
+                        : String(localized: "Turn on Allow Import from a URL in Settings ▸ Automation"))
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             handleDrop(providers)
         }
-        .sheet(item: Binding(
-            get: { taggingRecordingId.map { IdentifiedInt64(value: $0) } },
-            set: { taggingRecordingId = $0?.value })
-        ) { item in
+        .sheet(isPresented: Binding(
+            get: { !taggingTargets.isEmpty },
+            set: { if !$0 { taggingTargets = [] } })
+        ) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("New Tag").font(.headline)
+                if taggingTargets.count > 1 {
+                    Text("\(taggingTargets.count) files selected")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
                 TextField("Name", text: $newTagName)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit {
-                        model.addTag(named: newTagName, to: item.value)
-                        newTagName = ""
-                        taggingRecordingId = nil
-                    }
+                    .onSubmit { confirmNewTag() }
                 HStack {
-                    Button("Cancel") { taggingRecordingId = nil }
+                    Button("Cancel") { taggingTargets = [] }
                     Spacer()
-                    Button("Add") {
-                        model.addTag(named: newTagName, to: item.value)
-                        newTagName = ""
-                        taggingRecordingId = nil
-                    }
-                    .keyboardShortcut(.defaultAction)
+                    Button("Add") { confirmNewTag() }
+                        .keyboardShortcut(.defaultAction)
                 }
             }
             .padding(20)
             .frame(width: 320)
+        }
+        .confirmationDialog(
+            deletionTargets.count == 1
+                ? Text("Delete this file permanently?")
+                : Text("Delete \(deletionTargets.count) files permanently?"),
+            isPresented: Binding(
+                get: { !deletionTargets.isEmpty },
+                set: { if !$0 { deletionTargets = [] } })
+        ) {
+            Button("Delete Permanently", role: .destructive) {
+                model.delete(recordingIds: deletionTargets)
+                deletionTargets = []
+            }
+            Button("Cancel", role: .cancel) { deletionTargets = [] }
+        } message: {
+            Text(
+                "The audio and the transcript are erased from your Mac for good. This cannot be undone."
+            )
         }
         .overlay {
             if isTargeted, !model.recordings.isEmpty {
@@ -156,72 +170,148 @@ struct LibraryView: View {
             }
             .padding(8)
 
-            List(selection: $model.selection) {
+            List(selection: $model.selectedRecordingIds) {
                 ForEach(filtered) { recording in
                     RecordingRow(
                         recording: recording, job: model.job(for: recording.id ?? -1),
                         tags: model.tags(of: recording.id ?? -1))
                         .tag(recording.id ?? -1)
-                        .draggable(RecordingTransfer(id: recording.id ?? -1))
+                        .onDrag { dragItem(for: recording) }
                         .contextMenu { contextMenu(for: recording) }
                 }
             }
             .listStyle(.inset)
             .frame(maxHeight: .infinity)
+            // ⌫ passe par la chaîne de réponse, ⌦ n'y arrive pas : les deux touches sont
+            // demandées, il faut donc les deux mécanismes.
+            .onDeleteCommand { askDeletion(of: Array(model.selectedRecordingIds)) }
+            .onKeyPress(.deleteForward) {
+                guard !model.selectedRecordingIds.isEmpty else { return .ignored }
+                askDeletion(of: Array(model.selectedRecordingIds))
+                return .handled
+            }
+            // Un changement de dossier ou de filtre laisserait dans la sélection des lignes
+            // devenues invisibles : le compteur mentirait, et une suppression emporterait des
+            // fichiers que l'utilisateur ne voit plus.
+            .onChange(of: filter) { _, _ in pruneSelection() }
+            .onChange(of: model.sidebarSelection) { _, _ in pruneSelection() }
         }
         .frame(maxHeight: .infinity)
     }
 
     @ViewBuilder
+    private var detail: some View {
+        if model.selectedRecordingIds.count > 1 {
+            MultipleSelectionView(
+                recordings: model.selectedRecordings,
+                onTag: { taggingTargets = Array(model.selectedRecordingIds) },
+                onDelete: { askDeletion(of: Array(model.selectedRecordingIds)) })
+        } else if let id = model.selection, model.recording(id: id) != nil {
+            RecordingDetailView(recordingId: id)
+        } else {
+            ContentUnavailableView(
+                "No File Selected", systemImage: "waveform",
+                description: Text("Choose a recording to open it."))
+        }
+    }
+
+    /// `onDrag` et non `draggable` : `draggable` pose sur la ligne un geste qui avale le clic
+    /// avec Maj ou Commande, et la liste retombe alors en sélection simple sans rien signaler.
+    private func dragItem(for recording: Recording) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(
+            forTypeIdentifier: UTType.transcriberRecording.identifier, visibility: .all
+        ) { completion in
+            let payload = try? JSONEncoder().encode(
+                RecordingTransfer(id: recording.id ?? -1, batch: targets(for: recording)))
+            completion(payload, nil)
+            return nil
+        }
+        return provider
+    }
+
+    /// Cibles d'une action lancée depuis une ligne : toute la sélection si la ligne en fait
+    /// partie, sinon cette seule ligne (convention macOS, voir `RecordingSelection`).
+    private func targets(for recording: Recording) -> [Int64] {
+        RecordingSelection.targets(
+            clicked: recording.id ?? -1, selection: model.selectedRecordingIds,
+            visibleOrder: filtered.compactMap(\.id))
+    }
+
+    private func askDeletion(of ids: [Int64]) {
+        guard !ids.isEmpty else { return }
+        deletionTargets = RecordingSelection.ordered(
+            Set(ids), following: filtered.compactMap(\.id))
+    }
+
+    private func confirmNewTag() {
+        model.addTag(named: newTagName, to: taggingTargets)
+        newTagName = ""
+        taggingTargets = []
+    }
+
+    private func pruneSelection() {
+        model.selectedRecordingIds = RecordingSelection.pruned(
+            model.selectedRecordingIds, keeping: filtered.compactMap(\.id))
+    }
+
+    @ViewBuilder
     private func contextMenu(for recording: Recording) -> some View {
-        Button("Transcribe") { model.enqueue(recording) }
+        let ids = targets(for: recording)
+        let batch = ids.count > 1
+
+        if batch {
+            // Rappel de la portée du geste : sans lui, rien ne distingue un menu qui va
+            // supprimer un fichier d'un menu qui va en supprimer douze.
+            Text("\(ids.count) files selected")
+            Divider()
+        }
+
+        Button("Transcribe") { model.enqueue(recordingIds: ids) }
         Menu("Move To") {
-            Button("No Folder") {
-                model.move(recordingIds: [recording.id ?? -1], toFolder: nil)
-            }
+            Button("No Folder") { model.move(recordingIds: ids, toFolder: nil) }
             ForEach(model.folderTree) { node in
-                Button(node.name) {
-                    model.move(recordingIds: [recording.id ?? -1], toFolder: node.id)
-                }
+                Button(node.name) { model.move(recordingIds: ids, toFolder: node.id) }
             }
         }
         Menu("Tag") {
             ForEach(model.tags, id: \.tag.id) { entry in
-                Button(entry.tag.name) {
-                    model.addTag(named: entry.tag.name, to: recording.id ?? -1)
-                }
+                Button(entry.tag.name) { model.addTag(named: entry.tag.name, to: ids) }
             }
             Divider()
-            Button("New Tag…") { taggingRecordingId = recording.id }
+            Button("New Tag…") { taggingTargets = ids }
         }
-        if recording.status == .processing {
-            Button("Cancel") { model.cancel(recording.id ?? -1) }
+        if ids.contains(where: { model.recording(id: $0)?.status == .processing }) {
+            Button("Cancel") { model.cancel(recordingIds: ids) }
         }
         Divider()
-        Button("Open in a Window") { openWindow(value: recording.id ?? -1) }
+        if !batch {
+            Button("Open in a Window") { openWindow(value: recording.id ?? -1) }
+        }
         Button("Show in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting([recording.sourceURL])
+            NSWorkspace.shared.activateFileViewerSelecting(
+                ids.compactMap { model.recording(id: $0)?.sourceURL })
         }
-        Button("Delete Audio, Keep Text") {
-            model.discardAudio(recordingId: recording.id ?? -1)
-        }
+        Button("Delete Audio, Keep Text") { model.discardAudio(recordingIds: ids) }
         Divider()
-        Button("Delete Permanently", role: .destructive) {
-            model.delete(recordingIds: [recording.id ?? -1])
-        }
+        Button("Delete Permanently", role: .destructive) { askDeletion(of: ids) }
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        var urls: [URL] = []
+        // Les rappels de loadObject arrivent sur des files quelconques : déposer plusieurs
+        // fichiers d'un coup les fait se croiser sur le même tableau. L'accumulation doit
+        // donc etre sérialisée, sans quoi le dépôt en perd, ou plante.
+        let collected = DroppedURLs()
         let group = DispatchGroup()
         for provider in providers {
             group.enter()
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                if let url { urls.append(url) }
+                if let url { collected.append(url) }
                 group.leave()
             }
         }
         group.notify(queue: .main) {
+            let urls = collected.all()
             guard !urls.isEmpty else { return }
             model.importFiles(urls)
         }
@@ -229,12 +319,104 @@ struct LibraryView: View {
     }
 }
 
-/// Ligne d'un enregistrement, avec sa progression par étape.
-struct IdentifiedInt64: Identifiable {
-    let value: Int64
-    var id: Int64 { value }
+/// Accumulateur des adresses d'un glisser-déposer, écrit depuis plusieurs files.
+private final class DroppedURLs: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var urls: [URL] = []
+
+    func append(_ url: URL) {
+        lock.lock()
+        defer { lock.unlock() }
+        urls.append(url)
+    }
+
+    func all() -> [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return urls
+    }
 }
 
+/// Volet de détail quand plusieurs fichiers sont sélectionnés : ouvrir l'un d'eux au hasard
+/// n'aurait pas de sens, mais laisser le volet vide priverait la sélection de toute action
+/// visible pour qui n'ouvre jamais un menu contextuel.
+struct MultipleSelectionView: View {
+
+    @Environment(AppModel.self) private var model
+
+    let recordings: [Recording]
+    let onTag: () -> Void
+    let onDelete: () -> Void
+
+    private var ids: [Int64] { recordings.compactMap(\.id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(recordings.count) files selected")
+                    .font(.title2.bold())
+                Text(
+                    "Total length: \(TranscriptExporter.timecode(recordings.reduce(0) { $0 + $1.duration }, includeMilliseconds: false))"
+                )
+                .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
+                Button("Transcribe") { model.enqueue(recordingIds: ids) }
+                Menu("Move To") {
+                    Button("No Folder") { model.move(recordingIds: ids, toFolder: nil) }
+                    ForEach(model.folderTree) { node in
+                        Button(node.name) { model.move(recordingIds: ids, toFolder: node.id) }
+                    }
+                }
+                .fixedSize()
+                Menu("Tag") {
+                    ForEach(model.tags, id: \.tag.id) { entry in
+                        Button(entry.tag.name) { model.addTag(named: entry.tag.name, to: ids) }
+                    }
+                    Divider()
+                    Button("New Tag…", action: onTag)
+                }
+                .fixedSize()
+                Spacer()
+            }
+
+            HStack(spacing: 10) {
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting(recordings.map(\.sourceURL))
+                }
+                Button("Delete Audio, Keep Text") { model.discardAudio(recordingIds: ids) }
+                Button("Delete Permanently", role: .destructive, action: onDelete)
+                Spacer()
+            }
+
+            Divider()
+
+            List(recordings) { recording in
+                HStack(spacing: 8) {
+                    Image(systemName: recording.mediaKind == .video ? "film" : "waveform")
+                        .foregroundStyle(.secondary)
+                    Text(recording.title).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(
+                        TranscriptExporter.timecode(
+                            recording.duration, includeMilliseconds: false)
+                    )
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .listStyle(.inset)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Ligne d'un enregistrement, avec sa progression par étape.
 struct RecordingRow: View {
 
     let recording: Recording

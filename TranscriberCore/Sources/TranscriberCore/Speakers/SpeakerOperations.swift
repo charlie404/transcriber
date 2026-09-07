@@ -11,13 +11,14 @@ public struct SpeakerOperations: Sendable {
             speakerId: Int64, previousName: String, previousPersonId: Int64?, wasNamed: Bool)
         case restoreSpeakers(
             speakers: [Speaker], segmentAssignments: [Int64: Int64?], survivorSpeakerId: Int64,
-            survivorPreviousName: String)
+            survivorPreviousName: String, survivorPreviousEmbedding: Data?,
+            survivorPreviousIsNamed: Bool)
         case reassign(assignments: [Int64: Int64?], createdSpeakerId: Int64?)
         case splitSegment(
             originalSegment: Segment, originalWords: [Word], createdSegmentIds: [Int64])
         case mergeSegments(
             restoredSegments: [Segment], restoredWords: [Int64: [Word]], createdSegmentId: Int64)
-        case editText(segmentId: Int64, previousText: String)
+        case editText(segmentId: Int64, previousText: String, previousWords: [Word])
     }
 
     /// Destinataire des détails d'erreur. L'interface s'adresse à l'utilisateur et suit
@@ -109,6 +110,11 @@ public struct SpeakerOperations: Sendable {
             }
 
             let survivorPreviousName = survivor.displayName
+            // Capturées avant la moyenne des empreintes et le renommage : sans elles,
+            // l'annulation laisserait au survivant une voix composite, qui partirait dans
+            // la bibliothèque au premier enrôlement (VOX-04).
+            let survivorPreviousEmbedding = survivor.embedding
+            let survivorPreviousIsNamed = survivor.isNamed
 
             try db.execute(
                 sql: """
@@ -139,7 +145,9 @@ public struct SpeakerOperations: Sendable {
                 speakers: removed,
                 segmentAssignments: previousAssignments,
                 survivorSpeakerId: survivorId,
-                survivorPreviousName: survivorPreviousName)
+                survivorPreviousName: survivorPreviousName,
+                survivorPreviousEmbedding: survivorPreviousEmbedding,
+                survivorPreviousIsNamed: survivorPreviousIsNamed)
         }
     }
 
@@ -271,6 +279,19 @@ public struct SpeakerOperations: Sendable {
 
             let firstWords = words.filter { ($0.start + $0.end) / 2 < time }
             let secondWords = words.filter { ($0.start + $0.end) / 2 >= time }
+            if !words.isEmpty {
+                // Une moitié sans mot donnerait un segment au texte vide : mieux vaut
+                // refuser que laisser l'utilisateur perdre du texte sans s'en apercevoir.
+                guard !firstWords.isEmpty, !secondWords.isEmpty else {
+                    throw TranscriberError.invalidOperation(
+                        detail(
+                            localized: NSLocalizedString(
+                                "error.splitLeavesHalfEmpty", bundle: .module,
+                                value: "the split point leaves one half without words",
+                                comment: ""),
+                            english: "the split point leaves one half without words"))
+                }
+            }
 
             try Segment.deleteOne(db, key: segmentId)
 
@@ -280,11 +301,17 @@ public struct SpeakerOperations: Sendable {
                 new.id = nil
                 new.start = offset == 0 ? segment.start : time
                 new.end = offset == 0 ? time : segment.end
-                new.text = TranscriptMerger.joinWords(
-                    group.map {
-                        TranscribedWord(
-                            text: $0.text, start: $0.start, end: $0.end, confidence: $0.confidence)
-                    })
+                // Sans mot horodaté (tour « [inaudible] », transcript sans horodatage mot
+                // à mot), il n'y a rien à répartir : les deux moitiés décrivent le même
+                // passage et gardent le texte d'origine, sinon la scission l'effacerait.
+                new.text = words.isEmpty
+                    ? segment.text
+                    : TranscriptMerger.joinWords(
+                        group.map {
+                            TranscribedWord(
+                                text: $0.text, start: $0.start, end: $0.end,
+                                confidence: $0.confidence)
+                        })
                 new.orderIndex = segment.orderIndex * 2 + offset
                 try new.insert(db)
                 guard let newId = new.id else { continue }
@@ -380,15 +407,19 @@ public struct SpeakerOperations: Sendable {
                                 comment: ""), segmentId),
                         english: "segment \(segmentId)"))
             }
-            let token = UndoToken.editText(segmentId: segmentId, previousText: segment.text)
             let previousWords = try Word.filter(Column("segmentId") == segmentId)
                 .order(Column("orderIndex")).fetchAll(db)
+            let token = UndoToken.editText(
+                segmentId: segmentId, previousText: segment.text, previousWords: previousWords)
             segment.text = text
             try segment.update(db)
             // Les mots sont réalignés proportionnellement sur la durée du segment : les
             // horodatages restent cohérents même après réécriture complète.
             try Word.filter(Column("segmentId") == segmentId).deleteAll(db)
-            let tokens = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            // Un saut de ligne saisi a la main dans un segment separe deux mots : le
+            // laisser dans un jeton le ferait entrer en base, puis polluer le rendu mot a
+            // mot, l'export JSON et l'index de recherche.
+            let tokens = text.split(whereSeparator: { $0 == " " || $0.isNewline }).map(String.init)
             if !tokens.isEmpty {
                 let realigned = Self.realign(
                     tokens: tokens, previous: previousWords, start: segment.start, end: segment.end)
@@ -453,7 +484,8 @@ public struct SpeakerOperations: Sendable {
                 }
 
             case .restoreSpeakers(
-                let speakers, let assignments, let survivorId, let survivorPreviousName):
+                let speakers, let assignments, let survivorId, let survivorPreviousName,
+                let survivorPreviousEmbedding, let survivorPreviousIsNamed):
                 for var speaker in speakers {
                     try speaker.insert(db)
                 }
@@ -465,7 +497,11 @@ public struct SpeakerOperations: Sendable {
                 }
                 if var survivor = try Speaker.fetchOne(db, key: survivorId) {
                     survivor.displayName = survivorPreviousName
+                    survivor.isNamed = survivorPreviousIsNamed
+                    survivor.embedding = survivorPreviousEmbedding
                     try survivor.update(db)
+                    // Le temps de parole n'a pas à être mémorisé : il est recalculé ici
+                    // depuis les segments qui viennent d'être rendus à leur locuteur.
                     try Self.refreshSpeakingTimes(db, recordingId: survivor.recordingId)
                 }
 
@@ -483,43 +519,50 @@ public struct SpeakerOperations: Sendable {
 
             case .splitSegment(let originalSegment, let originalWords, let createdSegmentIds):
                 for id in createdSegmentIds { try Segment.deleteOne(db, key: id) }
+                // La table est en AUTOINCREMENT : SQLite ne réattribue jamais un
+                // identifiant supprimé, on peut donc rendre au segment le sien. C'est
+                // indispensable, car les jetons empilés plus tôt (édition de texte,
+                // réassignation) désignent ce segment par son identifiant et ne feraient
+                // rien en silence s'il changeait.
                 var restored = originalSegment
-                restored.id = nil
                 try restored.insert(db)
-                if let id = restored.id {
-                    for (index, var word) in originalWords.enumerated() {
-                        word.id = nil
-                        word.segmentId = id
-                        word.orderIndex = index
-                        try word.insert(db)
-                    }
-                }
+                for var word in originalWords { try word.insert(db) }
                 try Self.renumber(db, recordingId: originalSegment.recordingId)
 
             case .mergeSegments(let restoredSegments, let restoredWords, let createdSegmentId):
                 try Segment.deleteOne(db, key: createdSegmentId)
                 for var segment in restoredSegments {
-                    let oldId = segment.id
-                    segment.id = nil
+                    // Même raison que pour la scission : les identifiants d'origine sont
+                    // libres et les jetons plus anciens s'appuient dessus.
                     try segment.insert(db)
-                    guard let newId = segment.id, let oldId, let words = restoredWords[oldId] else {
-                        continue
-                    }
-                    for (index, var word) in words.enumerated() {
-                        word.id = nil
-                        word.segmentId = newId
-                        word.orderIndex = index
-                        try word.insert(db)
-                    }
+                    guard let id = segment.id, let words = restoredWords[id] else { continue }
+                    for var word in words { try word.insert(db) }
                 }
                 if let recordingId = restoredSegments.first?.recordingId {
                     try Self.renumber(db, recordingId: recordingId)
                 }
 
-            case .editText(let segmentId, let previousText):
-                if var segment = try Segment.fetchOne(db, key: segmentId) {
-                    segment.text = previousText
-                    try segment.update(db)
+            case .editText(let segmentId, let previousText, let previousWords):
+                guard var segment = try Segment.fetchOne(db, key: segmentId) else {
+                    throw TranscriberError.notFound(
+                        detail(
+                            localized: String(
+                                format: NSLocalizedString(
+                                    "error.subject.segment", bundle: .module, value: "segment %lld",
+                                    comment: ""), segmentId),
+                            english: "segment \(segmentId)"))
+                }
+                segment.text = previousText
+                try segment.update(db)
+                // Le texte seul ne suffit pas : updateText a détruit puis recréé les mots,
+                // l'éditeur et les sous-titres lisent la table `word` alors que les exports
+                // texte lisent `segment.text`. N'en remettre qu'un des deux les fait diverger.
+                try Word.filter(Column("segmentId") == segmentId).deleteAll(db)
+                for (index, var word) in previousWords.enumerated() {
+                    word.id = nil
+                    word.segmentId = segmentId
+                    word.orderIndex = index
+                    try word.insert(db)
                 }
             }
         }

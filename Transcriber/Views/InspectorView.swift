@@ -141,6 +141,14 @@ struct AnnotationsPanel: View {
         }
     }
 
+    private func label(for annotation: Annotation) -> String {
+        if !annotation.text.isEmpty { return annotation.text }
+        guard annotation.kind == .chapter,
+            let rank = document.chapters.firstIndex(where: { $0.id == annotation.id })
+        else { return annotation.kind.label }
+        return Annotation.defaultChapterTitle(rank: rank)
+    }
+
     private func row(_ annotation: Annotation) -> some View {
         Button {
             playback.seek(to: annotation.start)
@@ -149,7 +157,9 @@ struct AnnotationsPanel: View {
                 Image(systemName: annotation.kind.symbolName)
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(annotation.text.isEmpty ? annotation.kind.label : annotation.text)
+                    // Le titre par defaut n'est plus fige en base : il est calcule ici,
+                    // pour qu'il suive la langue de l'interface d'un lancement a l'autre.
+                    Text(label(for: annotation))
                         .lineLimit(2)
                     Text(TranscriptExporter.timecode(annotation.start, includeMilliseconds: false))
                         .font(.caption.monospacedDigit())

@@ -36,6 +36,12 @@ struct Configuration: Sendable {
     var skipLanguageRepair = false
     var repairFragmentSeconds: Double?
     var repairThreshold: Double?
+    var offline = false
+
+    /// Valeurs acceptées par `--compute-units`. Une valeur inconnue doit être refusée :
+    /// `computeUnits` la traduirait en `nil`, c'est-à-dire en « laisse le moteur choisir »,
+    /// et la faute de frappe passerait pour un réglage appliqué.
+    static let computeUnitNames = ["cpu", "ane", "neural", "gpu", "all"]
 
     var computeUnits: MLComputeUnits? {
         switch computeUnitsName {
@@ -83,14 +89,37 @@ struct Configuration: Sendable {
                 }
                 return arguments[index]
             }
+            // Une valeur mal formée doit arrêter la commande. Retomber sur la valeur par
+            // défaut ferait travailler un script sur des réglages qu'il n'a pas demandés,
+            // sans le moindre signe, et une valeur hors domaine piège plus loin dans le
+            // programme, une fois le travail commencé.
+            func number(min: Double? = nil, max: Double? = nil) throws -> Double {
+                let raw = try next()
+                // `Double("inf")` s'analyse sans erreur et piège ensuite exactement comme
+                // une valeur négative à la conversion en entier non signé.
+                guard let value = Double(raw), value.isFinite else {
+                    throw CLIError.usage("\(argument) expects a number, got: \(raw)")
+                }
+                if let min, value < min { throw CLIError.usage("\(argument) must be >= \(min)") }
+                if let max, value > max { throw CLIError.usage("\(argument) must be <= \(max)") }
+                return value
+            }
+            func integer(min: Int) throws -> Int {
+                let raw = try next()
+                guard let value = Int(raw) else {
+                    throw CLIError.usage("\(argument) expects an integer, got: \(raw)")
+                }
+                guard value >= min else { throw CLIError.usage("\(argument) must be >= \(min)") }
+                return value
+            }
             switch argument {
             case "--workspace": config.workspacePath = try next()
             case "--model": config.asrModelId = try next()
             case "--language": config.language = try next()
-            case "--speakers": config.speakers = Int(try next())
-            case "--threshold": config.clusteringThreshold = Double(try next()) ?? config.clusteringThreshold
-            case "--min-duration-on": config.minDurationOn = Double(try next()) ?? config.minDurationOn
-            case "--min-duration-off": config.minDurationOff = Double(try next()) ?? config.minDurationOff
+            case "--speakers": config.speakers = try integer(min: 1)
+            case "--threshold": config.clusteringThreshold = try number(min: 0, max: 1)
+            case "--min-duration-on": config.minDurationOn = try number(min: 0)
+            case "--min-duration-off": config.minDurationOff = try number(min: 0)
             case "--format":
                 let raw = try next()
                 guard let format = ExportFormat(rawValue: raw) else {
@@ -101,17 +130,23 @@ struct Configuration: Sendable {
             case "--remove-fillers": config.removeFillers = true
             case "--skip-silence": config.removeSilences = true
             case "--no-language-repair": config.skipLanguageRepair = true
-            case "--repair-fragment": config.repairFragmentSeconds = Double(try next())
-            case "--repair-threshold": config.repairThreshold = Double(try next())
+            case "--repair-fragment": config.repairFragmentSeconds = try number(min: 0)
+            case "--repair-threshold": config.repairThreshold = try number(min: 0, max: 1)
             case "--normalize": config.normalizeLoudness = true
             case "--denoise": config.reduceNoise = true
-            case "--compute-units": config.computeUnitsName = try next()
+            case "--compute-units":
+                let raw = try next()
+                guard Self.computeUnitNames.contains(raw) else {
+                    throw CLIError.usage("unknown compute units: \(raw)")
+                }
+                config.computeUnitsName = raw
             case "--template": config.templateId = try next()
             case "--with": config.compareWith = try next()
-            case "--older-than": config.olderThanDays = Int(try next())
+            case "--older-than": config.olderThanDays = try integer(min: 1)
             case "--sources": config.recordSources = try next()
-            case "--seconds": config.recordSeconds = Double(try next())
+            case "--seconds": config.recordSeconds = try number(min: 0.001)
             case "--no-voice-library": config.identifySpeakers = false
+            case "--offline": config.offline = true
             case "--json": config.json = true
             case "--quiet", "-q": config.quiet = true
             default:
@@ -216,7 +251,7 @@ let usage = """
       --threshold <0-1>         Voice clustering threshold
       --min-duration-on <s>     Minimum speech turn
       --min-duration-off <s>    Silence bridged inside a turn
-      --format <txt|markdown|json|srt|vtt|csv|tsv|rttm>
+      --format <txt|markdown|json|srt|vtt|csv|tsv|rttm|docx|pdf|fcpxml|premiereMarkers>
       --output, -o <path>       Output file
       --remove-fillers          Remove the filler words
       --skip-silence            Skip the silences (faster transcription)
@@ -229,6 +264,7 @@ let usage = """
       --sources <mic|system|both>   Recording sources
       --seconds <n>             Recording duration
       --no-voice-library        Do not match the known voices
+      --offline                 Never download a model; fail if one is missing
       --json                    JSON output for chaining
       --quiet, -q               No progress
 
@@ -242,14 +278,29 @@ let usage = """
 struct CLI {
     static func main() async {
         var arguments = Array(CommandLine.arguments.dropFirst())
-        guard let command = arguments.first, !command.hasPrefix("-") else {
+        guard let command = arguments.first else {
             print(usage)
-            exit(arguments.isEmpty ? 0 : 1)
+            exit(0)
+        }
+        // L'aide est traitée avant l'ouverture de l'espace de travail : elle ne dépend ni du
+        // disque ni de la base, et une sonde d'installation qui la consulte sous `set -e` n'a
+        // pas à recevoir un code d'échec.
+        if command == "help" || command == "--help" || command == "-h" {
+            print(usage)
+            exit(0)
+        }
+        guard !command.hasPrefix("-") else {
+            printError("unknown option: \(command)")
+            print(usage)
+            exit(1)
         }
         arguments.removeFirst()
 
         do {
             let (config, positional) = try Configuration.resolve(arguments: arguments)
+            // Le verrou doit être posé avant que le moindre chargeur FluidAudio ne soit
+            // touché : au-delà, un modèle absent serait déjà parti en téléchargement.
+            ModelCatalog.setDownloadsAllowed(!config.offline)
             let workspace = config.workspace
             try workspace.prepare()
             let database = try AppDatabase.open(at: workspace.databaseURL)
@@ -274,7 +325,6 @@ struct CLI {
             case "tags": try tags(config, store)
             case "purge": try purge(config, store, workspace)
             case "mcp": try MCPServer(store: store, workspace: workspace).run()
-            case "help", "--help", "-h": print(usage)
             default:
                 printError("unknown command: \(command)")
                 print(usage)
@@ -497,6 +547,15 @@ struct CLI {
         let destination = arguments.first.map { URL(fileURLWithPath: $0) }
             ?? workspace.recordingsDirectory.appendingPathComponent(defaultRecordingFileName())
 
+        // Sans terminal pour l'arrêter, une session lancée sans `--seconds` serait
+        // interrompue aussitôt par un `readLine()` qui rend nil. Le contrôle précède le
+        // démarrage de la capture : sinon un fichier quasi vide entrerait en bibliothèque
+        // et le script croirait avoir enregistré.
+        guard config.recordSeconds != nil || isatty(FileHandle.standardInput.fileDescriptor) == 1
+        else {
+            throw CLIError.usage("--seconds is required when standard input is not a terminal")
+        }
+
         let session = RecordingSession(destination: destination, sources: sources)
         try await session.start()
         FileHandle.standardError.write(
@@ -552,12 +611,27 @@ struct CLI {
         let importer = StreamImporter()
         let url = try await importer.download(address, into: workspace.recordingsDirectory)
         let result = await MediaImporter(store: store, workspace: workspace).import([url])
-        if let recording = result.imported.first {
-            if config.json {
-                printJSON(["id": recording.id ?? 0, "path": url.path] as [String: Any])
-            } else {
-                print("\(recording.id ?? 0)\t\(url.path)")
-            }
+        for rejection in result.rejected {
+            printError("\(rejection.url.lastPathComponent): \(rejection.reason)")
+        }
+        // Un second appel sur la même adresse retombe sur le même fichier : yt-dlp ne le
+        // retélécharge pas, son empreinte est inchangée et l'import le classe en doublon. On
+        // rend alors l'enregistrement déjà en base, pour qu'un script chaînant sur la sortie
+        // récupère toujours un identifiant plutôt que rien.
+        guard let recording = result.imported.first ?? result.duplicates.first else {
+            throw CLIError.usage("no usable file")
+        }
+        let isDuplicate = result.imported.isEmpty
+        // Pour un doublon, c'est le chemin de l'enregistrement existant qu'il faut afficher :
+        // rendre son identifiant avec le chemin du fichier fraîchement récupéré ferait
+        // travailler le script sur deux choses différentes.
+        let path = isDuplicate ? recording.sourcePath : url.path
+        if config.json {
+            printJSON(
+                ["id": recording.id ?? 0, "path": path, "duplicate": isDuplicate]
+                    as [String: Any])
+        } else {
+            print("\(recording.id ?? 0)\t\(path)")
         }
     }
 

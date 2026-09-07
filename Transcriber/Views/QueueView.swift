@@ -5,6 +5,7 @@ import TranscriberCore
 struct QueueView: View {
 
     @Environment(AppModel.self) private var model
+    @State private var selection: Set<Int64> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,23 +14,27 @@ struct QueueView: View {
                     "Queue Is Empty", systemImage: "list.bullet",
                     description: Text("Files being processed appear here."))
             } else {
-                List {
+                List(selection: $selection) {
                     ForEach(model.jobs) { job in
                         JobRow(job: job)
-                            .contextMenu {
-                                if !job.state.isFinished {
-                                    Button("Cancel") { model.cancel(job.recordingId) }
-                                }
-                                Button("Open") {
-                                    model.selection = job.recordingId
-                                    model.sidebarSelection = .library
-                                }
-                            }
+                            .tag(job.recordingId)
+                            .contextMenu { contextMenu(for: job) }
                     }
                     .onMove { indices, destination in
                         guard let index = indices.first else { return }
                         model.moveJob(model.jobs[index].recordingId, to: destination)
                     }
+                }
+                // Rien n'est détruit ici : annuler retire de la file, le fichier et le travail
+                // déjà fait restent en base. La confirmation de la bibliothèque serait de trop.
+                .onDeleteCommand { model.cancel(recordingIds: orderedSelection()) }
+                .onKeyPress(.deleteForward) {
+                    guard !selection.isEmpty else { return .ignored }
+                    model.cancel(recordingIds: orderedSelection())
+                    return .handled
+                }
+                .onChange(of: model.jobs.map(\.recordingId)) { _, ids in
+                    selection = RecordingSelection.pruned(selection, keeping: ids)
                 }
             }
         }
@@ -44,6 +49,29 @@ struct QueueView: View {
                     .disabled(model.activeJobCount == 0)
             }
         }
+    }
+
+    @ViewBuilder
+    private func contextMenu(for job: JobItem) -> some View {
+        let targets = RecordingSelection.targets(
+            clicked: job.recordingId, selection: selection,
+            visibleOrder: model.jobs.map(\.recordingId))
+        if targets.contains(where: { id in
+            model.jobs.first { $0.recordingId == id }.map { !$0.state.isFinished } ?? false
+        }) {
+            Button("Cancel") { model.cancel(recordingIds: targets) }
+        }
+        // Une seule fenêtre de détail : ouvrir un lot n'aurait pas de destination.
+        if targets.count == 1 {
+            Button("Open") {
+                model.selection = job.recordingId
+                model.sidebarSelection = .library
+            }
+        }
+    }
+
+    private func orderedSelection() -> [Int64] {
+        RecordingSelection.ordered(selection, following: model.jobs.map(\.recordingId))
     }
 }
 

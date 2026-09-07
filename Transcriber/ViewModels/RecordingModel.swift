@@ -125,7 +125,16 @@ final class RecordingModel {
             levels = CaptureLevels()
             elapsed = 0
         }
-        return try? await session.stop()
+        do {
+            return try await session.stop()
+        } catch {
+            // `stop` leve desormais quand une ecriture a echoue en cours de route (disque
+            // plein, volume debranche). Avaler l'erreur laissait croire a un enregistrement
+            // reussi alors que le fichier est tronque.
+            state = .failed(error.localizedDescription)
+            warning = error.localizedDescription
+            return nil
+        }
     }
 
     private func observeLevels(_ session: RecordingSession) {
@@ -145,34 +154,64 @@ final class RecordingModel {
         silenceTask?.cancel()
         let watched = sources
         silenceTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            let report = await session.captureDiagnostics
-            guard let self, self.isRecording else { return }
-            var problems: [String] = []
-            if watched.microphone, !report.microphoneCarriesSignal {
-                problems.append(
-                    report.microphoneFrames == 0
-                        ? String(
+            // Un controle unique a cinq secondes ne voyait rien de ce qui arrive apres :
+            // casque debranche, flux systeme qui meurt, disque plein. On releve donc en
+            // continu tant que l'enregistrement dure.
+            var previousMicrophoneFrames = -1
+            var previousSystemFrames = -1
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                let report = await session.captureDiagnostics
+                guard let self, self.isRecording else { return }
+                var problems: [String] = []
+
+                if watched.microphone, report.microphoneRecoveryFailed {
+                    problems.append(
+                        String(
                             localized:
-                                "The microphone is not delivering any samples. Check the selected device."
-                        )
-                        : String(
+                                "The microphone was lost and could not be resumed. Recording continues without it."
+                        ))
+                } else if watched.microphone, report.microphoneInterruptedAt != nil,
+                    report.microphoneFrames == previousMicrophoneFrames
+                {
+                    problems.append(
+                        String(
                             localized:
-                                "The microphone is delivering only silence. Check its permission in System Settings ▸ Privacy & Security ▸ Microphone, and the selected device."
-                        )
-                )
-            }
-            // Le silence du système est normal quand rien ne joue : seule l'absence totale
-            // d'échantillons trahit un flux qui ne fonctionne pas.
-            if watched.systemAudio, report.systemFrames == 0 {
-                problems.append(
-                    String(
-                        localized:
-                            "No system audio is coming through. Check the screen recording permission, then quit and reopen the app."
+                                "The microphone stopped delivering samples after the device changed."
+                        ))
+                } else if watched.microphone, !report.microphoneCarriesSignal {
+                    problems.append(
+                        report.microphoneFrames == 0
+                            ? String(
+                                localized:
+                                    "The microphone is not delivering any samples. Check the selected device."
+                            )
+                            : String(
+                                localized:
+                                    "The microphone is delivering only silence. Check its permission in System Settings ▸ Privacy & Security ▸ Microphone, and the selected device."
+                            )
                     )
-                )
+                }
+
+                if watched.systemAudio, let failure = report.systemFailure {
+                    problems.append(
+                        String(
+                            format: String(localized: "System audio capture stopped: %@"), failure))
+                } else if watched.systemAudio, report.systemFrames == 0 {
+                    problems.append(
+                        String(
+                            localized:
+                                "No system audio is coming through. Check the screen recording permission, then quit and reopen the app."
+                        ))
+                } else if watched.systemAudio, report.systemFrames == previousSystemFrames {
+                    problems.append(
+                        String(localized: "System audio has stopped coming through."))
+                }
+
+                previousMicrophoneFrames = report.microphoneFrames
+                previousSystemFrames = report.systemFrames
+                self.warning = problems.isEmpty ? nil : problems.joined(separator: " · ")
             }
-            self.warning = problems.isEmpty ? nil : problems.joined(separator: " · ")
         }
     }
 

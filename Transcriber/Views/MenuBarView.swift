@@ -14,6 +14,12 @@ struct MenuBarView: View {
                     "Recording · \(TranscriptExporter.timecode(model.menuBarElapsed, includeMilliseconds: false))",
                     systemImage: "record.circle.fill")
                     .foregroundStyle(.red)
+                if let warning = model.menuBarWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button("Stop and Transcribe") {
                     Task { await model.stopMenuBarRecording() }
                 }
@@ -21,9 +27,11 @@ struct MenuBarView: View {
                 Button("Record Microphone") {
                     Task { await model.startMenuBarRecording(sources: .microphoneOnly) }
                 }
+                .disabled(model.recorder.isRecording)
                 Button("Record Microphone and System Audio") {
                     Task { await model.startMenuBarRecording(sources: .both) }
                 }
+                .disabled(model.recorder.isRecording)
             }
 
             Divider()

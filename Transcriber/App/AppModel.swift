@@ -68,7 +68,27 @@ final class AppModel {
 
     var recordings: [Recording] = []
     var jobs: [JobItem] = []
-    var selection: Int64?
+
+    /// Enregistrements désignés dans la bibliothèque, pour les actions en lot (ORG-01).
+    var selectedRecordingIds: Set<Int64> = []
+
+    /// Enregistrement unique désigné, `nil` dès que la sélection en compte plusieurs.
+    ///
+    /// Les commandes qui ouvrent un fichier (lecture, remplacement, comparaison de modèles)
+    /// n'ont pas de sens sur un lot : les laisser actives ferait porter le geste sur un seul
+    /// élément arbitraire du lot. Le calcul depuis l'ensemble évite de tenir deux vérités,
+    /// qui divergeraient au premier changement de sélection venu de la file d'attente ou d'un
+    /// raccourci Siri.
+    var selection: Int64? {
+        get { selectedRecordingIds.count == 1 ? selectedRecordingIds.first : nil }
+        set { selectedRecordingIds = newValue.map { [$0] } ?? [] }
+    }
+
+    /// Enregistrements sélectionnés, dans l'ordre de la bibliothèque.
+    var selectedRecordings: [Recording] {
+        recordings.filter { selectedRecordingIds.contains($0.id ?? -1) }
+    }
+
     var searchText: String = ""
     var searchResults: [SearchHit] = []
     var isSearching = false
@@ -97,6 +117,9 @@ final class AppModel {
     }
 
     private func start() {
+        // Repose avant toute construction de moteur : l'ordre compte, le verrou doit etre
+        // en place avant que FluidAudio ne touche un chargeur.
+        ModelCatalog.setDownloadsAllowed(settings.allowModelDownloads)
         do {
             try workspace.prepare()
             let database = try AppDatabase.open(at: workspace.databaseURL)
@@ -214,7 +237,11 @@ final class AppModel {
             if settings.autoStartProcessing {
                 for recording in result.imported { self.enqueue(recording) }
             }
-            if self.selection == nil { self.selection = result.imported.first?.id }
+            // Sur l'ensemble et non sur `selection` : un import arrivé pendant qu'un lot est
+            // sélectionné remplacerait sinon toute la sélection par le premier fichier reçu.
+            if self.selectedRecordingIds.isEmpty {
+                self.selection = result.imported.first?.id
+            }
         }
     }
 
@@ -231,9 +258,20 @@ final class AppModel {
         for recording in recordings { enqueue(recording) }
     }
 
+    /// Met en file un lot désigné dans la bibliothèque, dans l'ordre reçu.
+    func enqueue(recordingIds: [Int64]) {
+        for id in recordingIds {
+            if let recording = recording(id: id) { enqueue(recording) }
+        }
+    }
+
     func cancel(_ recordingId: Int64) {
         guard let jobQueue else { return }
         Task { await jobQueue.cancel(recordingId: recordingId) }
+    }
+
+    func cancel(recordingIds: [Int64]) {
+        for id in recordingIds { cancel(id) }
     }
 
     func cancelAll() {
@@ -280,6 +318,29 @@ final class AppModel {
         guard let store else { return }
         folderTree = (try? store.folderTree()) ?? []
         tags = (try? store.tagUsage()) ?? []
+        validateSidebarSelection()
+    }
+
+    /// Un dossier supprime emporte ses sous-dossiers (cascade en base) : tester le seul
+    /// element supprime laisserait la selection sur un enfant disparu, et la bibliotheque
+    /// paraitrait vide sans rien expliquer. On valide donc la selection contre l'arbre relu.
+    private func validateSidebarSelection() {
+        switch sidebarSelection {
+        case .folder(let id):
+            if !folderExists(id, in: folderTree) { sidebarSelection = .library }
+        case .tag(let id):
+            if !tags.contains(where: { $0.tag.id == id }) { sidebarSelection = .library }
+        default:
+            break
+        }
+    }
+
+    private func folderExists(_ id: Int64, in nodes: [FolderNode]) -> Bool {
+        for node in nodes {
+            if node.id == id { return true }
+            if folderExists(id, in: node.children) { return true }
+        }
+        return false
     }
 
     func createFolder(parentId: Int64? = nil) {
@@ -327,6 +388,12 @@ final class AppModel {
         }
     }
 
+    /// Étiquette un lot d'un coup : `createTag` rend l'étiquette existante quand le nom est
+    /// déjà pris, la boucle ne peut donc pas semer de doublons.
+    func addTag(named name: String, to recordingIds: [Int64]) {
+        for id in recordingIds { addTag(named: name, to: id) }
+    }
+
     func removeTag(_ tagId: Int64, from recordingId: Int64) {
         guard let store else { return }
         var current = Set((try? store.tags(of: recordingId).compactMap(\.id)) ?? [])
@@ -365,6 +432,11 @@ final class AppModel {
 
     func delete(recordingIds: [Int64]) {
         guard let store else { return }
+        // La ligne d'après est choisie avant la suppression : ensuite, l'ordre d'affichage a
+        // déjà perdu les lignes qui servaient à la calculer.
+        let removed = Set(recordingIds)
+        let successor = RecordingSelection.successor(
+            after: removed, in: visibleRecordings.compactMap(\.id))
         for id in recordingIds {
             do {
                 try store.deleteRecording(id: id, workspace: workspace)
@@ -373,25 +445,43 @@ final class AppModel {
                     title: String(localized: "Delete failed"), message: error.localizedDescription)
             }
         }
-        if let selection, recordingIds.contains(selection) { self.selection = nil }
+        if !selectedRecordingIds.isDisjoint(with: removed) {
+            // Laisser la sélection vide obligerait à recliquer avant de pouvoir supprimer la
+            // ligne suivante, et viderait le volet de détail à chaque suppression.
+            selectedRecordingIds = successor.map { [$0] } ?? []
+        }
+        // Les badges de dossiers et d'etiquettes sont des instantanes : sans ce rappel,
+        // ils continuent de compter un enregistrement qui n'existe plus.
+        refreshOrganisation()
     }
 
     func rename(recordingId: Int64, title: String) {
+        // Un titre vide donnerait une ligne sans nom dans la bibliotheque et un nom de
+        // fichier d'export sans base.
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         guard let store, var recording = try? store.recording(id: recordingId) else { return }
-        recording.title = title
+        recording.title = trimmed
         try? store.update(recording)
     }
 
-    func updateChannelMode(_ recordingId: Int64?, mode: ChannelMode) {
+    func updateChannelMode(_ recordingId: Int64?, mode: ChannelMode, audioTrackIndex: Int? = nil) {
         guard let store, let recordingId, var recording = try? store.recording(id: recordingId)
         else { return }
         recording.channelMode = mode
+        // La piste choisie doit repartir avec l'enregistrement : sans elle, la feuille
+        // « Piste et canaux » ecrivait dans le vide et le traitement gardait la premiere.
+        if let audioTrackIndex { recording.audioTrackIndex = audioTrackIndex }
         try? store.update(recording)
     }
 
     func discardAudio(recordingId: Int64) {
         guard let store else { return }
         try? store.discardAudio(recordingId: recordingId, workspace: workspace)
+    }
+
+    func discardAudio(recordingIds: [Int64]) {
+        for id in recordingIds { discardAudio(recordingId: id) }
     }
 
     // MARK: - Analyse locale (section 4.10)
@@ -558,6 +648,17 @@ final class AppModel {
         alert = AlertItem(title: String(localized: "Batch Export"), message: message)
     }
 
+    // MARK: - Enregistrement
+
+    /// Porte par le modele d'application et non par la vue : quitter le volet « Enregistrer »
+    /// detruisait sa vue, donc son @State, donc la session, sans jamais appeler stop().
+    /// Le fichier n'etait alors ni vide ni referme, et l'enregistrement disparaissait
+    /// sans qu'aucun ecran ne le signale.
+    let recorder = RecordingModel()
+
+    /// Vrai des qu'une capture tourne, quelle que soit la surface qui l'a lancee.
+    var isRecordingAnywhere: Bool { recorder.isRecording || isMenuBarRecording }
+
     // MARK: - Enregistrement depuis la barre des menus (REC-06, REC-08)
 
     private(set) var isMenuBarRecording = false
@@ -566,8 +667,14 @@ final class AppModel {
     private var menuBarTimer: Task<Void, Never>?
     private var microphoneMonitor: MicrophoneActivityMonitor?
 
+    /// Anomalie relevee pendant une capture lancee depuis la barre des menus.
+    private(set) var menuBarWarning: String?
+    private var menuBarWatch: Task<Void, Never>?
+
     func startMenuBarRecording(sources: CaptureSources) async {
-        guard !isMenuBarRecording else { return }
+        // Deux sessions concurrentes sur le meme micro produisaient deux fichiers rivaux :
+        // la barre des menus et le volet « Enregistrer » partagent desormais le meme verrou.
+        guard !isRecordingAnywhere else { return }
         // Meme nom par defaut que la fenetre d'enregistrement : horodatage fige, sans
         // convention de langue ni calendrier local, et nom de fichier assaini.
         let destination = workspace.recordingsDirectory
@@ -578,6 +685,8 @@ final class AppModel {
             try await session.start()
             menuBarSession = session
             isMenuBarRecording = true
+            menuBarWarning = nil
+            watchMenuBarCapture(session, sources: sources)
             let started = Date()
             menuBarTimer = Task { [weak self] in
                 while !Task.isCancelled {
@@ -594,10 +703,54 @@ final class AppModel {
     func stopMenuBarRecording() async {
         guard let session = menuBarSession else { return }
         menuBarTimer?.cancel()
+        menuBarWatch?.cancel()
         isMenuBarRecording = false
         menuBarElapsed = 0
         menuBarSession = nil
-        if let result = try? await session.stop() { importRecording(result) }
+        do {
+            importRecording(try await session.stop())
+        } catch {
+            // Une ecriture qui a echoue en cours de route rend le fichier tronque : sans
+            // cette alerte, la barre des menus se contentait de ne rien importer.
+            alert = AlertItem(
+                title: String(localized: "Recording failed"), message: error.localizedDescription)
+        }
+        menuBarWarning = nil
+    }
+
+    /// Une capture sans fenetre n'a aucun vumetre pour trahir un micro muet ou un flux mort :
+    /// on releve donc les diagnostics et on les remonte dans le menu.
+    private func watchMenuBarCapture(_ session: RecordingSession, sources: CaptureSources) {
+        menuBarWatch?.cancel()
+        menuBarWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                let report = await session.captureDiagnostics
+                guard let self, self.isMenuBarRecording else { return }
+                var problems: [String] = []
+                if sources.microphone, report.microphoneRecoveryFailed {
+                    problems.append(
+                        String(
+                            localized:
+                                "The microphone was lost and could not be resumed. Recording continues without it."
+                        ))
+                } else if sources.microphone, !report.microphoneCarriesSignal,
+                    report.microphoneFrames == 0
+                {
+                    problems.append(
+                        String(
+                            localized:
+                                "The microphone is not delivering any samples. Check the selected device."
+                        ))
+                }
+                if sources.systemAudio, let failure = report.systemFailure {
+                    problems.append(
+                        String(
+                            format: String(localized: "System audio capture stopped: %@"), failure))
+                }
+                self.menuBarWarning = problems.isEmpty ? nil : problems.joined(separator: " · ")
+            }
+        }
     }
 
     /// REC-06 · Surveille l'usage du micro par une autre application.
@@ -647,32 +800,59 @@ final class AppModel {
         (try? store?.filterOptions()) ?? ([], [])
     }
 
-    func semanticSearch(_ query: String) throws -> [SemanticIndex.Result] {
+    /// La langue vient du filtre de l'ecran de recherche, jamais du reglage de langue de
+    /// transcription : ce dernier decrit la langue des fichiers, pas celle de la question.
+    /// Sans argument, `SemanticIndex` detecte la langue de la requete parmi les partitions
+    /// reellement indexees.
+    func semanticSearch(_ filters: SearchFilters) throws -> [SemanticIndex.Result] {
         guard let store else { return [] }
-        return try SemanticIndex(store: store).search(query, language: settings.resolvedLanguage)
+        return try SemanticIndex(store: store)
+            .search(filters.query, filters: filters, language: filters.language)
     }
 
+    /// Avancement de l'indexation sémantique, de 0 à 1.
+    private(set) var indexingProgress: Double = 0
+
     /// Construit l'index sémantique de tous les enregistrements terminés.
+    ///
+    /// Le calcul est synchrone et long : laisse sur le fil principal, il figeait la fenetre
+    /// et empechait meme la roue d'avancement de tourner. La facade prend l'instantane des
+    /// identifiants, le calcul part sur l'executeur cooperatif.
     func buildSemanticIndex() async -> String {
         guard let store else { return "" }
+        let ids = recordings.filter { $0.status == .done }.compactMap(\.id)
+        indexingProgress = 0
+        let outcome = await Self.indexAll(store: store, recordingIds: ids) { [weak self] fraction in
+            Task { @MainActor in self?.indexingProgress = fraction }
+        }
+        indexingProgress = 0
+        if outcome.failures > 0 {
+            return String(
+                localized:
+                    "Passages indexed: \(outcome.total). Files in an unsupported language: \(outcome.failures)."
+            )
+        }
+        return String(localized: "Passages indexed: \(outcome.total).")
+    }
+
+    private nonisolated static func indexAll(
+        store: LibraryStore, recordingIds: [Int64],
+        progress: @Sendable @escaping (Double) -> Void
+    ) async -> (total: Int, failures: Int) {
         let index = SemanticIndex(store: store)
         var total = 0
         var failures = 0
-        for recording in recordings where recording.status == .done {
-            guard let id = recording.id else { continue }
+        for (position, id) in recordingIds.enumerated() {
+            if Task.isCancelled { break }
             do {
                 total += try index.index(recordingId: id)
             } catch {
                 failures += 1
             }
+            progress(Double(position + 1) / Double(max(recordingIds.count, 1)))
+            await Task.yield()
         }
-        if failures > 0 {
-            return String(
-                localized:
-                    "Passages indexed: \(total). Files in an unsupported language: \(failures)."
-            )
-        }
-        return String(localized: "Passages indexed: \(total).")
+        return (total, failures)
     }
 
     func open(hit: SearchHit) {

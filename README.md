@@ -69,17 +69,28 @@ hauteur corrigée, pédale USB, édition du texte sans casser les horodatages, r
 remplacer avec expressions régulières, marque-pages et commentaires ancrés à un instant,
 chapitres, mode relecture qui ne parcourt que les passages douteux, annulation complète.
 
-**Recherche.** Plein texte instantané (FTS5), filtres par dossier, étiquette, locuteur,
-langue et date, et recherche par le sens : elle retrouve un passage dont vous ne vous
-rappelez plus les mots exacts, sans quitter la machine.
+**Recherche.** Plein texte instantané (FTS5), filtres par dossier, locuteur et langue, et
+recherche par le sens : elle retrouve un passage dont vous ne vous rappelez plus les mots
+exacts, sans quitter la machine.
 
 **Analyse locale.** Résumé, compte rendu (décisions, actions, questions), titre et mots
 clés, questions libres sur une transcription, traduction : tout passe par le modèle de
 langue du système. Un service externe (Ollama, Claude, OpenAI) peut être branché, mais il
 est désactivé par défaut et l'interface indique clairement quand les données sortiraient.
 
+**Bibliothèque.** Dossiers imbriqués renommables au double-clic, étiquettes transversales,
+filtre d'état. La sélection multiple (Maj ou Commande) déplace, étiquette, transcrit ou
+supprime un lot d'un coup, à la souris comme à la touche ⌫ ou ⌦.
+
 **Exports.** TXT, Markdown, JSON, SRT, VTT, CSV, TSV, RTTM, DOCX, PDF, Final Cut Pro XML,
 marqueurs Premiere, gabarits personnalisables, export par lot.
+
+**Aide intégrée.** Une fenêtre d'aide (menu **Aide ▸ Aide Transcriber**, ⌘?, ou le bouton en bas
+de la barre latérale) réunit quatorze articles répartis en trois chapitres : premiers pas, usage
+quotidien, et pour aller plus loin. Recherche plein texte insensible aux accents, raccourcis
+clavier, et une section de dépannage pour les autorisations micro et enregistrement d'écran, les
+formats qui réclament FFmpeg et la reprise après interruption. L'aide est traduite dans les neuf
+langues de l'interface et la suit.
 
 ## Langues
 
@@ -161,19 +172,21 @@ voix. Les cibles sont celles du cahier des charges.
 | Reprise après `kill -9` | base intacte, reprise proposée | base intègre, diarisation non recalculée (**62 s** au lieu de 182 s) |
 | Dérive de langue, podcast français de 28 min | — | **11,0 % → 1,8 %** de texte hors langue |
 
-100 tests couvrent le cœur : fusion mots/locuteurs, corrections de diarisation et leur
-annulation, recherche plein texte, exports (dont la validité de l'archive DOCX vérifiée par
-`unzip`), chevauchements, passages inaudibles, écriture deux voies, extraction de canal,
-mise à niveau et débruitage, gabarits, serveur MCP, appariement des voix, et la reprise de
-dérive de langue (découpage aux silences, refus des reprises tronquées, garde sur les
-documents bilingues).
+185 tests couvrent le cœur : fusion mots/locuteurs, corrections de diarisation et leur
+annulation, recherche plein texte et recherche par le sens sous filtres, exports (dont la
+validité de l'archive DOCX vérifiée par `unzip`, l'échappement WebVTT et les fins de ligne
+saisies à la main), chevauchements, passages inaudibles, écriture deux voies et sa base de
+temps commune, extraction de canal, mise à niveau et débruitage, gabarits, serveur MCP,
+appariement des voix, reprise de dérive de langue (découpage aux silences, refus des
+reprises tronquées, garde sur les documents bilingues), verrou de téléchargement hors ligne,
+et garde-temps des scripts de fin de traitement.
 
 ---
 
 ## Architecture
 
 ```
-Transcriber/            Application SwiftUI (vues, modèles de vue, réglages)
+Transcriber/            Application SwiftUI (vues, modèles de vue, réglages, aide)
 TranscriberCore/        Cœur métier, testable et réutilisable par la CLI
   Model/                Types persistés (Recording, Segment, Word, Speaker, Person…)
   Database/             GRDB : schéma, migrations, FTS5, dossiers, étiquettes, filtres

@@ -188,7 +188,9 @@ struct ModelComparisonSheet: View {
 
             if let result {
                 Text(
-                    String(format: String(localized: "Agreement: %.1f%%"), result.agreement * 100)
+                    String(
+                        format: String(localized: "Agreement: %.1f%%"), locale: .current,
+                        result.agreement * 100)
                 )
                 .font(.headline)
                 HStack(alignment: .top, spacing: 12) {
@@ -217,7 +219,7 @@ struct ModelComparisonSheet: View {
             Text(
                 String(
                     format: String(localized: "%d words · %.1f s · confidence %.0f%%"),
-                    side.wordCount,
+                    locale: .current, side.wordCount,
                     side.processingSeconds, side.averageConfidence * 100)
             )
             .font(.caption)
@@ -295,7 +297,8 @@ struct TrackSelectionSheet: View {
                 Button("Cancel") { dismiss() }
                 Spacer()
                 Button("Apply and Transcribe") {
-                    model.updateChannelMode(recording.id, mode: channelMode)
+                    model.updateChannelMode(
+                        recording.id, mode: channelMode, audioTrackIndex: selection)
                     if let updated = model.recording(id: recording.id) { model.enqueue(updated) }
                     dismiss()
                 }
@@ -306,6 +309,7 @@ struct TrackSelectionSheet: View {
         .frame(width: 460)
         .task {
             channelMode = recording.channelMode
+            selection = recording.audioTrackIndex
             if let info = try? await MediaInspector.inspect(recording.sourceURL) {
                 tracks = info.audioTracks
             }

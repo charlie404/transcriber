@@ -175,7 +175,8 @@ struct DiarizationSettingsView: View {
                     HStack {
                         Text("Threshold")
                         Spacer()
-                        Text(String(format: "%.2f", settings.clusteringThreshold)).monospacedDigit()
+                        Text(settings.clusteringThreshold, format: .number.precision(.fractionLength(2)))
+                            .monospacedDigit()
                     }
                     Slider(value: $settings.clusteringThreshold, in: 0.3...0.9, step: 0.01)
                     Text(
@@ -192,7 +193,7 @@ struct DiarizationSettingsView: View {
                     HStack {
                         Text("Minimum Turn Length")
                         Spacer()
-                        Text(String(format: "%.2f s", settings.minDurationOn)).monospacedDigit()
+                        Text(String(format: "%.2f s", locale: .current, settings.minDurationOn)).monospacedDigit()
                     }
                     Slider(value: $settings.minDurationOn, in: 0.05...1, step: 0.05)
                 }
@@ -200,7 +201,7 @@ struct DiarizationSettingsView: View {
                     HStack {
                         Text("Minimum Silence Gap")
                         Spacer()
-                        Text(String(format: "%.2f s", settings.minDurationOff)).monospacedDigit()
+                        Text(String(format: "%.2f s", locale: .current, settings.minDurationOff)).monospacedDigit()
                     }
                     Slider(value: $settings.minDurationOff, in: 0.1...2, step: 0.05)
                 }
@@ -215,7 +216,8 @@ struct DiarizationSettingsView: View {
                     HStack {
                         Text("Minimum Similarity")
                         Spacer()
-                        Text(String(format: "%.2f", settings.similarityThreshold)).monospacedDigit()
+                        Text(settings.similarityThreshold, format: .number.precision(.fractionLength(2)))
+                            .monospacedDigit()
                     }
                     Slider(value: $settings.similarityThreshold, in: 0.4...0.95, step: 0.01)
                         .onChange(of: settings.similarityThreshold) { _, _ in refreshPreview() }
@@ -236,7 +238,7 @@ struct DiarizationSettingsView: View {
                                     .foregroundStyle(candidate.wouldMatch ? .green : .secondary)
                                 Text(verbatim: "\(candidate.speakerName) → \(candidate.personName)")
                                 Spacer()
-                                Text(String(format: "%.2f", candidate.similarity))
+                                Text(candidate.similarity, format: .number.precision(.fractionLength(2)))
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }

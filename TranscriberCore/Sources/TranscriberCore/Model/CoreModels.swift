@@ -96,6 +96,9 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
     public var clusteringThreshold: Double?
     public var notes: String?
     public var channelMode: ChannelMode
+    /// Piste audio retenue dans un conteneur qui en porte plusieurs (version originale et
+    /// doublage, par exemple). Zero designe la premiere piste.
+    public var audioTrackIndex: Int
 
     public init(
         id: Int64? = nil,
@@ -118,7 +121,8 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         forcedSpeakerCount: Int? = nil,
         clusteringThreshold: Double? = nil,
         notes: String? = nil,
-        channelMode: ChannelMode = .mixed
+        channelMode: ChannelMode = .mixed,
+        audioTrackIndex: Int = 0
     ) {
         self.id = id
         self.sourcePath = sourcePath
@@ -141,6 +145,7 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         self.clusteringThreshold = clusteringThreshold
         self.notes = notes
         self.channelMode = channelMode
+        self.audioTrackIndex = audioTrackIndex
     }
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
@@ -578,5 +583,20 @@ public enum VectorCodec {
         guard used > 0 else { return [] }
         let inv = 1 / Float(used)
         return sum.map { $0 * inv }
+    }
+}
+
+extension Annotation {
+
+    /// Titre affiché d'un chapitre laissé sans titre propre.
+    ///
+    /// Le rang suit l'ordre d'affichage, pas l'identifiant, et le libellé est calculé au
+    /// rendu : figé en base, il serait resté dans la langue d'interface du jour où le
+    /// chapitre a été créé.
+    public static func defaultChapterTitle(rank: Int) -> String {
+        String(
+            format: NSLocalizedString(
+                "library.chapterTitle", bundle: .module, value: "Chapter %d", comment: ""),
+            rank + 1)
     }
 }

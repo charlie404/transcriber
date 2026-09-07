@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "selecteer minstens twee segmenten";
 "error.speakerCreationFailed" = "de spreker kon niet worden aangemaakt";
 "error.splitPointOutsideSegment" = "het splitspunt ligt buiten het segment";
+"error.splitLeavesHalfEmpty" = "het splitspunt laat één helft zonder woorden";
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segmenten";
 "error.subject.speaker" = "spreker %lld";

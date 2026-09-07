@@ -10,6 +10,11 @@ public enum EditorialExporter {
         let assetId = "r2"
         let formatId = "r1"
 
+        // Un attribut `src` FCPXML est un URI : un « # », un « ? » ou un « % » dans le nom
+        // du rush couperait le chemin à l'import et rendrait le plan hors ligne. L'échappement
+        // XML reste nécessaire par-dessus, `absoluteString` laissant « & » littéral.
+        let source = escape(document.recording.sourceURL.absoluteString)
+
         var markers = ""
         for segment in document.segments {
             let speaker = document.speaker(id: segment.speakerId)?.resolvedName ?? "-"
@@ -30,7 +35,7 @@ public enum EditorialExporter {
               <resources>
                 <format id="\(formatId)" name="FFVideoFormat1080p\(frameRate)" frameDuration="1/\(frameRate)s" width="1920" height="1080"/>
                 <asset id="\(assetId)" name="\(name)" start="0s" duration="\(rational(duration, frameRate: frameRate))" hasAudio="1" audioSources="1">
-                  <media-rep kind="original-media" src="file://\(escape(document.recording.sourcePath))"/>
+                  <media-rep kind="original-media" src="\(source)"/>
                 </asset>
               </resources>
               <library>
@@ -55,8 +60,8 @@ public enum EditorialExporter {
     {
         var lines = ["Marker Name\tDescription\tIn\tOut\tDuration\tMarker Type"]
         for segment in document.segments {
-            let speaker = document.speaker(id: segment.speakerId)?.resolvedName ?? "-"
-            let text = segment.text.replacingOccurrences(of: "\t", with: " ")
+            let speaker = markerCell(document.speaker(id: segment.speakerId)?.resolvedName ?? "-")
+            let text = markerCell(segment.text)
             lines.append(
                 [
                     speaker,
@@ -85,6 +90,18 @@ public enum EditorialExporter {
         let secs = Int(total) % 60
         let frames = Int((total - floor(total)) * frameRate)
         return String(format: "%02d:%02d:%02d:%02d", hours, minutes, secs, frames)
+    }
+
+    /// Un marqueur Premiere tient sur une ligne tabulée : une tabulation ou une fin de
+    /// ligne venue d'un texte édité à la main casserait la structure du fichier. « \r\n »
+    /// passe en premier, sinon les passes suivantes produiraient deux espaces.
+    static func markerCell(_ value: String) -> String {
+        value.replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\u{2028}", with: " ")
+            .replacingOccurrences(of: "\u{2029}", with: " ")
+            .replacingOccurrences(of: "\t", with: " ")
     }
 
     static func escape(_ text: String) -> String {

@@ -6,8 +6,15 @@ import TranscriberCore
 
 /// Lecture audio synchronisée avec la transcription (EDI-02, EDI-03, EDI-04, EDI-06).
 ///
-/// L'horloge est échantillonnée trente fois par seconde : le mot surligné suit la lecture
-/// à moins de 40 ms près, bien en deçà des 200 ms exigés.
+/// L'horloge est échantillonnée dix fois par seconde : le mot surligné suit la lecture à
+/// moins de 100 ms près, la moitié des 200 ms exigés.
+///
+/// Ce n'est pas un réglage de confort. Chaque publication de `currentTime` salit le graphe
+/// SwiftUI, et AppKit redemande alors sa taille minimale à la vue hôte, ce qui remet en page
+/// tout l'arbre de la fenêtre : environ 33 ms par mise à jour, indépendamment de la longueur
+/// de la transcription. À trente fois par seconde, la lecture consommait un cœur en continu.
+/// La tête de lecture n'y perd rien de visible : sur une chronologie qui couvre tout
+/// l'enregistrement, elle avance de moins d'un pixel en 100 ms.
 @MainActor
 @Observable
 final class PlaybackController {
@@ -28,6 +35,11 @@ final class PlaybackController {
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    /// La duree de l'element arrive de facon asynchrone. Un positionnement demande avant
+    /// elle serait ramene a zero par la borne de `seek` : on le garde pour l'appliquer
+    /// des que la duree est connue, sinon ouvrir un resultat de recherche laisse la tete
+    /// de lecture a 00:00.
+    private var deferredSeek: Double?
 
 
     /// Charge la source la plus fiable : le fichier d'origine s'il est lisible nativement,
@@ -66,7 +78,7 @@ final class PlaybackController {
         self.loadedURL = url
 
         timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 1.0 / 30.0, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 1.0 / 10.0, preferredTimescale: 600),
             queue: .main
         ) { [weak self] time in
             MainActor.assumeIsolated {
@@ -86,6 +98,10 @@ final class PlaybackController {
         Task {
             let assetDuration = try? await item.asset.load(.duration)
             self.duration = assetDuration.map(CMTimeGetSeconds) ?? 0
+            if let deferred = self.deferredSeek {
+                self.deferredSeek = nil
+                self.seek(to: deferred)
+            }
         }
     }
 
@@ -100,6 +116,7 @@ final class PlaybackController {
         isPlaying = false
         currentTime = 0
         duration = 0
+        deferredSeek = nil
     }
 
     // MARK: - Transport
@@ -122,6 +139,11 @@ final class PlaybackController {
 
     func seek(to time: Double) {
         guard let player else { return }
+        guard duration > 0 else {
+            deferredSeek = time
+            currentTime = max(0, time)
+            return
+        }
         let clamped = min(max(0, time), max(0, duration))
         currentTime = clamped
         player.seek(

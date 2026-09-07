@@ -30,7 +30,23 @@ final class DocumentModel {
         self.operations = SpeakerOperations(store: store)
         self.library = VoiceLibrary(store: store, similarityThreshold: similarityThreshold)
         self.search = DocumentSearch(store: store)
+        // Premier instantane lu tout de suite. L'observation ne livre qu'apres le premier
+        // rendu : sans cette lecture, l'editeur passe par son etat « pas de transcription »
+        // a chaque changement de selection, ce qui demonte puis remonte tout son sous-arbre
+        // de vues AppKit. C'est l'operation la plus couteuse d'un changement de selection,
+        // pour une lecture qui coute une vingtaine de millisecondes.
+        self.document = try? store.loadDocument(recordingId: recordingId)
+        self.statistics = (try? store.statistics(recordingId: recordingId)) ?? []
+        self.annotations = (try? store.annotations(recordingId: recordingId)) ?? []
+        loadWaveformIfNeeded()
         observe()
+    }
+
+    /// Arrete l'observation de la base quand le document quitte l'ecran : un deinit ne peut
+    /// pas toucher un etat isole au fil principal, l'arret doit donc etre demande.
+    func stopObserving() {
+        observationTask?.cancel()
+        observationTask = nil
     }
 
     private func observe() {
@@ -39,6 +55,10 @@ final class DocumentModel {
             guard let self else { return }
             do {
                 for try await value in store.observeDocument(recordingId: recordingId) {
+                    // L'observation livre d'abord une valeur identique a celle que l'init
+                    // vient de lire. La reaffecter reconstruirait tout l'editeur pour rien :
+                    // `@Observable` notifie a chaque ecriture, sans comparer.
+                    guard value != self.document else { continue }
                     self.document = value
                     self.statistics = (try? self.store.statistics(recordingId: self.recordingId)) ?? []
                     self.annotations =
@@ -271,7 +291,7 @@ final class DocumentModel {
 
     func suggestedFileName(extension ext: String) -> String {
         let base =
-            document?.recording.title.replacingOccurrences(of: "/", with: "-")
+            document.map { TranscriptExporter.sanitize($0.recording.title) }
             ?? String(localized: "transcript")
         return "\(base).\(ext)"
     }

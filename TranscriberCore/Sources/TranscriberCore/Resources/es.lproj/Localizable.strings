@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "selecciona al menos dos segmentos";
 "error.speakerCreationFailed" = "no se ha podido crear el hablante";
 "error.splitPointOutsideSegment" = "el punto de división está fuera del segmento";
+"error.splitLeavesHalfEmpty" = "el punto de división deja una mitad sin palabras";
 "error.subject.segment" = "segmento %lld";
 "error.subject.segments" = "segmentos";
 "error.subject.speaker" = "hablante %lld";

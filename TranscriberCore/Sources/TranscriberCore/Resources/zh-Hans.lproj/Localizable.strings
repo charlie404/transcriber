@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "至少需要选择两个片段";
 "error.speakerCreationFailed" = "无法创建说话人";
 "error.splitPointOutsideSegment" = "拆分点在片段之外";
+"error.splitLeavesHalfEmpty" = "该拆分点会让其中一半没有词";
 "error.subject.segment" = "片段 %lld";
 "error.subject.segments" = "片段";
 "error.subject.speaker" = "说话人 %lld";

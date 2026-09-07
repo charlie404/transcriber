@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "seleziona almeno due segmenti";
 "error.speakerCreationFailed" = "non è stato possibile creare l’interlocutore";
 "error.splitPointOutsideSegment" = "il punto di divisione è fuori dal segmento";
+"error.splitLeavesHalfEmpty" = "il punto di divisione lascia una metà senza parole";
 "error.subject.segment" = "segmento %lld";
 "error.subject.segments" = "segmenti";
 "error.subject.speaker" = "interlocutore %lld";

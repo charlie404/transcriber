@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "select at least two segments";
 "error.speakerCreationFailed" = "the speaker could not be created";
 "error.splitPointOutsideSegment" = "the split point is outside the segment";
+"error.splitLeavesHalfEmpty" = "the split point leaves one half without words";
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segments";
 "error.subject.speaker" = "speaker %lld";

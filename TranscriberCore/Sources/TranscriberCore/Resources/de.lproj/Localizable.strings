@@ -165,6 +165,7 @@
 "error.selectAtLeastTwoSegments" = "wähle mindestens zwei Segmente aus";
 "error.speakerCreationFailed" = "der Sprecher konnte nicht erstellt werden";
 "error.splitPointOutsideSegment" = "der Teilungspunkt liegt außerhalb des Segments";
+"error.splitLeavesHalfEmpty" = "der Trennpunkt lässt eine Hälfte ohne Wörter";
 "error.subject.segment" = "Segment %lld";
 "error.subject.segments" = "Segmente";
 "error.subject.speaker" = "Sprecher %lld";
