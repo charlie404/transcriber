@@ -315,6 +315,7 @@ public struct MCPServer: Sendable {
         case .cancelled: return "Processing cancelled"
         case .notFound(let what): return "Not found: \(what)"
         case .invalidOperation(let detail): return "Operation not possible: \(detail)"
+        case .streamImportFailed(let detail): return "Import from the address failed: \(detail)"
         }
     }
 

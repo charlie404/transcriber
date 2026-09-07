@@ -233,6 +233,7 @@ let usage = """
       transcriber speakers <id>                    Per-speaker statistics
       transcriber record <output>                  Record microphone and/or system audio
       transcriber download <address>               Fetch the audio of an address (yt-dlp)
+      transcriber downloader [install|remove]      Install or remove the yt-dlp binary
       transcriber enhance <id>                     Level the loudness, reduce the noise
       transcriber chapters <id>                    Split into chapters
       transcriber semantic index|search <arg>      Search by meaning
@@ -315,6 +316,7 @@ struct CLI {
             case "models": try await models(positional, config)
             case "record": try await record(positional, config, store, workspace)
             case "download": try await download(positional, config, store, workspace)
+            case "downloader": try await downloader(positional, config, workspace)
             case "enhance": try enhance(positional, config, store, workspace)
             case "chapters": try chapters(positional, config, store)
             case "semantic": try semantic(positional, config, store)
@@ -608,7 +610,7 @@ struct CLI {
         guard let address = arguments.first else {
             throw CLIError.usage("specify an address")
         }
-        let importer = StreamImporter()
+        let importer = StreamImporter(toolsDirectory: workspace.toolsDirectory)
         let url = try await importer.download(address, into: workspace.recordingsDirectory)
         let result = await MediaImporter(store: store, workspace: workspace).import([url])
         for rejection in result.rejected {
@@ -632,6 +634,52 @@ struct CLI {
                     as [String: Any])
         } else {
             print("\(recording.id ?? 0)\t\(path)")
+        }
+    }
+
+    /// Gère le binaire yt-dlp que l'application installe dans l'espace de travail.
+    ///
+    /// La ligne de commande la propose comme l'interface graphique : sans elle, le message
+    /// d'invite promettrait une installation qu'aucune commande ne rendrait possible ici.
+    static func downloader(
+        _ arguments: [String], _ config: Configuration, _ workspace: Workspace
+    ) async throws {
+        let action = arguments.first ?? "status"
+        switch action {
+        case "status":
+            guard let tool = await YtDlp.resolve(managedIn: workspace.toolsDirectory) else {
+                if config.json {
+                    printJSON(["installed": false] as [String: Any])
+                } else {
+                    print("yt-dlp is not installed")
+                }
+                return
+            }
+            if config.json {
+                printJSON(
+                    [
+                        "installed": true, "version": tool.version ?? "",
+                        "path": tool.url.path, "origin": tool.origin.rawValue,
+                        "stale": tool.isStale(),
+                    ] as [String: Any])
+            } else {
+                let age = tool.isStale() ? "\tolder than \(YtDlp.staleAfterDays) days" : ""
+                print("\(tool.version ?? "unknown")\t\(tool.origin.rawValue)\t\(tool.url.path)\(age)")
+            }
+        case "install":
+            let installed = try await YtDlp.install(into: workspace.toolsDirectory)
+            if config.json {
+                printJSON(
+                    ["version": installed.version ?? "", "path": installed.url.path]
+                        as [String: Any])
+            } else {
+                print("yt-dlp \(installed.version ?? "") installed at \(installed.url.path)")
+            }
+        case "remove":
+            try YtDlp.removeManaged(in: workspace.toolsDirectory)
+            print("yt-dlp removed")
+        default:
+            throw CLIError.usage("unknown action: \(action)")
         }
     }
 

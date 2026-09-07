@@ -24,9 +24,16 @@ public struct Workspace: Sendable, Hashable {
     public var modelsDirectory: URL { root.appendingPathComponent("Models", isDirectory: true) }
     public var exportsDirectory: URL { root.appendingPathComponent("Exports", isDirectory: true) }
     public var recordingsDirectory: URL { root.appendingPathComponent("Recordings", isDirectory: true) }
+    /// Outils externes que l'application installe elle-même, yt-dlp aujourd'hui. Ils vivent
+    /// dans l'espace de travail comme le reste : rien n'est écrit ailleurs (C6), et une
+    /// archive déplacée emporte ses outils.
+    public var toolsDirectory: URL { root.appendingPathComponent("Tools", isDirectory: true) }
 
     public func prepare() throws {
-        for dir in [root, mediaDirectory, modelsDirectory, exportsDirectory, recordingsDirectory] {
+        for dir in [
+            root, mediaDirectory, modelsDirectory, exportsDirectory, recordingsDirectory,
+            toolsDirectory,
+        ] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
     }

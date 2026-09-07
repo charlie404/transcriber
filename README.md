@@ -37,7 +37,8 @@ Au premier lancement, ouvrez **Réglages ▸ Modèles** et téléchargez :
 ## Fonctions
 
 **Import et sources.** Glisser-déposer, dossier récursif, surveillance de dossier, import
-depuis une adresse en ligne (via yt-dlp, si vous l'avez installé), service Finder
+depuis une adresse en ligne (via yt-dlp, que l'application sait installer et tenir à jour
+elle-même), service Finder
 « Transcrire avec Transcriber », actions Raccourcis. Formats audio et vidéo courants, y
 compris les conteneurs qu'AVFoundation ne lit pas (MKV, WebM, AVI, WMV, FLV, OGG/Opus).
 
@@ -132,6 +133,7 @@ transcriber transcribe entretien.mp4 --language fr --format srt -o entretien.srt
 transcriber transcribe ./rushes --speakers 3 --json | jq '.segments[0]'
 transcriber record --sources both --seconds 600           # micro + système, deux voies
 transcriber download https://…                           # via yt-dlp
+transcriber downloader install                           # pose yt-dlp dans l'espace de travail
 transcriber search "chalutier" --json
 transcriber semantic index && transcriber semantic search "financement des tramways"
 transcriber compare 12 --with parakeet-tdt-ctc-110m      # A/B entre deux modèles

@@ -28,9 +28,19 @@
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "Contenido importado";
-"import.stream.installationHint" = "Instala yt-dlp (por ejemplo, ejecuta «brew install yt-dlp») para importar desde una dirección web.";
+"import.stream.exitCode" = "el descargador se ha detenido con el código %lld";
+"import.stream.ffmpegMissing" = "Se necesita FFmpeg para extraer la pista de audio, pero no se ha encontrado.";
+"import.stream.installationHint" = "Instala yt-dlp para importar desde una dirección web. Transcriber puede descargarlo por ti, o puedes instalarlo tú mismo con «brew install yt-dlp».";
 "import.stream.noAudioFile" = "no se ha recuperado ningún archivo de audio";
+"import.stream.outdated" = "yt-dlp %1$@ tiene más de %2$lld días. Los sitios dejan de funcionar con versiones antiguas con regularidad, y esa es la causa más habitual de este fallo.";
 "import.stream.unexpectedResponse" = "respuesta inesperada del descargador";
+
+/* Automation/YtDlp.swift */
+"ytdlp.checksumMismatch" = "El archivo descargado no coincide con la suma de verificación publicada con esta versión. No se ha instalado nada.";
+"ytdlp.doesNotRun" = "El yt-dlp descargado no se ejecuta en este Mac.";
+"ytdlp.downloadFailed" = "La descarga de yt-dlp ha fallado (HTTP %lld).";
+"ytdlp.missingChecksum" = "No se ha podido leer la suma de verificación publicada para esta versión de yt-dlp.";
+"ytdlp.unknownLatestRelease" = "No se ha podido determinar cuál es la versión más reciente de yt-dlp.";
 
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Capítulo %d";
@@ -181,6 +191,7 @@
 "error.modelUnavailable" = "Modelo no disponible: %@";
 "error.noAudioTrack" = "No hay ninguna pista de audio en %@";
 "error.notFound" = "No se ha encontrado: %@";
+"error.streamImportFailed" = "No se ha podido importar desde la dirección: %@";
 "error.unsupportedFile" = "Formato no compatible: %@";
 
 /* Support/Workspace.swift */

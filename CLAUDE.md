@@ -153,14 +153,24 @@ d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne 
 
 ## Invariants du produit
 
-**Rien ne sort de la machine.** Le réseau ne sert qu'au téléchargement explicite des
-modèles et à un service d'analyse externe désactivé par défaut, qui doit toujours
-prévenir avant d'envoyer quoi que ce soit. Aucune télémétrie, aucun compte, aucun
-identifiant transmis. Une fonction nouvelle qui appellerait un service distant sans
+**Rien ne sort de la machine.** Le réseau ne sert qu'à trois choses, toutes demandées :
+le téléchargement explicite des modèles, celui du téléchargeur yt-dlp et du média que
+l'utilisateur désigne par son adresse, et un service d'analyse externe désactivé par
+défaut, qui doit toujours prévenir avant d'envoyer quoi que ce soit. Aucune télémétrie,
+aucun compte, aucun identifiant transmis. Une fonction nouvelle qui appellerait un service distant sans
 consentement explicite est un défaut, pas une amélioration.
 
 **Rien n'est écrit hors de l'espace de travail** (`Workspace`, par défaut
 `~/Library/Application Support/com.boldhouse.transcriber/`).
+
+**Un outil externe se met à jour, il ne se fige pas.** yt-dlp n'est pas embarqué : les sites
+qu'il interroge changent leur distribution des flux, et une version de quelques mois se fait
+refuser par un « HTTP Error 403 » qui accuse le réseau. L'application en pose donc un exemplaire
+dans `Tools/` de l'espace de travail et sait le remplacer, sans jamais toucher celui qu'un
+gestionnaire de paquets a installé : pour celui-là elle affiche la commande et s'arrête là. Deux
+règles en découlent. L'âge du binaire se montre **avant** l'échec, pas dans le message d'erreur qui
+le suit ; et l'exemplaire retenu est le plus récent de ceux trouvés, sans quoi installer une version
+neuve laisserait un ancien exemplaire continuer d'échouer.
 
 **Reprise après coupure.** Chaque étape du pipeline écrit un point de reprise en base :
 une étape nouvelle doit s'y conformer plutôt que recalculer depuis le début.

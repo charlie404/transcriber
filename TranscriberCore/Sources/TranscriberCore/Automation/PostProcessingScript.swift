@@ -116,9 +116,9 @@ public struct ScriptRunner: Sendable {
         // avant d'armer le garde-temps le rendrait inopérant. Même raison pour la sortie :
         // un script bavard se bloquerait faute de lecteur, puis serait tué pour un dépassement
         // de délai dont il n'est pas responsable.
-        setNonBlocking(inputDescriptor)
-        setNonBlocking(output.fileHandleForReading.fileDescriptor)
-        setNonBlocking(errorPipe.fileHandleForReading.fileDescriptor)
+        ProcessRunner.setNonBlocking(inputDescriptor)
+        ProcessRunner.setNonBlocking(output.fileHandleForReading.fileDescriptor)
+        ProcessRunner.setNonBlocking(errorPipe.fileHandleForReading.fileDescriptor)
 
         var pending = payload
         var inputClosed = false
@@ -141,16 +141,16 @@ public struct ScriptRunner: Sendable {
                     closeInput()
                 }
             }
-            drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
-            drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
+            ProcessRunner.drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
+            ProcessRunner.drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
         closeInput()
 
         if process.isRunning {
             process.terminate()
-            drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
-            drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
+            ProcessRunner.drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
+            ProcessRunner.drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
             let notice = String(
                 format: NSLocalizedString(
                     "script.timedOut", bundle: .module,
@@ -165,8 +165,8 @@ public struct ScriptRunner: Sendable {
                     .filter { !$0.isEmpty }.joined(separator: "\n"))
         }
 
-        drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
-        drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
+        ProcessRunner.drain(output.fileHandleForReading.fileDescriptor, into: &collectedOutput)
+        ProcessRunner.drain(errorPipe.fileHandleForReading.fileDescriptor, into: &collectedError)
         return Outcome(
             script: script, exitCode: process.terminationStatus,
             output: String(decoding: collectedOutput, as: UTF8.self),
@@ -174,12 +174,6 @@ public struct ScriptRunner: Sendable {
     }
 
     // MARK: - Tubes non bloquants
-
-    private func setNonBlocking(_ descriptor: Int32) {
-        let flags = fcntl(descriptor, F_GETFL)
-        guard flags != -1 else { return }
-        _ = fcntl(descriptor, F_SETFL, flags | O_NONBLOCK)
-    }
 
     /// Écrit ce qui peut l'être sans attendre et retire du tampon la part consommée.
     /// Rend faux quand le tube est cassé et qu'il n'y a plus rien à espérer.
@@ -200,15 +194,4 @@ public struct ScriptRunner: Sendable {
         return true
     }
 
-    private func drain(_ descriptor: Int32, into buffer: inout Data) {
-        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
-        while true {
-            let count = chunk.withUnsafeMutableBytes { raw -> Int in
-                guard let base = raw.baseAddress else { return 0 }
-                return read(descriptor, base, raw.count)
-            }
-            guard count > 0 else { return }
-            buffer.append(contentsOf: chunk[0..<count])
-        }
-    }
 }

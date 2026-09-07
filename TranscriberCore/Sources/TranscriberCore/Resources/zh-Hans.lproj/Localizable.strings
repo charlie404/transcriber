@@ -28,9 +28,19 @@
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "导入的媒体";
-"import.stream.installationHint" = "安装 yt-dlp（例如运行“brew install yt-dlp”）即可从网址导入。";
+"import.stream.exitCode" = "下载工具以代码 %lld 退出";
+"import.stream.ffmpegMissing" = "提取音轨需要 FFmpeg，但未找到。";
+"import.stream.installationHint" = "安装 yt-dlp 即可从网址导入。Transcriber 可以为你下载，你也可以自行运行“brew install yt-dlp”安装。";
 "import.stream.noAudioFile" = "未获取到音频文件";
+"import.stream.outdated" = "yt-dlp %1$@ 已发布超过 %2$lld 天。网站经常不再支持较旧的版本，这是此次失败最常见的原因。";
 "import.stream.unexpectedResponse" = "下载工具返回了意外的响应";
+
+/* Automation/YtDlp.swift */
+"ytdlp.checksumMismatch" = "下载的文件与此版本随附发布的校验和不一致，未安装任何内容。";
+"ytdlp.doesNotRun" = "下载的 yt-dlp 无法在这台 Mac 上运行。";
+"ytdlp.downloadFailed" = "yt-dlp 下载失败（HTTP %lld）。";
+"ytdlp.missingChecksum" = "无法读取此 yt-dlp 版本随附发布的校验和。";
+"ytdlp.unknownLatestRelease" = "无法确定哪个 yt-dlp 版本是最新的。";
 
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "第 %d 章";
@@ -181,6 +191,7 @@
 "error.modelUnavailable" = "模型不可用：%@";
 "error.noAudioTrack" = "%@ 中没有音轨";
 "error.notFound" = "找不到：%@";
+"error.streamImportFailed" = "从该网址导入失败：%@";
 "error.unsupportedFile" = "格式不受支持：%@";
 
 /* Support/Workspace.swift */

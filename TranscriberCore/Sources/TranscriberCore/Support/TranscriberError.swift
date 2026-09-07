@@ -9,6 +9,7 @@ public enum TranscriberError: LocalizedError, Sendable {
     case cancelled
     case notFound(String)
     case invalidOperation(String)
+    case streamImportFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -51,6 +52,14 @@ public enum TranscriberError: LocalizedError, Sendable {
                 format: NSLocalizedString(
                     "error.invalidOperation", bundle: .module,
                     value: "Operation not possible: %@", comment: ""), detail)
+        case .streamImportFailed(let detail):
+            // Distinct de la lecture d'un fichier : rien n'a été décodé, la récupération
+            // elle-même a échoué. Les confondre faisait annoncer « lecture audio impossible »
+            // pour un téléchargement refusé, et cherchait le défaut du mauvais côté.
+            return String(
+                format: NSLocalizedString(
+                    "error.streamImportFailed", bundle: .module,
+                    value: "Import from the address failed: %@", comment: ""), detail)
         }
     }
 }

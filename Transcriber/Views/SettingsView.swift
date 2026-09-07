@@ -589,14 +589,7 @@ struct AutomationSettingsView: View {
 
             Section("Online Import") {
                 Toggle("Allow Import from a URL", isOn: $settings.allowStreamImport)
-                Text(
-                    StreamImporter.isAvailable
-                        ? String(localized: "yt-dlp is installed on this Mac.")
-                        : StreamImporter.installationHint
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                DownloaderStatusView()
             }
         }
         .formStyle(.grouped)

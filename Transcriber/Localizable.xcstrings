@@ -1599,6 +1599,59 @@
         }
       }
     },
+    "About 40 MB, downloaded from the yt-dlp project.": {
+      "comment": "Settings: size and origin of the yt-dlp download, shown next to the install button.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rund 40 MB, vom yt-dlp-Projekt geladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unos 40 MB, descargados del proyecto yt-dlp."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environ 40 Mo, téléchargés depuis le projet yt-dlp."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circa 40 MB, scaricati dal progetto yt-dlp."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約40 MB。yt-dlpプロジェクトからダウンロードします。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongeveer 40 MB, gedownload van het yt-dlp-project."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca de 40 MB, baixados do projeto yt-dlp."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约 40 MB，从 yt-dlp 项目下载。"
+          }
+        }
+      }
+    },
     "Action Items": {
       "comment": "Inspector, Analysis panel: GroupBox title for the action items section of the meeting notes.",
       "localizations": {
@@ -3772,6 +3825,112 @@
         }
       }
     },
+    "Check for Updates": {
+      "comment": "Settings: button that looks for a newer yt-dlp release when the installed one is still recent.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Updates suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar actualizaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher une mise à jour"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca aggiornamenti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek naar updates"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar atualizações"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        }
+      }
+    },
+    "Checking the download…": {
+      "comment": "Settings: progress label while the downloaded yt-dlp is checked against its published checksum.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download wird geprüft…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobando la descarga…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification du fichier téléchargé…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifica del file scaricato…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードを検証中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download controleren…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificando o download…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在校验下载内容…"
+          }
+        }
+      }
+    },
     "Choose Files…": {
       "comment": "Library screen, empty state button that opens the file picker to import media files.",
       "localizations": {
@@ -4881,6 +5040,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "置信度 %.0f%%"
+          }
+        }
+      }
+    },
+    "Contacting the site…": {
+      "comment": "URL import sheet: progress label before the download starts.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung zur Website…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectando con el sitio…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion au site…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connessione al sito…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトに接続中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden met de site…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectando ao site…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接网站…"
           }
         }
       }
@@ -7062,6 +7274,112 @@
         }
       }
     },
+    "Downloading the audio…": {
+      "comment": "URL import sheet: progress label while the media is being fetched.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio wird geladen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando el audio…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de l'audio…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download dell'audio…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声をダウンロード中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio downloaden…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando o áudio…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载音频…"
+          }
+        }
+      }
+    },
+    "Downloading yt-dlp…": {
+      "comment": "Settings: progress label while the yt-dlp binary is being downloaded.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp wird geladen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando yt-dlp…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de yt-dlp…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di yt-dlp…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlpをダウンロード中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp downloaden…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando o yt-dlp…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载 yt-dlp…"
+          }
+        }
+      }
+    },
     "Drop your audio or video files here": {
       "comment": "Library screen, empty state title shown when the library holds no recording; the whole view is a drop target.",
       "localizations": {
@@ -7906,6 +8224,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在提取音频"
+          }
+        }
+      }
+    },
+    "Extracting the audio track…": {
+      "comment": "URL import sheet: progress label while the audio track is being extracted from the downloaded media.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audiospur wird extrahiert…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extrayendo la pista de audio…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraction de la piste audio…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrazione della traccia audio…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声トラックを抽出中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audiospoor extraheren…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraindo a faixa de áudio…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在提取音轨…"
           }
         }
       }
@@ -10348,6 +10719,112 @@
         }
       }
     },
+    "Install a Copy Transcriber Keeps Updated": {
+      "comment": "Settings: offers the managed yt-dlp alongside one the user installed themselves.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie installieren, die Transcriber aktuell hält"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar una copia que Transcriber mantiene actualizada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer un exemplaire tenu à jour par Transcriber"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installa una copia che Transcriber tiene aggiornata"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriberが更新を管理するコピーをインストール"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een exemplaar installeren dat Transcriber bijhoudt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar uma cópia que o Transcriber mantém atualizada"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装由 Transcriber 维护更新的副本"
+          }
+        }
+      }
+    },
+    "Install yt-dlp": {
+      "comment": "Settings and the URL import sheet: button that downloads the yt-dlp binary into the workspace.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp installieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar yt-dlp"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer yt-dlp"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installa yt-dlp"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlpをインストール"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp installeren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar o yt-dlp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装 yt-dlp"
+          }
+        }
+      }
+    },
     "Installed · %@": {
       "comment": "Settings > Models, status line under a model already installed. The interpolation is its size on disk, already formatted (for example \"1.2 GB\"). Keep the interpunct separator.",
       "localizations": {
@@ -10397,6 +10874,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安装 · %@"
+          }
+        }
+      }
+    },
+    "Installing…": {
+      "comment": "Settings: last step of installing yt-dlp, while the checked binary is put in place.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird installiert…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installazione…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installeren…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalando…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在安装…"
           }
         }
       }
@@ -11195,6 +11725,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "实时转写"
+          }
+        }
+      }
+    },
+    "Looking up the latest release…": {
+      "comment": "Settings: first step of installing yt-dlp, while the newest published version is being identified.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neueste Version wird gesucht…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando la última versión…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de la dernière version…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca dell'ultima versione…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新バージョンを確認中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwste versie opzoeken…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurando a versão mais recente…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找最新版本…"
           }
         }
       }
@@ -17828,7 +18411,7 @@
       }
     },
     "Remove": {
-      "comment": "Button used twice in Settings: in General > Folder Watching it stops watching the chosen folder, and in the Models tab it deletes an installed model from disk. Non-destructive for user content in both cases, hence Remove and not Delete.",
+      "comment": "Button used three times in Settings: in General > Folder Watching it stops watching the chosen folder, in the Models tab it deletes an installed model from disk, and in Online Import it deletes the yt-dlp binary the app installed. Non-destructive for user content in all three cases, hence Remove and not Delete.",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -19840,6 +20423,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示或隐藏说话人面板"
+          }
+        }
+      }
+    },
+    "Sites regularly stop working with copies older than %lld days.": {
+      "comment": "Settings and URL import sheet: warning shown when the installed yt-dlp is past the staleness threshold. Interpolation is the number of days.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites funktionieren mit Kopien, die älter als %lld Tage sind, regelmäßig nicht mehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los sitios dejan de funcionar con regularidad con copias de más de %lld días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sites cessent régulièrement de fonctionner avec une version de plus de %lld jours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I siti smettono regolarmente di funzionare con copie più vecchie di %lld giorni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld日より古いものでは、サイト側が動作しなくなることがよくあります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites werken regelmatig niet meer met exemplaren ouder dan %lld dagen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os sites deixam de funcionar com frequência com cópias com mais de %lld dias."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站经常不再支持超过 %lld 天的旧版本。"
           }
         }
       }
@@ -22865,6 +23501,59 @@
         }
       }
     },
+    "This copy is yours to update: %@": {
+      "comment": "Settings: shown for a yt-dlp the user installed themselves, which the app never overwrites. Interpolation is the shell command that updates it.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Kopie verwaltest du selbst, aktualisiere sie mit: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta copia es tuya, actualízala con: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette installation vous appartient, mettez-la à jour avec : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa copia è tua, aggiornala con: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコピーはご自身の管理下にあります。次のコマンドで更新してください：%@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit exemplaar beheer je zelf, werk het bij met: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cópia é sua, atualize-a com: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份副本由你自己维护，请使用以下命令更新：%@"
+          }
+        }
+      }
+    },
     "This file contains only one audio track.": {
       "comment": "Message in the Audio Track sheet when the file has a single track, so there is nothing to choose.",
       "localizations": {
@@ -24454,6 +25143,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "格式不受支持：%@"
+          }
+        }
+      }
+    },
+    "Update yt-dlp": {
+      "comment": "Settings: button that replaces the managed yt-dlp binary with the latest release.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp aktualisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar yt-dlp"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour yt-dlp"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna yt-dlp"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlpをアップデート"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp bijwerken"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar o yt-dlp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 yt-dlp"
           }
         }
       }
@@ -32927,55 +33669,161 @@
         }
       }
     },
-    "yt-dlp is installed on this Mac.": {
-      "comment": "Settings > Automation > Online Import, caption confirming the yt-dlp tool was found. When it is missing, an installation hint from TranscriberCore is shown instead. \"yt-dlp\" is a command name and must not be translated.",
+    "unknown version": {
+      "comment": "Settings: stands in for the yt-dlp version number when the binary is there but does not answer.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlp ist auf diesem Mac installiert."
+            "value": "unbekannte Version"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlp está instalado en este Mac."
+            "value": "versión desconocida"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlp est installé sur ce Mac."
+            "value": "version inconnue"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlp è installato su questo Mac."
+            "value": "versione sconosciuta"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlpはこのMacにインストールされています。"
+            "value": "バージョン不明"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "yt-dlp is geïnstalleerd op deze Mac."
+            "value": "onbekende versie"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O yt-dlp está instalado neste Mac."
+            "value": "versão desconhecida"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台 Mac 上已安装 yt-dlp。"
+            "value": "版本未知"
+          }
+        }
+      }
+    },
+    "yt-dlp %@, installed by Transcriber": {
+      "comment": "Settings: state of the downloader the app manages. Interpolation is its version number, such as 2026.08.19.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, von Transcriber installiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, instalado por Transcriber"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, installé par Transcriber"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, installato da Transcriber"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@（Transcriberがインストール）"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, geïnstalleerd door Transcriber"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@, instalado pelo Transcriber"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %@，由 Transcriber 安装"
+          }
+        }
+      }
+    },
+    "yt-dlp %@, installed by you at %@": {
+      "comment": "Settings: state of a downloader the user installed themselves. First interpolation is the version, second is the file path.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, von dir installiert unter %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, instalado por ti en %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, installé par vous dans %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, installato da te in %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@（%2$@ にご自身でインストール）"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, door jou geïnstalleerd in %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@, instalado por você em %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp %1$@，由你安装于 %2$@"
           }
         }
       }

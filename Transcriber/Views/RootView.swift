@@ -303,14 +303,17 @@ struct ResumePromptView: View {
     }
 }
 
-/// IMP-09 · Import depuis une adresse en ligne, si l'utilisateur a installé yt-dlp.
+/// IMP-09 · Import depuis une adresse en ligne, si un téléchargeur est installé.
 struct StreamImportSheet: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
-    @State private var isWorking = false
+    @State private var task: Task<Void, Never>?
+    @State private var progress: StreamImporter.Progress?
     @State private var message: String?
+
+    private var isWorking: Bool { task != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -324,7 +327,7 @@ struct StreamImportSheet: View {
                     systemImage: "exclamationmark.triangle")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if StreamImporter.isAvailable {
+            } else {
                 Text(
                     "The audio is fetched by yt-dlp, installed on your Mac. Transcription stays entirely on-device."
                 )
@@ -332,48 +335,103 @@ struct StreamImportSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-                TextField("https://…", text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isWorking)
-            } else {
-                Label(StreamImporter.installationHint, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
+                if model.downloader != nil {
+                    TextField("https://…", text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .disabled(isWorking)
+                        .onSubmit { start() }
+                }
+
+                // L'état du téléchargeur est montré ici, et pas seulement dans les réglages :
+                // l'échec se rencontre à cet endroit, et sa cause la plus fréquente est l'âge
+                // du binaire, que rien n'annonçait avant de buter dessus.
+                if model.downloader == nil || model.downloader?.isStale() == true
+                    || model.downloaderInstall != nil
+                {
+                    DownloaderStatusView(compact: model.downloader == nil)
+                }
+            }
+
+            if let progress {
+                // Sans part connue, une barre à zéro laisserait croire que rien n'avance :
+                // c'est l'indicateur indéterminé qui dit « en cours, sans savoir combien ».
+                Group {
+                    if let fraction = progress.fraction {
+                        ProgressView(value: fraction, total: 1) {
+                            Text(Self.label(for: progress))
+                        }
+                    } else {
+                        ProgressView { Text(Self.label(for: progress)) }
+                            .progressViewStyle(.linear)
+                    }
+                }
+                .font(.caption)
             }
 
             if let message {
                 Text(message).font(.caption).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
 
             HStack {
                 Button("Close") { dismiss() }
                 Spacer()
-                if isWorking { ProgressView().controlSize(.small) }
+                if isWorking {
+                    Button("Cancel") { cancel() }
+                }
                 Button("Import") { start() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(
-                        !model.settings.allowStreamImport || !StreamImporter.isAvailable
+                        !model.settings.allowStreamImport || model.downloader == nil
                             || address.isEmpty || isWorking)
             }
         }
         .padding(20)
         .frame(width: 460)
+        .onDisappear { cancel() }
+    }
+
+    static func label(for progress: StreamImporter.Progress) -> String {
+        switch progress.stage {
+        case .preparing: return String(localized: "Contacting the site…")
+        case .downloading: return String(localized: "Downloading the audio…")
+        case .converting: return String(localized: "Extracting the audio track…")
+        }
     }
 
     private func start() {
-        isWorking = true
+        guard !address.isEmpty, !isWorking, model.downloader != nil else { return }
         message = nil
-        Task {
+        progress = StreamImporter.Progress(stage: .preparing)
+        let importer = model.streamImporter
+        let directory = model.workspace.recordingsDirectory
+        let address = address
+        task = Task {
             do {
-                let url = try await StreamImporter().download(
-                    address, into: model.workspace.recordingsDirectory)
+                let url = try await importer.download(address, into: directory) { step in
+                    Task { @MainActor in progress = step }
+                }
                 model.importFiles([url])
+                task = nil
                 dismiss()
+            } catch is CancellationError {
+                task = nil
+                progress = nil
             } catch {
                 message = error.localizedDescription
+                task = nil
+                progress = nil
+                // Un échec vient souvent d'un téléchargeur dépassé : relever son état remonte
+                // l'avertissement d'âge à côté du message, au lieu de le laisser deviner.
+                model.refreshDownloader()
             }
-            isWorking = false
         }
+    }
+
+    private func cancel() {
+        task?.cancel()
+        task = nil
+        progress = nil
     }
 }

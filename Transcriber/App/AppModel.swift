@@ -152,6 +152,9 @@ final class AppModel {
             observeQueue(queue)
             restoreInterruptedWork(store)
             startWatchingIfNeeded()
+            // Relevé au démarrage seulement si la fonction est autorisée : lancer un
+            // processus pour un réglage éteint ne renseignerait personne.
+            if settings.allowStreamImport { refreshDownloader() }
             configurePedal()
             if settings.automaticCallRecording { setAutomaticCallRecording(true) }
         } catch {
@@ -254,6 +257,107 @@ final class AppModel {
             if self.selectedRecordingIds.isEmpty {
                 self.selection = result.imported.first?.id
             }
+        }
+    }
+
+    // MARK: - Téléchargeur en ligne (IMP-09)
+
+    /// Ce que l'application sait de yt-dlp, relevé une fois puis après chaque installation.
+    ///
+    /// L'état est gardé ici, et non lu par les vues : connaître la version demande de lancer
+    /// le binaire, ce qui n'a rien à faire dans la construction d'une vue, appelée à chaque
+    /// battement de l'interface.
+    private(set) var downloader: YtDlp.Installation?
+    private(set) var downloaderInstall: DownloaderInstallState?
+    private(set) var downloaderError: String?
+    private var downloaderRefreshTask: Task<Void, Never>?
+
+    enum DownloaderInstallState: Equatable {
+        case findingRelease
+        case downloading(fraction: Double)
+        case verifying
+        case finishing
+
+        init(_ stage: YtDlp.InstallStage) {
+            switch stage {
+            case .findingRelease: self = .findingRelease
+            case .downloading(let fraction): self = .downloading(fraction: fraction)
+            case .verifying: self = .verifying
+            case .finishing: self = .finishing
+            }
+        }
+
+        var fraction: Double? {
+            if case .downloading(let fraction) = self { return fraction }
+            return nil
+        }
+
+        var label: String {
+            switch self {
+            case .findingRelease: return String(localized: "Looking up the latest release…")
+            case .downloading: return String(localized: "Downloading yt-dlp…")
+            case .verifying: return String(localized: "Checking the download…")
+            case .finishing: return String(localized: "Installing…")
+            }
+        }
+    }
+
+    var streamImporter: StreamImporter {
+        StreamImporter(toolsDirectory: workspace.toolsDirectory)
+    }
+
+    var isInstallingDownloader: Bool { downloaderInstall != nil }
+
+    /// Vraie tant que l'état n'est pas connu : afficher « absent » avant d'avoir regardé
+    /// ferait clignoter une invite d'installation devant un binaire déjà là.
+    var isCheckingDownloader: Bool { downloaderRefreshTask != nil }
+
+    /// Relit l'état du téléchargeur. Sans effet si un relevé est déjà en cours.
+    func refreshDownloader() {
+        guard downloaderRefreshTask == nil, !isInstallingDownloader else { return }
+        downloaderRefreshTask = Task {
+            let found = await YtDlp.resolve(managedIn: workspace.toolsDirectory)
+            self.downloader = found
+            self.downloaderRefreshTask = nil
+        }
+    }
+
+    /// Installe ou remplace le téléchargeur que l'application gère.
+    ///
+    /// C'est un téléchargement explicite, du même ordre que celui d'un modèle : demandé par
+    /// un bouton, jamais déclenché seul. Rien d'autre ne sort de la machine.
+    func installDownloader() {
+        guard !isInstallingDownloader else { return }
+        downloaderError = nil
+        downloaderInstall = .findingRelease
+        Task {
+            do {
+                let installed = try await YtDlp.install(into: workspace.toolsDirectory) { stage in
+                    Task { @MainActor in
+                        // Une étape arrivée après l'abandon ne doit pas rallumer l'indicateur.
+                        if self.downloaderInstall != nil {
+                            self.downloaderInstall = DownloaderInstallState(stage)
+                        }
+                    }
+                }
+                self.downloader = installed
+            } catch {
+                self.downloaderError = error.localizedDescription
+            }
+            self.downloaderInstall = nil
+        }
+    }
+
+    /// Retire l'exemplaire installé par l'application. Une installation faite par
+    /// l'utilisateur n'est jamais touchée : elle ne nous appartient pas.
+    func removeManagedDownloader() {
+        do {
+            try YtDlp.removeManaged(in: workspace.toolsDirectory)
+            downloaderError = nil
+            downloader = nil
+            refreshDownloader()
+        } catch {
+            downloaderError = error.localizedDescription
         }
     }
 
