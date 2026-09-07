@@ -20,18 +20,17 @@ struct RootView: View {
         } detail: {
             detail
         }
+        // Un seul importateur : deux `.fileImporter` empilés ici ne présentaient que le
+        // dernier, et le bouton d'import de fichiers restait sans effet visible.
         .fileImporter(
-            isPresented: $model.presentImporter,
-            allowedContentTypes: MediaFormats.contentTypes,
+            isPresented: Binding(
+                get: { model.importTarget != nil },
+                set: { if !$0 { model.importTarget = nil } }),
+            allowedContentTypes: model.importTarget == .folders
+                ? [.folder] : MediaFormats.contentTypes,
             allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result { model.importFiles(urls) }
-        }
-        .fileImporter(
-            isPresented: $model.presentFolderImporter,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: true
-        ) { result in
+            model.importTarget = nil
             if case .success(let urls) = result { model.importFiles(urls) }
         }
         .alert(item: $model.alert) { item in

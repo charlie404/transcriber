@@ -66,7 +66,7 @@ struct LibraryView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.presentImporter = true
+                    model.importTarget = .files
                 } label: {
                     Label("Import", systemImage: "plus")
                 }
@@ -74,7 +74,7 @@ struct LibraryView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.presentFolderImporter = true
+                    model.importTarget = .folders
                 } label: {
                     Label("Import Folder", systemImage: "folder.badge.plus")
                 }
@@ -534,7 +534,7 @@ struct EmptyLibraryView: View {
                 "Everything is processed on your Mac: no account, no uploads, no time limit."
             )
             .foregroundStyle(.secondary)
-            Button("Choose Files…") { model.presentImporter = true }
+            Button("Choose Files…") { model.importTarget = .files }
                 .controlSize(.large)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

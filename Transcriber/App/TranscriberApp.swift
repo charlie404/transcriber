@@ -91,9 +91,9 @@ struct TranscriberCommands: Commands {
         }
 
         CommandGroup(replacing: .newItem) {
-            Button("Import Files…") { model.presentImporter = true }
+            Button("Import Files…") { model.importTarget = .files }
                 .keyboardShortcut("o", modifiers: .command)
-            Button("Import Folder…") { model.presentFolderImporter = true }
+            Button("Import Folder…") { model.importTarget = .folders }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
             Divider()
             Menu("Batch Export Selection") {

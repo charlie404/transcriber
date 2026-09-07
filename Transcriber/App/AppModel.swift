@@ -43,8 +43,20 @@ final class AppModel {
     }
 
     var sidebarSelection: SidebarItem? = .library
-    var presentImporter = false
-    var presentFolderImporter = false
+
+    /// Ce que le panneau d'ouverture doit laisser choisir.
+    ///
+    /// Un seul état pour les deux imports, parce que deux `.fileImporter` posés sur la même
+    /// vue s'annulent : SwiftUI n'en retient qu'un, le dernier appliqué. Le bouton « + »
+    /// basculait alors son booléen sans que rien ne s'ouvre, sans erreur ni journal.
+    enum ImportTarget: Identifiable {
+        case files
+        case folders
+
+        var id: Self { self }
+    }
+
+    var importTarget: ImportTarget?
     var presentResumePrompt = false
     var presentStreamImport = false
     var folderTree: [FolderNode] = []

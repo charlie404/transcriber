@@ -106,6 +106,20 @@ ressemble à s'y méprendre à une marge correcte sur une capture d'écran. Il f
 celle où commence la pilule de sélection, et balayer plusieurs largeurs de fenêtre. Une série
 de mesures fait apparaître la rampe ; l'œil, lui, valide des demi-marges.
 
+**Deux `.fileImporter` sur la même vue s'annulent.** SwiftUI n'en retient qu'un, le dernier
+appliqué : le bouton d'import de fichiers basculait son booléen et rien ne s'ouvrait, sans erreur
+ni journal, tandis que l'import de dossier fonctionnait. Le défaut est propre au type de
+présentation, pas à l'empilement en général : mesuré sur une application témoin de vingt lignes,
+deux `.sheet` empilés répondent tous les deux, deux `.fileImporter` non. D'où un seul importateur
+dans `RootView`, dont `allowedContentTypes` suit `AppModel.importTarget`. Un import nouveau se
+branche sur cet état, il n'ajoute pas un second modificateur.
+
+Corollaire de méthode : ce genre de panne ne laisse aucune trace, seule l'interrogation de
+l'application par l'API d'accessibilité la constate. Cliquer le bouton puis compter les feuilles
+de la fenêtre (`count of sheets of window 1`) distingue « rien ne s'ouvre » de « le panneau
+s'ouvre mal », et une capture du panneau montre quel filtre s'applique vraiment : en mode
+fichiers les médias sont sélectionnables, en mode dossier ils sont grisés.
+
 **Démonter une vue AppKit coûte plus cher que reconstruire du SwiftUI.** Dans le volet
 de détail, l'intuition « moins de vues construites, donc plus rapide » est fausse et mène à
 des corrections qui aggravent le défaut : mesuré sur un changement de sélection, supprimer une

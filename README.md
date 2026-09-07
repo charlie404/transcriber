@@ -27,12 +27,12 @@ swift test  --disable-keychain --disable-netrc
 
 Au premier lancement, ouvrez **Réglages ▸ Modèles** et téléchargez :
 
-| Modèle | Rôle | Taille |
-|---|---|---|
-| Pyannote community-1 | diarisation | ~20 Mo |
-| Parakeet TDT 0.6B v3 | transcription, 25 langues | ~470 Mo |
-| Parakeet TDT-CTC 110M | transcription légère | ~220 Mo |
-| Silero VAD | détection de parole, optionnelle | ~3 Mo |
+| Modèle                | Rôle                             | Taille  |
+| --------------------- | -------------------------------- | ------- |
+| Pyannote community-1  | diarisation                      | ~20 Mo  |
+| Parakeet TDT 0.6B v3  | transcription, 25 langues        | ~470 Mo |
+| Parakeet TDT-CTC 110M | transcription légère             | ~220 Mo |
+| Silero VAD            | détection de parole, optionnelle | ~3 Mo   |
 
 ## Fonctions
 
@@ -101,12 +101,12 @@ relance l'application (macOS choisit la localisation du bundle une seule fois, a
 
 Trois langues cohabitent dans l'application, et elles sont volontairement distinctes :
 
-| Ce qui est en jeu | Langue employée |
-|---|---|
-| Libellés, messages, réglages | Langue de l'interface |
-| Transcription et diarisation | Langue du fichier, détectée ou imposée dans les réglages |
-| Résumé, compte rendu, titre et mots clés | Langue de la transcription analysée |
-| Réponse à une question posée sur un fichier | Langue de la question |
+| Ce qui est en jeu                           | Langue employée                                          |
+| ------------------------------------------- | -------------------------------------------------------- |
+| Libellés, messages, réglages                | Langue de l'interface                                    |
+| Transcription et diarisation                | Langue du fichier, détectée ou imposée dans les réglages |
+| Résumé, compte rendu, titre et mots clés    | Langue de la transcription analysée                      |
+| Réponse à une question posée sur un fichier | Langue de la question                                    |
 
 Un entretien allemand donne donc un compte rendu allemand, même sur une interface
 française. Les traitements qui dépendent de la langue suivent la même règle : la
@@ -163,14 +163,14 @@ puis `~/.config/transcriber/config.json`, puis valeur par défaut.
 Relevé sur un MacBook Pro Apple Silicon, binaire compilé en Release, dialogue français à deux
 voix. Les cibles sont celles du cahier des charges.
 
-| Mesure | Cible | Relevé |
-|---|---|---|
-| 3 h 04 d'audio, pipeline complet | 1 h en moins de 5 min | **3 min 02** (≈ 60× le temps réel, soit 1 h en ~1 min) |
-| Pic mémoire sur 3 h 04 | moins de 4 Go | **1,07 Go** |
-| Recherche plein texte sur 5 000 segments | moins de 100 ms | **19 ms** |
-| Diarisation d'un dialogue à deux voix | DER < 15 % | 2 locuteurs, alternance exacte, aucune dérive sur 3 h |
-| Reprise après `kill -9` | base intacte, reprise proposée | base intègre, diarisation non recalculée (**62 s** au lieu de 182 s) |
-| Dérive de langue, podcast français de 28 min | — | **11,0 % → 1,8 %** de texte hors langue |
+| Mesure                                       | Cible                          | Relevé                                                               |
+| -------------------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
+| 3 h 04 d'audio, pipeline complet             | 1 h en moins de 5 min          | **3 min 02** (≈ 60× le temps réel, soit 1 h en ~1 min)               |
+| Pic mémoire sur 3 h 04                       | moins de 4 Go                  | **1,07 Go**                                                          |
+| Recherche plein texte sur 5 000 segments     | moins de 100 ms                | **19 ms**                                                            |
+| Diarisation d'un dialogue à deux voix        | DER < 15 %                     | 2 locuteurs, alternance exacte, aucune dérive sur 3 h                |
+| Reprise après `kill -9`                      | base intacte, reprise proposée | base intègre, diarisation non recalculée (**62 s** au lieu de 182 s) |
+| Dérive de langue, podcast français de 28 min | —                              | **11,0 % → 1,8 %** de texte hors langue                              |
 
 185 tests couvrent le cœur : fusion mots/locuteurs, corrections de diarisation et leur
 annulation, recherche plein texte et recherche par le sens sous filtres, exports (dont la
@@ -234,10 +234,10 @@ Les deux passent par [FluidAudio](https://github.com/FluidInference/FluidAudio).
 
 ## Dépendances
 
-| Dépendance | Version | Mode |
-|---|---|---|
-| FluidAudio | 0.15.6 | **embarquée** dans `Vendor/FluidAudio` |
-| GRDB.swift | 7.9+ | SwiftPM, dépôt distant |
+| Dépendance | Version | Mode                                   |
+| ---------- | ------- | -------------------------------------- |
+| FluidAudio | 0.15.6  | **embarquée** dans `Vendor/FluidAudio` |
+| GRDB.swift | 7.9+    | SwiftPM, dépôt distant                 |
 
 FluidAudio est embarqué parce que son manifeste référence un artefact binaire distant
 (`NemoTextProcessing.xcframework`) que SwiftPM ne parvient pas à télécharger sur ce poste :
@@ -327,4 +327,3 @@ xcrun stapler staple Transcriber.app
 Le code de ce dépôt appartient à son auteur. Les modèles et bibliothèques tiers gardent leur
 licence : Parakeet TDT (CC-BY-4.0), pyannote community-1, FluidAudio (Apache 2.0), GRDB (MIT),
 FFmpeg (LGPL/GPL selon la compilation retenue).
-# transcriber
