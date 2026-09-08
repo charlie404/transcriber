@@ -327,6 +327,91 @@ public final class LibraryStore: Sendable {
         _ = try database.write { db in try RecordingSummary.deleteOne(db, key: recordingId) }
     }
 
+    // MARK: - Fils de discussion
+
+    /// Fils d'un enregistrement, le plus récemment servi en tête.
+    ///
+    /// L'ordre suit l'identifiant du dernier message, pas la date du fil. Les dates sont
+    /// écrites à la milliseconde : deux fils touchés dans la même milliseconde se départagent
+    /// alors par leur identifiant, c'est-à-dire par leur date de création, et le fil qu'on
+    /// vient de servir peut se retrouver derrière celui qu'on a délaissé. Les identifiants de
+    /// messages, eux, sont strictement croissants : le fil qui porte le dernier message écrit
+    /// est bien le dernier servi, quelle que soit la vitesse à laquelle on enchaîne.
+    public func conversations(recordingId: Int64) throws -> [Conversation] {
+        try database.read { db in
+            try Conversation.fetchAll(
+                db,
+                sql: """
+                    SELECT c.* FROM conversation c
+                    LEFT JOIN (
+                        SELECT conversationId, MAX(id) AS lastMessageId
+                        FROM chatMessage GROUP BY conversationId
+                    ) m ON m.conversationId = c.id
+                    WHERE c.recordingId = ?
+                    ORDER BY COALESCE(m.lastMessageId, 0) DESC, c.id DESC
+                    """,
+                arguments: [recordingId])
+        }
+    }
+
+    public func conversation(id: Int64) throws -> Conversation? {
+        try database.read { db in try Conversation.fetchOne(db, key: id) }
+    }
+
+    @discardableResult
+    public func createConversation(recordingId: Int64, title: String = "") throws -> Conversation {
+        try database.write { db in
+            var conversation = Conversation(recordingId: recordingId, title: title)
+            try conversation.insert(db)
+            return conversation
+        }
+    }
+
+    public func messages(conversationId: Int64) throws -> [ChatMessage] {
+        try database.read { db in
+            try ChatMessage
+                .filter(Column("conversationId") == conversationId)
+                .order(Column("id"))
+                .fetchAll(db)
+        }
+    }
+
+    /// Ajoute un tour de parole et fait remonter son fil.
+    ///
+    /// La date du fil suit son dernier message : sans cela, l'ordre de la liste figerait celui
+    /// de la création, et le fil qu'on vient d'utiliser passerait sous ceux qu'on a délaissés.
+    /// Le premier message de l'utilisateur donne aussi son intitulé au fil, qui n'en a pas
+    /// encore : demander un titre avant la première question serait demander à quelqu'un de
+    /// nommer une conversation qu'il n'a pas eue.
+    @discardableResult
+    public func appendMessage(conversationId: Int64, role: ChatMessage.Role, text: String) throws
+        -> ChatMessage
+    {
+        try database.write { db in
+            var message = ChatMessage(conversationId: conversationId, role: role, text: text)
+            try message.insert(db)
+            if var conversation = try Conversation.fetchOne(db, key: conversationId) {
+                conversation.updatedAt = message.createdAt
+                if conversation.title.isEmpty, role == .user {
+                    conversation.title = Conversation.title(from: text)
+                }
+                try conversation.update(db)
+            }
+            return message
+        }
+    }
+
+    public func renameConversation(id: Int64, title: String) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE conversation SET title = ? WHERE id = ?", arguments: [title, id])
+        }
+    }
+
+    public func deleteConversation(id: Int64) throws {
+        _ = try database.write { db in try Conversation.deleteOne(db, key: id) }
+    }
+
     // MARK: - Notes libres
 
     /// Écrit les notes sans toucher aux autres colonnes.

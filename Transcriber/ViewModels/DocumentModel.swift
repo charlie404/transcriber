@@ -33,6 +33,15 @@ final class DocumentModel {
     /// qu'une autre surface (ligne de commande, serveur MCP) vient d'écrire.
     private var storedNotes: String = ""
 
+    /// Fils de discussion de cet enregistrement, et messages du fil ouvert.
+    ///
+    /// L'état vit ici, pas dans la vue : l'inspecteur se replie, change d'onglet et se
+    /// reconstruit, et une conversation qui disparaîtrait à chaque fois ne serait pas une
+    /// conversation. La base en garde la trace, cet état n'en est que la copie affichée.
+    private(set) var conversations: [Conversation] = []
+    private(set) var chatMessages: [ChatMessage] = []
+    private(set) var openConversationId: Int64?
+
     private var observationTask: Task<Void, Never>?
     private var notesFlushTask: Task<Void, Never>?
 
@@ -53,6 +62,14 @@ final class DocumentModel {
         self.summary = try? store.summary(recordingId: recordingId)
         self.notesDraft = (try? store.recording(id: recordingId))??.notes ?? ""
         self.storedNotes = self.notesDraft
+        self.conversations = (try? store.conversations(recordingId: recordingId)) ?? []
+        // Le fil le plus récent s'ouvre de lui-même : reprendre là où l'on s'était arrêté est
+        // ce qu'on attend d'un échange, et créer un fil vide à chaque ouverture en sèmerait
+        // autant que de clics sur l'onglet.
+        if let latest = self.conversations.first?.id {
+            self.openConversationId = latest
+            self.chatMessages = (try? store.messages(conversationId: latest)) ?? []
+        }
         loadWaveformIfNeeded()
         observe()
     }
@@ -179,6 +196,84 @@ final class DocumentModel {
     // MARK: - Résumé et notes
 
     /// Enregistre le résumé rendu par le modèle.
+    // MARK: - Fils de discussion
+
+    func openConversation(_ id: Int64) {
+        openConversationId = id
+        chatMessages = (try? store.messages(conversationId: id)) ?? []
+    }
+
+    /// Ouvre un fil neuf, sans l'écrire : une conversation naît de sa première question.
+    ///
+    /// Créer la ligne au clic laisserait des fils vides dans la liste dès qu'on ouvre l'onglet
+    /// puis qu'on passe à autre chose, et l'utilisateur devrait faire le ménage d'une chose
+    /// qu'il n'a pas demandée.
+    func startNewConversation() {
+        openConversationId = nil
+        chatMessages = []
+    }
+
+    /// Écrit la question, puis la réponse, dans le fil courant.
+    ///
+    /// Les deux tours sont enregistrés séparément : la question doit survivre à un échec du
+    /// modèle, sans quoi l'utilisateur perdrait ce qu'il vient d'écrire au moment précis où
+    /// il faudrait le réessayer.
+    func appendQuestion(_ text: String) -> [ChatMessage] {
+        do {
+            let conversationId: Int64
+            if let existing = openConversationId {
+                conversationId = existing
+            } else {
+                guard let created = try store.createConversation(recordingId: recordingId).id
+                else { return chatMessages }
+                conversationId = created
+                openConversationId = created
+            }
+            let previous = chatMessages
+            let message = try store.appendMessage(
+                conversationId: conversationId, role: .user, text: text)
+            chatMessages.append(message)
+            reloadConversations()
+            return previous
+        } catch {
+            lastError = error.localizedDescription
+            return chatMessages
+        }
+    }
+
+    func appendAnswer(_ text: String) {
+        guard let conversationId = openConversationId else { return }
+        do {
+            let message = try store.appendMessage(
+                conversationId: conversationId, role: .assistant, text: text)
+            chatMessages.append(message)
+            reloadConversations()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func deleteConversation(_ id: Int64) {
+        try? store.deleteConversation(id: id)
+        reloadConversations()
+        if openConversationId == id {
+            if let next = conversations.first?.id {
+                openConversation(next)
+            } else {
+                startNewConversation()
+            }
+        }
+    }
+
+    func renameConversation(_ id: Int64, to title: String) {
+        try? store.renameConversation(id: id, title: title)
+        reloadConversations()
+    }
+
+    private func reloadConversations() {
+        conversations = (try? store.conversations(recordingId: recordingId)) ?? []
+    }
+
     func storeSummary(_ text: String) {
         summary = try? store.saveSummary(recordingId: recordingId, text: text)
     }

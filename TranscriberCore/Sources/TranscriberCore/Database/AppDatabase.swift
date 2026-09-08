@@ -274,6 +274,35 @@ public final class AppDatabase: Sendable {
             }
         }
 
+        // Fils de discussion tenus sur un enregistrement. La cascade emporte les messages avec
+        // le fil, et le fil avec l'enregistrement : une bibliothèque nettoyée ne garde pas des
+        // conversations rattachées à un fichier disparu.
+        migrator.registerMigration("v7.conversations") { db in
+            try db.create(table: "conversation") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordingId", .integer).notNull()
+                    .references("recording", onDelete: .cascade)
+                t.column("title", .text).notNull().defaults(to: "")
+                t.column("createdAt", .datetime).notNull()
+                t.column("updatedAt", .datetime).notNull()
+            }
+            try db.create(
+                index: "conversation_on_recording", on: "conversation",
+                columns: ["recordingId", "updatedAt"])
+
+            try db.create(table: "chatMessage") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("conversationId", .integer).notNull()
+                    .references("conversation", onDelete: .cascade)
+                t.column("role", .text).notNull()
+                t.column("text", .text).notNull()
+                t.column("createdAt", .datetime).notNull()
+            }
+            try db.create(
+                index: "chatMessage_on_conversation", on: "chatMessage",
+                columns: ["conversationId", "id"])
+        }
+
         return migrator
     }
 

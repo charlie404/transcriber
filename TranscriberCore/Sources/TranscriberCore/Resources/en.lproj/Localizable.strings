@@ -69,6 +69,7 @@
 "recovery.unreadableHeader" = "The header of this recording cannot be read.";
 "export.note.noFolder" = "Choose a folder for automatic export.";
 "export.note.folderMissing" = "The export folder is missing: %@";
+"network.setting.subscription" = "Settings ▸ Analysis ▸ External Service";
 "network.trigger.models" = "You start a model download in Settings ▸ Models.";
 "network.trigger.downloader" = "You install or update the yt-dlp downloader from the app.";
 "network.trigger.media" = "You import a media file by its address; yt-dlp contacts that site.";
@@ -76,6 +77,7 @@
 "network.setting.models" = "Settings ▸ Privacy ▸ Allow Model Downloads";
 "network.setting.download" = "Settings ▸ Automation ▸ Allow Import from a URL";
 "network.setting.analysis" = "Settings ▸ Analysis ▸ External Service";
+"network.trigger.subscription" = "You run an analysis with a subscription tool as the provider; that tool, installed on this Mac, sends the transcript to its editor.";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@: ";
@@ -109,14 +111,22 @@
 "export.meta.model" = "Model: %@";
 
 /* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.commandFailed" = "%1$@ failed: %2$@";
+"intelligence.error.commandNotFound" = "the command %@ is not installed on this Mac";
+"intelligence.error.commandNotSignedIn" = "%@ is installed but no account is signed in. Run it once in Terminal and sign in with your subscription.";
+"intelligence.error.commandTimeout" = "no answer after %d seconds";
 "intelligence.error.externalDisabled" = "the connection to an external model is turned off";
 "intelligence.error.invalidEndpoint" = "invalid service address";
+"intelligence.error.noModelName" = "no model name given";
+"intelligence.error.ollamaUnreachable" = "Ollama does not answer at this address. Start it, then try again.";
 "intelligence.error.serviceResponse" = "service response: %@";
 "intelligence.error.unexpectedResponse" = "unexpected response format";
 "intelligence.error.unreadableResponse" = "unreadable response";
-"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.anthropic" = "Claude (Anthropic API key)";
+"intelligence.provider.claudeSubscription" = "Claude Code (your subscription)";
+"intelligence.provider.codexSubscription" = "Codex CLI (your ChatGPT subscription)";
 "intelligence.provider.ollama" = "Ollama (on your Mac or network)";
-"intelligence.provider.openAI" = "OpenAI";
+"intelligence.provider.openAI" = "OpenAI (API key)";
 "intelligence.warning.dataLeavesMac" = "Transcript content will be sent to %@. This data leaves your Mac.";
 "intelligence.warning.staysOnMac" = "The model runs on your Mac. No data is sent anywhere.";
 
@@ -126,6 +136,7 @@
 "intelligence.availability.notEnabled" = "Turn on Apple Intelligence in System Settings to use these features.";
 "intelligence.availability.unavailableOSVersion" = "These features require a newer version of macOS.";
 "intelligence.availability.unsupportedDevice" = "This Mac does not support the built-in language model.";
+"intelligence.warning.subscriptionTool" = "The %@ tool installed on this Mac will send transcript content to its maker, signed in with your subscription. This data leaves your Mac.";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "The language of this recording could not be determined.";
@@ -199,6 +210,7 @@
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Cannot read audio: %@";
 "error.cancelled" = "Processing cancelled";
+"error.contentRefused" = "The system language model declined to analyze this passage. It judges some subjects sensitive and refuses them; nothing is wrong with the recording.";
 "error.engineFailure" = "Engine failure: %@";
 "error.invalidOperation" = "Operation not possible: %@";
 "error.modelUnavailable" = "Model unavailable: %@";

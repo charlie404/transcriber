@@ -84,13 +84,35 @@ recherche par le sens : elle retrouve un passage dont vous ne vous rappelez plus
 exacts, sans quitter la machine.
 
 **Analyse locale.** Résumé, compte rendu (décisions, actions, questions), titre et mots
-clés, questions libres sur une transcription, traduction : tout passe par le modèle de
-langue du système. Le résumé est persisté, se modifie dans l'application et suit le document
+clés, questions libres sur une transcription, traduction : tout passe par défaut par le modèle
+de langue du système. Le résumé est persisté, se modifie dans l'application et suit le document
 dans les exports Markdown et JSON. Le modèle reçoit une transcription horodatée : quand il situe un passage,
 l'instant devient cliquable et la lecture s'y place. Il sait aussi proposer le nom des
 locuteurs à partir de ce qui se dit (« bonjour Marie »), sous réserve que le nom figure
-vraiment dans le texte, et les propositions se cochent avant d'être appliquées. Un service externe (Ollama, Claude, OpenAI) peut être branché, mais il
+vraiment dans le texte, et les propositions se cochent avant d'être appliquées. Le modèle du système garde le droit
+d'écarter un passage qu'il juge sensible : c'est alors dit comme tel, et non comme une panne du
+moteur. Un service externe (Ollama, Claude, OpenAI) peut être branché, mais il
 est désactivé par défaut et l'interface indique clairement quand les données sortiraient.
+Une fois activé, c'est lui qui répond, y compris sur un Mac où le modèle du système fonctionne :
+le réglage est un choix, pas un dépannage.
+
+**Choisir son moteur d'analyse.** Quatre voies, dans Réglages ▸ Analyse. Le modèle de macOS, sur
+l'appareil, sans réglage. Ollama sur la machine : les modèles déjà installés sont listés avec
+leur taille, et un modèle nouveau se télécharge depuis l'application, avec sa progression ; c'est
+Ollama qui le récupère, rien ne transite par l'application, et rien ne quitte le Mac. Une API par
+clé (Anthropic, OpenAI), la clé vivant dans le trousseau. Enfin les lignes de commande `claude`
+et `codex`, qui s'authentifient avec l'abonnement que vous payez déjà, sans clé d'API : le
+contenu part alors chez l'éditeur de l'outil, ce que l'avertissement dit avant le premier appel.
+Un bouton envoie une requête minuscule pour vérifier la configuration sans lancer une analyse
+entière.
+
+**Discussion suivie.** Un onglet dédié tient une conversation sur l'enregistrement, comme
+n'importe quel chat : les tours précédents sont rappelés au modèle, donc « résume ça en une
+phrase » ou « et lui, il en dit quoi ? » ont un sens. Les fils sont écrits en base, se retrouvent
+des semaines plus tard, se renomment et se suppriment ; un enregistrement en porte autant qu'on
+veut, le plus récemment servi en tête. Les instants cités y restent cliquables. Le fil rappelé au
+modèle est plafonné et se prend sur le budget de transcription, la fenêtre du modèle étant
+partagée entre la question et sa réponse.
 
 **Bibliothèque.** Dossiers imbriqués renommables au double-clic, étiquettes transversales,
 filtre d'état, notes libres par enregistrement, cherchables et versées dans les exports Markdown et JSON. La
@@ -195,7 +217,7 @@ voix. Les cibles sont celles du cahier des charges.
 | Reprise après `kill -9`                      | base intacte, reprise proposée | base intègre, diarisation non recalculée (**62 s** au lieu de 182 s) |
 | Dérive de langue, podcast français de 28 min | —                              | **11,0 % → 1,8 %** de texte hors langue                              |
 
-185 tests couvrent le cœur : fusion mots/locuteurs, corrections de diarisation et leur
+333 tests couvrent le cœur : fusion mots/locuteurs, corrections de diarisation et leur
 annulation, recherche plein texte et recherche par le sens sous filtres, exports (dont la
 validité de l'archive DOCX vérifiée par `unzip`, l'échappement WebVTT et les fins de ligne
 saisies à la main), chevauchements, passages inaudibles, écriture deux voies et sa base de
@@ -283,7 +305,9 @@ et restaurer le `binaryTarget` d'origine dans le manifeste de FluidAudio.
 DOCX est écrit directement en OpenXML (l'archive ZIP est produite en une centaine de lignes),
 le PDF est composé avec CoreText, la recherche sémantique utilise le moteur linguistique du
 système, et l'analyse passe par le modèle de langue de macOS. Aucune de ces fonctions
-n'ajoute de dépendance ni n'ouvre de connexion.
+n'ajoute de dépendance ni n'ouvre de connexion. Les moteurs d'analyse facultatifs (Ollama, une
+API par clé, `claude` ou `codex`) ne sont pas des dépendances : l'application les utilise s'ils
+sont là et que vous les avez choisis, et ne les installe jamais.
 
 ### FFmpeg
 
@@ -297,6 +321,9 @@ binaire du système est utilisé s'il existe ; pour la distribution, déposer `f
 ## Confidentialité
 
 - Le traitement fonctionne en mode avion, une fois les modèles téléchargés.
+- Le service d'analyse externe, quelle que soit sa forme, reste désactivé par défaut ; activé, il
+  annonce avant tout appel si le contenu quitte la machine, et `transcriber network` en fait
+  l'inventaire.
 - Aucun compte, aucune télémétrie, aucun identifiant persistant transmis.
 - Les fichiers sources ne sont jamais copiés hors de l'espace de travail
   (`~/Library/Application Support/com.boldhouse.transcriber/` par défaut).

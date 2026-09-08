@@ -533,6 +533,92 @@ public struct RecordingSummary: Codable, Hashable, Sendable, FetchableRecord, Pe
     }
 }
 
+/// Fil de discussion tenu sur un enregistrement (LLM-07).
+///
+/// Une question isolée se suffisait à elle-même ; un échange, non. Garder les fils permet de
+/// revenir sur ce qu'on a demandé la semaine passée, et surtout de poser la question suivante
+/// sans réexpliquer la précédente, ce qui est le propre d'une conversation.
+public struct Conversation: Codable, Hashable, Sendable, Identifiable, FetchableRecord,
+    MutablePersistableRecord
+{
+    public static let databaseTableName = "conversation"
+
+    public var id: Int64?
+    public var recordingId: Int64
+    /// Intitulé du fil, tiré de la première question posée : c'est ce qui le rend
+    /// reconnaissable dans une liste, sans rien demander de plus à l'utilisateur.
+    public var title: String
+    public var createdAt: Date
+    /// Date du dernier message, qui commande l'ordre d'affichage.
+    public var updatedAt: Date
+
+    public init(
+        id: Int64? = nil, recordingId: Int64, title: String = "", createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.recordingId = recordingId
+        self.title = title
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
+    }
+
+    /// Intitulé tiré d'une question.
+    ///
+    /// Coupé sur un mot, jamais au milieu : « Que disent-ils du budget de la seconde… » se lit,
+    /// « Que disent-ils du bud… » donne l'impression d'un texte abîmé. Les retours à la ligne
+    /// deviennent des espaces, une question collée depuis un document en portant souvent.
+    public static func title(from question: String, limit: Int = 48) -> String {
+        let flattened = question
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard flattened.count > limit else { return flattened }
+        var cut = String(flattened.prefix(limit))
+        if let space = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: space) > 12 {
+            cut = String(cut[..<space])
+        }
+        return cut.trimmingCharacters(in: .whitespaces) + "…"
+    }
+}
+
+/// Un tour de parole dans un fil.
+public struct ChatMessage: Codable, Hashable, Sendable, Identifiable, FetchableRecord,
+    MutablePersistableRecord
+{
+    public static let databaseTableName = "chatMessage"
+
+    /// Qui parle. Les valeurs sont écrites en base : elles ne suivent aucune langue.
+    public enum Role: String, Codable, Sendable, Hashable {
+        case user
+        case assistant
+    }
+
+    public var id: Int64?
+    public var conversationId: Int64
+    public var role: Role
+    public var text: String
+    public var createdAt: Date
+
+    public init(
+        id: Int64? = nil, conversationId: Int64, role: Role, text: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.conversationId = conversationId
+        self.role = role
+        self.text = text
+        self.createdAt = createdAt
+    }
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
+    }
+}
+
 /// Empreinte sémantique d'un segment, pour la recherche par le sens (ORG-06).
 public struct SegmentEmbedding: Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "segmentEmbedding"

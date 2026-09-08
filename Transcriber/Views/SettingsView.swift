@@ -488,9 +488,21 @@ struct IntelligenceSettingsView: View {
 
     @Environment(AppModel.self) private var model
 
+    /// Modèles servis par Ollama, relus à l'ouverture et après chaque téléchargement.
+    @State private var ollamaModels: [OllamaCatalog.Model] = []
+    @State private var isListing = false
+    @State private var modelToPull = ""
+    @State private var pullStatus: String?
+    @State private var pullFraction: Double?
+    @State private var isPulling = false
+    @State private var testResult: String?
+    @State private var isTesting = false
+    @State private var failure: String?
+
     var body: some View {
         @Bindable var settings = model.settings
         let availability = LocalIntelligence.availability
+        let configuration = settings.externalIntelligence
 
         Form {
             Section("System Model") {
@@ -498,8 +510,13 @@ struct IntelligenceSettingsView: View {
                     availability.explanation,
                     systemImage: availability.isAvailable ? "checkmark.seal" : "info.circle")
                     .fixedSize(horizontal: false, vertical: true)
+                // L'ancien texte disait que tout passait par ce modèle « quand il est
+                // disponible », ce qui laissait croire qu'un service activé ne servait qu'en
+                // secours. C'est le contraire : le service choisi commande.
                 Text(
-                    "Summaries, meeting notes, and questions run on your Mac when this model is available."
+                    configuration.isEnabled
+                        ? "The external service below is turned on, so it answers instead of this model."
+                        : "Summaries, meeting notes, and questions run on your Mac with this model."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -509,13 +526,12 @@ struct IntelligenceSettingsView: View {
             Section("External Service") {
                 Toggle("Use an External Service", isOn: $settings.externalIntelligence.isEnabled)
 
-                if settings.externalIntelligence.isEnabled {
+                if configuration.isEnabled {
                     Label(
-                        settings.externalIntelligence.warning,
-                        systemImage: settings.externalIntelligence.sendsDataOutside
+                        configuration.warning,
+                        systemImage: configuration.sendsDataOutside
                             ? "exclamationmark.triangle.fill" : "checkmark.shield")
-                        .foregroundStyle(
-                            settings.externalIntelligence.sendsDataOutside ? .orange : .green)
+                        .foregroundStyle(configuration.sendsDataOutside ? .orange : .green)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Picker("Provider", selection: $settings.externalIntelligence.provider) {
@@ -526,15 +542,35 @@ struct IntelligenceSettingsView: View {
                     .onChange(of: settings.externalIntelligence.provider) { _, provider in
                         settings.externalIntelligence.endpoint = provider.defaultEndpoint
                         settings.externalIntelligence.model = provider.defaultModel
+                        settings.externalIntelligence.command = provider.defaultCommand
+                        testResult = nil
+                        ollamaModels = []
+                        if provider == .ollama { listOllamaModels() }
                     }
 
-                    TextField("Endpoint", text: $settings.externalIntelligence.endpoint)
-                    TextField("Model", text: $settings.externalIntelligence.model)
-                    if settings.externalIntelligence.provider != .ollama {
+                    if configuration.provider.usesCommandLine {
+                        commandLineFields
+                    } else if configuration.provider == .ollama {
+                        ollamaFields
+                    } else {
+                        TextField("Endpoint", text: $settings.externalIntelligence.endpoint)
+                        TextField("Model", text: $settings.externalIntelligence.model)
                         SecureField("API Key", text: $settings.externalIntelligence.apiKey)
                         Text("The key is stored in the Keychain, never in the settings.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+
+                    HStack {
+                        Button("Test the Service") { testService() }
+                            .disabled(isTesting)
+                        if isTesting { ProgressView().controlSize(.small) }
+                        if let testResult {
+                            Text(testResult)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
                     }
                 } else {
                     Text(
@@ -544,10 +580,170 @@ struct IntelligenceSettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
+
+                if let failure {
+                    Label(failure, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .task {
+            if model.settings.externalIntelligence.provider == .ollama { listOllamaModels() }
+        }
+    }
+
+    /// Réglages d'un assistant en ligne de commande : une commande à trouver, pas de clé.
+    @ViewBuilder
+    private var commandLineFields: some View {
+        @Bindable var settings = model.settings
+        TextField("Command", text: $settings.externalIntelligence.command)
+        // Dire tout de suite si la commande existe évite de découvrir l'échec au moment
+        // d'analyser un entretien, quand il est trop tard pour comprendre pourquoi.
+        if let path = CommandLineIntelligence.resolve(settings.externalIntelligence.command) {
+            Label(path.path, systemImage: "checkmark.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Label("Not found on this Mac. Install the tool, or give its full path.",
+                systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        TextField("Model (optional)", text: $settings.externalIntelligence.model)
+        Text(
+            "The tool signs in with your own subscription. Sign in once in Terminal; no API key is needed here."
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Réglages d'Ollama : l'adresse, les modèles déjà là, et de quoi en poser un de plus.
+    @ViewBuilder
+    private var ollamaFields: some View {
+        @Bindable var settings = model.settings
+        TextField("Endpoint", text: $settings.externalIntelligence.endpoint)
+
+        if ollamaModels.isEmpty {
+            HStack {
+                TextField("Model", text: $settings.externalIntelligence.model)
+                Button("Refresh") { listOllamaModels() }
+                    .disabled(isListing)
+            }
+        } else {
+            HStack {
+                Picker("Model", selection: $settings.externalIntelligence.model) {
+                    ForEach(ollamaModels) { installed in
+                        Text(installed.name + " · " + installed.formattedSize)
+                            .tag(installed.name)
+                    }
+                }
+                Button("Refresh") { listOllamaModels() }
+                    .disabled(isListing)
+            }
+        }
+
+        HStack {
+            // Libellé court et exemple en filigrane : dans un formulaire, un libellé de deux
+            // lignes écrase la zone de saisie posée à sa droite, au point de la rendre
+            // invisible et le champ inutilisable.
+            TextField("Download a Model", text: $modelToPull, prompt: Text(verbatim: "qwen2.5:14b"))
+            Button("Download") { pullModel() }
+                .disabled(isPulling || modelToPull.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        if isPulling || pullStatus != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if let fraction = pullFraction {
+                    ProgressView(value: fraction)
+                } else if isPulling {
+                    ProgressView().controlSize(.small)
+                }
+                if let pullStatus {
+                    Text(pullStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Text("Models are downloaded by Ollama itself, on this Mac. Nothing is sent to the app.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func listOllamaModels() {
+        let endpoint = model.settings.externalIntelligence.endpoint
+        isListing = true
+        failure = nil
+        Task {
+            do {
+                ollamaModels = try await OllamaCatalog.installedModels(chatEndpoint: endpoint)
+                // Un modèle réglé mais absent de la machine ferait échouer la première
+                // analyse : mieux vaut retenir celui qui est là.
+                if !ollamaModels.isEmpty,
+                    !ollamaModels.contains(where: { $0.name == model.settings.externalIntelligence.model })
+                {
+                    model.settings.externalIntelligence.model = ollamaModels[0].name
+                }
+            } catch {
+                failure = error.localizedDescription
+            }
+            isListing = false
+        }
+    }
+
+    private func pullModel() {
+        let name = modelToPull.trimmingCharacters(in: .whitespaces)
+        let endpoint = model.settings.externalIntelligence.endpoint
+        isPulling = true
+        failure = nil
+        pullStatus = nil
+        pullFraction = nil
+        Task {
+            do {
+                try await OllamaCatalog.pull(name, chatEndpoint: endpoint) { step in
+                    Task { @MainActor in
+                        pullStatus = step.status
+                        pullFraction = step.fraction
+                    }
+                }
+                pullStatus = String(localized: "Downloaded.")
+                pullFraction = nil
+                modelToPull = ""
+                listOllamaModels()
+                model.settings.externalIntelligence.model = name
+            } catch {
+                failure = error.localizedDescription
+                pullStatus = nil
+            }
+            isPulling = false
+        }
+    }
+
+    /// Un aller-retour minuscule, pour savoir avant d'analyser si le service répond.
+    private func testService() {
+        isTesting = true
+        testResult = nil
+        failure = nil
+        Task {
+            do {
+                let answer = try await model.testExternalService()
+                testResult = answer
+            } catch {
+                failure = error.localizedDescription
+            }
+            isTesting = false
+        }
+    }
+}
+
+extension OllamaCatalog.Model {
+    /// Taille lisible, la seule information qui aide à choisir entre deux variantes.
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
     }
 }
 

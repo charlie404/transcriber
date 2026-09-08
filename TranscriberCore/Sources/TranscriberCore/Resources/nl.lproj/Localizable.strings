@@ -69,6 +69,7 @@
 "recovery.unreadableHeader" = "De header van deze opname kan niet worden gelezen.";
 "export.note.noFolder" = "Kies een map voor de automatische export.";
 "export.note.folderMissing" = "De exportmap ontbreekt: %@";
+"network.setting.subscription" = "Instellingen ▸ Analyse ▸ Externe dienst";
 "network.trigger.models" = "Je start een modeldownload bij Instellingen ▸ Modellen.";
 "network.trigger.downloader" = "Je installeert de downloader yt-dlp vanuit de app of werkt hem bij.";
 "network.trigger.media" = "Je importeert een mediabestand via het adres ervan; yt-dlp neemt contact op met die site.";
@@ -76,6 +77,7 @@
 "network.setting.models" = "Instellingen ▸ Privacy ▸ Sta modeldownloads toe";
 "network.setting.download" = "Instellingen ▸ Automatisering ▸ Sta import vanaf een URL toe";
 "network.setting.analysis" = "Instellingen ▸ Analyse ▸ Externe dienst";
+"network.trigger.subscription" = "Je start een analyse met een abonnementshulpmiddel als aanbieder; dat hulpmiddel, geïnstalleerd op deze Mac, stuurt de transcriptie naar de maker ervan.";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@: ";
@@ -109,14 +111,22 @@
 "export.meta.model" = "Model: %@";
 
 /* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.commandFailed" = "%1$@ is mislukt: %2$@";
+"intelligence.error.commandNotFound" = "de opdracht %@ is niet op deze Mac geïnstalleerd";
+"intelligence.error.commandNotSignedIn" = "%@ is geïnstalleerd, maar er is geen account aangemeld. Start het één keer in Terminal en meld je aan met je abonnement.";
+"intelligence.error.commandTimeout" = "geen antwoord na %d seconden";
 "intelligence.error.externalDisabled" = "de verbinding met een extern model is uitgeschakeld";
 "intelligence.error.invalidEndpoint" = "ongeldig adres van de dienst";
+"intelligence.error.noModelName" = "geen modelnaam opgegeven";
+"intelligence.error.ollamaUnreachable" = "Ollama antwoordt niet op dit adres. Start het en probeer opnieuw.";
 "intelligence.error.serviceResponse" = "antwoord van de dienst: %@";
 "intelligence.error.unexpectedResponse" = "onverwacht formaat van het antwoord";
 "intelligence.error.unreadableResponse" = "onleesbaar antwoord";
-"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.anthropic" = "Claude (Anthropic-API-sleutel)";
+"intelligence.provider.claudeSubscription" = "Claude Code (je abonnement)";
+"intelligence.provider.codexSubscription" = "Codex CLI (je ChatGPT-abonnement)";
 "intelligence.provider.ollama" = "Ollama (op je Mac of je netwerk)";
-"intelligence.provider.openAI" = "OpenAI";
+"intelligence.provider.openAI" = "OpenAI (API-sleutel)";
 "intelligence.warning.dataLeavesMac" = "De inhoud van transcripten wordt naar %@ verstuurd. Deze gegevens verlaten je Mac.";
 "intelligence.warning.staysOnMac" = "Het model draait op je Mac. Er worden geen gegevens verstuurd.";
 
@@ -126,6 +136,7 @@
 "intelligence.availability.notEnabled" = "Schakel Apple Intelligence in via Systeeminstellingen om deze functies te gebruiken.";
 "intelligence.availability.unavailableOSVersion" = "Voor deze functies is een nieuwere versie van macOS vereist.";
 "intelligence.availability.unsupportedDevice" = "Deze Mac ondersteunt het ingebouwde taalmodel niet.";
+"intelligence.warning.subscriptionTool" = "Het op deze Mac geïnstalleerde hulpmiddel %@ stuurt transcriptie-inhoud naar de maker ervan, aangemeld met je abonnement. Deze gegevens verlaten je Mac.";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "De taal van deze opname kon niet worden bepaald.";
@@ -199,6 +210,7 @@
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Kan audio niet lezen: %@";
 "error.cancelled" = "Verwerking geannuleerd";
+"error.contentRefused" = "Het taalmodel van het systeem heeft geweigerd deze passage te analyseren. Het beschouwt sommige onderwerpen als gevoelig en wijst ze af; met de opname is niets mis.";
 "error.engineFailure" = "Fout in de engine: %@";
 "error.invalidOperation" = "Bewerking niet mogelijk: %@";
 "error.modelUnavailable" = "Model niet beschikbaar: %@";

@@ -5,7 +5,7 @@ import TranscriberCore
 struct InspectorView: View {
 
     enum Tab: String, CaseIterable, Identifiable {
-        case speakers, annotations, notes, review, intelligence
+        case speakers, annotations, notes, review, intelligence, chat
         var id: String { rawValue }
 
         var label: String {
@@ -15,6 +15,7 @@ struct InspectorView: View {
             case .notes: return String(localized: "Notes")
             case .review: return String(localized: "Review")
             case .intelligence: return String(localized: "Analysis")
+            case .chat: return String(localized: "Chat")
             }
         }
 
@@ -25,6 +26,7 @@ struct InspectorView: View {
             case .notes: return "note.text"
             case .review: return "checkmark.circle"
             case .intelligence: return "sparkles"
+            case .chat: return "bubble.left.and.bubble.right"
             }
         }
     }
@@ -35,9 +37,18 @@ struct InspectorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Icônes seules : à six panneaux, les libellés ne tiennent plus dans la largeur
+            // de l'inspecteur, et le dernier onglet se retrouve tronqué. Le débordement dépend
+            // de la langue, donc il ne se voit pas là où on développe : « Discussion » déborde
+            // en français, « Besprechungsnotizen » bien avant en allemand. Le nom reste
+            // accessible par l'infobulle et par l'accessibilité.
             Picker("Panel", selection: $tab) {
                 ForEach(Tab.allCases) { tab in
-                    Label(tab.label, systemImage: tab.symbol).tag(tab)
+                    Label(tab.label, systemImage: tab.symbol)
+                        .labelStyle(.iconOnly)
+                        .help(tab.label)
+                        .accessibilityLabel(tab.label)
+                        .tag(tab)
                 }
             }
             .pickerStyle(.segmented)
@@ -57,6 +68,8 @@ struct InspectorView: View {
                 ReviewPanel(document: document, playback: playback)
             case .intelligence:
                 IntelligencePanel(document: document, playback: playback)
+            case .chat:
+                ChatPanel(document: document, playback: playback)
             }
         }
     }
@@ -290,18 +303,15 @@ struct IntelligencePanel: View {
     @State private var isEditingSummary = false
     @State private var confirmRegenerate = false
     @State private var digest = LocalIntelligence.MeetingDigest()
-    @State private var question = ""
-    @State private var answer = ""
     @State private var isWorking = false
     @State private var message: String?
 
-    private var availability: LocalIntelligence.Availability { LocalIntelligence.availability }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if !availability.isAvailable && !model.settings.externalIntelligence.isEnabled {
-                    Label(availability.explanation, systemImage: "info.circle")
+                if let reason = model.analysisEngine.unavailabilityReason {
+                    Label(reason, systemImage: "info.circle")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -370,20 +380,6 @@ struct IntelligencePanel: View {
                     section(String(localized: "Open Questions"), digest.questions)
                 }
 
-                GroupBox("Ask a Question") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("What do they say about the budget?", text: $question)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit { ask() }
-                        if !answer.isEmpty {
-                            Text(playableText(answer))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    .padding(4)
-                }
-                .disabled(isWorking || !canRun)
             }
             .padding(12)
         }
@@ -415,9 +411,7 @@ struct IntelligencePanel: View {
         }
     }
 
-    private var canRun: Bool {
-        availability.isAvailable || model.settings.externalIntelligence.isEnabled
-    }
+    private var canRun: Bool { model.analysisEngine.canRun }
 
     /// Compte de mots par segmentation linguistique : le japonais et le chinois n'ont pas
     /// d'espaces, un découpage sur les blancs y rendrait toujours un.
@@ -471,11 +465,6 @@ struct IntelligencePanel: View {
         }
     }
 
-    private func ask() {
-        let asked = question
-        run { answer = try await model.answer(question: asked, in: document) }
-    }
-
     private func run(_ operation: @escaping () async throws -> Void) {
         isWorking = true
         message = nil
@@ -504,6 +493,253 @@ struct BulletLabelStyle: LabelStyle {
 /// Elles servent au contexte que la transcription ne porte pas : qui a organisé la réunion,
 /// ce qu'il reste à vérifier, le numéro d'un dossier. Elles sont cherchables depuis la
 /// recherche de la bibliothèque et suivent le fichier dans les exports.
+/// LLM-07 · Conversation tenue sur une transcription, gardée d'une session à l'autre.
+///
+/// Une question isolée obligeait à tout redire à chaque tour, et sa réponse disparaissait au
+/// changement de sélection. Le fil, lui, est écrit en base : il porte les tours précédents dans
+/// l'invite, ce qui permet à « et lui, il en dit quoi ? » d'avoir un sens, et il se retrouve
+/// des semaines plus tard.
+struct ChatPanel: View {
+
+    @Bindable var document: DocumentModel
+    @Bindable var playback: PlaybackController
+    @Environment(AppModel.self) private var model
+
+    @State private var draft = ""
+    @State private var isWorking = false
+    @State private var message: String?
+    @State private var renaming: Conversation?
+    @State private var newTitle = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            transcript
+            Divider()
+            composer
+        }
+        .environment(
+            \.openURL,
+            OpenURLAction { url in
+                guard let seconds = CitedMoments.time(fromLink: url) else { return .systemAction }
+                playback.seek(to: seconds)
+                playback.play()
+                return .handled
+            }
+        )
+        .alert("Rename the Conversation", isPresented: .constant(renaming != nil)) {
+            TextField("Title", text: $newTitle)
+            Button("Rename") {
+                if let conversation = renaming, let id = conversation.id {
+                    document.renameConversation(id, to: newTitle)
+                }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+    }
+
+    /// Choix du fil, création, renommage, suppression.
+    private var header: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Button("New Conversation") { document.startNewConversation() }
+                if !document.conversations.isEmpty {
+                    Divider()
+                    ForEach(document.conversations) { conversation in
+                        Button {
+                            if let id = conversation.id { document.openConversation(id) }
+                        } label: {
+                            Label(
+                                conversation.title.isEmpty
+                                    ? String(localized: "Untitled") : conversation.title,
+                                systemImage: conversation.id == document.openConversationId
+                                    ? "checkmark" : "bubble.left")
+                        }
+                    }
+                }
+            } label: {
+                Label(openTitle, systemImage: "bubble.left.and.bubble.right")
+                    .lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+
+            Spacer()
+
+            Button {
+                document.startNewConversation()
+            } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .buttonStyle(.borderless)
+            .help("New conversation")
+
+            if let open = document.conversations.first(where: { $0.id == document.openConversationId }) {
+                Button {
+                    newTitle = open.title
+                    renaming = open
+                } label: {
+                    Image(systemName: "pencil")
+                }
+                .buttonStyle(.borderless)
+                .help("Rename this conversation")
+
+                Button {
+                    if let id = open.id { document.deleteConversation(id) }
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .help("Delete this conversation")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var openTitle: String {
+        guard let open = document.conversations.first(where: { $0.id == document.openConversationId })
+        else { return String(localized: "New Conversation") }
+        return open.title.isEmpty ? String(localized: "Untitled") : open.title
+    }
+
+    /// Les tours, du plus ancien au plus récent.
+    private var transcript: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if document.chatMessages.isEmpty {
+                        emptyState
+                    }
+                    ForEach(document.chatMessages) { message in
+                        ChatBubble(message: message, document: document)
+                            .id(message.id)
+                    }
+                    if isWorking {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Thinking…").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .id(Self.thinkingAnchor)
+                    }
+                    if let message {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Le dernier tour reste visible : dans un échange, ce qui vient d'être dit est ce
+            // qu'on lit, et remonter à la main après chaque réponse serait le geste de trop.
+            .onChange(of: document.chatMessages.count) { _, _ in
+                guard let last = document.chatMessages.last?.id else { return }
+                withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+            }
+            .onChange(of: isWorking) { _, working in
+                guard working else { return }
+                withAnimation { proxy.scrollTo(Self.thinkingAnchor, anchor: .bottom) }
+            }
+        }
+    }
+
+    private static let thinkingAnchor = Int64(-1)
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Ask anything about this recording.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Text("The answer follows the language of your question, and cites moments you can click.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 4)
+    }
+
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("Ask a question", text: $draft, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(1...5)
+                .onSubmit(send)
+                .disabled(isWorking || !model.analysisEngine.canRun)
+            Button {
+                send()
+            } label: {
+                Image(systemName: "arrow.up.circle.fill").font(.title2)
+            }
+            .buttonStyle(.borderless)
+            .disabled(
+                isWorking || !model.analysisEngine.canRun
+                    || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(12)
+    }
+
+    private func send() {
+        let asked = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !asked.isEmpty, !isWorking else { return }
+        if let reason = model.analysisEngine.unavailabilityReason {
+            message = reason
+            return
+        }
+        // L'historique passé au modèle est celui d'avant cette question : la question elle-même
+        // est déjà dans l'invite, l'y répéter ferait croire au modèle qu'on la lui a posée deux
+        // fois.
+        let history = document.appendQuestion(asked)
+        draft = ""
+        message = nil
+        isWorking = true
+        Task {
+            do {
+                let answer = try await model.answer(
+                    question: asked, in: document, history: history)
+                document.appendAnswer(answer)
+            } catch {
+                message = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+}
+
+/// Un tour, aligné selon qui parle.
+private struct ChatBubble: View {
+
+    let message: ChatMessage
+    let document: DocumentModel
+
+    var body: some View {
+        HStack {
+            if message.role == .user { Spacer(minLength: 40) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(playable)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                message.role == .user
+                    ? AnyShapeStyle(Color.accentColor.opacity(0.18))
+                    : AnyShapeStyle(.quaternary),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if message.role == .assistant { Spacer(minLength: 40) }
+        }
+    }
+
+    /// Les instants cités restent cliquables dans un fil comme ailleurs.
+    private var playable: AttributedString {
+        guard let value = document.document else { return AttributedString(message.text) }
+        return CitedMoments.attributed(message.text, document: value)
+    }
+}
+
 struct NotesPanel: View {
 
     @Bindable var document: DocumentModel

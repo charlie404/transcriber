@@ -69,6 +69,7 @@
 "recovery.unreadableHeader" = "无法读取此录音的文件头。";
 "export.note.noFolder" = "请选择用于自动导出的文件夹。";
 "export.note.folderMissing" = "找不到导出文件夹：%@";
+"network.setting.subscription" = "设置 ▸ 分析 ▸ 外部服务";
 "network.trigger.models" = "你在“设置”▸“模型”中开始下载模型。";
 "network.trigger.downloader" = "你在 App 中安装或更新 yt-dlp 下载工具。";
 "network.trigger.media" = "你通过网址导入媒体文件；yt-dlp 会连接该网站。";
@@ -76,6 +77,7 @@
 "network.setting.models" = "“设置”▸“隐私”▸“允许下载模型”";
 "network.setting.download" = "“设置”▸“自动化”▸“允许从网址导入”";
 "network.setting.analysis" = "“设置”▸“分析”▸“外部服务”";
+"network.trigger.subscription" = "当你以订阅工具作为提供方运行分析时，本机上的该工具会把转写内容发送给它的厂商。";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@：";
@@ -109,14 +111,22 @@
 "export.meta.model" = "模型：%@";
 
 /* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.commandFailed" = "%1$@ 失败：%2$@";
+"intelligence.error.commandNotFound" = "本机未安装命令 %@";
+"intelligence.error.commandNotSignedIn" = "%@ 已安装，但没有登录任何账户。请在终端中运行一次，并用你的订阅登录。";
+"intelligence.error.commandTimeout" = "%d 秒后仍无响应";
 "intelligence.error.externalDisabled" = "外部模型连接已关闭";
 "intelligence.error.invalidEndpoint" = "服务地址无效";
+"intelligence.error.noModelName" = "未指定模型名称";
+"intelligence.error.ollamaUnreachable" = "Ollama 在该地址没有响应。请启动后重试。";
 "intelligence.error.serviceResponse" = "服务返回：%@";
 "intelligence.error.unexpectedResponse" = "意外的响应格式";
 "intelligence.error.unreadableResponse" = "无法读取响应";
-"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.anthropic" = "Claude（Anthropic API 密钥）";
+"intelligence.provider.claudeSubscription" = "Claude Code（你的订阅）";
+"intelligence.provider.codexSubscription" = "Codex CLI（你的 ChatGPT 订阅）";
 "intelligence.provider.ollama" = "Ollama（在你的 Mac 或网络上）";
-"intelligence.provider.openAI" = "OpenAI";
+"intelligence.provider.openAI" = "OpenAI（API 密钥）";
 "intelligence.warning.dataLeavesMac" = "文字稿内容将发送到 %@。这些数据会离开你的 Mac。";
 "intelligence.warning.staysOnMac" = "模型在你的 Mac 上运行，不会向外发送任何数据。";
 
@@ -126,6 +136,7 @@
 "intelligence.availability.notEnabled" = "在“系统设置”中打开 Apple Intelligence 才能使用这些功能。";
 "intelligence.availability.unavailableOSVersion" = "这些功能需要更新版本的 macOS。";
 "intelligence.availability.unsupportedDevice" = "这台 Mac 不支持内置的语言模型。";
+"intelligence.warning.subscriptionTool" = "本机安装的 %@ 工具会以你的订阅登录，把转写内容发送给它的厂商。这些数据会离开你的 Mac。";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "无法确定这段录音的语言。";
@@ -199,6 +210,7 @@
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "无法读取音频：%@";
 "error.cancelled" = "处理已取消";
+"error.contentRefused" = "系统语言模型拒绝分析这段内容。它将某些话题视为敏感并予以拒绝，录音本身没有任何问题。";
 "error.engineFailure" = "引擎故障：%@";
 "error.invalidOperation" = "操作无法完成：%@";
 "error.modelUnavailable" = "模型不可用：%@";

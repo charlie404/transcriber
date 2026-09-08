@@ -706,16 +706,59 @@ final class AppModel {
         return try await ExternalIntelligence(configuration: configuration).complete(request)
     }
 
+    /// Aller-retour minuscule pour verifier la configuration du service externe.
+    ///
+    /// Un reglage d'analyse ne se verifie autrement qu'en lançant une analyse complete sur un
+    /// vrai fichier : plusieurs dizaines de secondes pour apprendre qu'une commande est
+    /// absente ou qu'un modele n'est pas installe.
+    func testExternalService() async throws -> String {
+        let request = IntelligencePrompts.Request(
+            instructions: "You answer in one very short sentence.",
+            prompt: "Reply with the single word: ready.")
+        let answer = try await completeExternally(request)
+        return answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Meme garde que la voie locale contre la reponse qui recopie la transcription.
+    ///
+    /// Un modele plus grand deraille moins, mais rien ne l'en empeche, et une transcription
+    /// rendue en guise de compte rendu ne se distingue pas d'une panne.
+    private func completeExternallyWithoutQuoting(
+        _ request: IntelligencePrompts.Request, transcript: String
+    ) async throws -> String {
+        let first = try await completeExternally(request)
+        guard LocalIntelligence.quotesTheTranscript(first, transcript: transcript) else {
+            return first
+        }
+        let second = try await completeExternally(request)
+        return LocalIntelligence.quotesTheTranscript(second, transcript: transcript)
+            ? first : second
+    }
+
+    /// Moteur qui repondra aux analyses, reglage compris.
+    ///
+    /// Un seul point de decision pour les quatre fonctions : sans cela, le meme reglage
+    /// vaudrait pour le resume et pas pour le compte rendu, ce qui ne se voit pas.
+    var analysisEngine: AnalysisEngine {
+        AnalysisEngine.choice(
+            externalIsEnabled: settings.externalIntelligence.isEnabled,
+            systemAvailability: LocalIntelligence.availability)
+    }
+
     func summarize(_ document: DocumentModel) async throws -> String {
         guard let value = document.document else { return "" }
-        if LocalIntelligence.availability.isAvailable {
+        switch analysisEngine {
+        case .systemModel:
             return try await LocalIntelligence().summarize(value)
+        case .externalService:
+            return try await completeExternally(
+                IntelligencePrompts.summary(
+                    transcript: LocalIntelligence().transcriptText(
+                        value, limit: LocalIntelligence.Budget.summary),
+                    language: value.recording.language))
+        case .none(let reason):
+            throw TranscriberError.modelUnavailable(reason)
         }
-        return try await completeExternally(
-            IntelligencePrompts.summary(
-                transcript: LocalIntelligence().transcriptText(
-                    value, limit: LocalIntelligence.Budget.summary),
-                language: value.recording.language))
     }
 
     /// Noms des locuteurs déduits du contenu. Comme le résumé, le modèle local passe en
@@ -725,50 +768,74 @@ final class AppModel {
         -> [SpeakerNameInference.Proposal]
     {
         guard let value = document.document else { return [] }
-        if LocalIntelligence.availability.isAvailable {
+        switch analysisEngine {
+        case .systemModel:
             return try await LocalIntelligence().identifySpeakerNames(value, candidates: candidates)
+        case .externalService:
+            let labels = SpeakerNameInference.labels(for: value)
+            guard !labels.isEmpty else { return [] }
+            let transcript = SpeakerNameInference.transcript(
+                value, labels: labels, limit: LocalIntelligence.Budget.speakerNames)
+            let answer = try await completeExternally(
+                IntelligencePrompts.speakerNames(
+                    transcript: transcript, labels: labels.map(\.label), candidates: candidates))
+            let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
+            return SpeakerNameInference.proposals(
+                from: parsed, labels: labels, transcript: transcript, candidates: candidates)
+        case .none(let reason):
+            throw TranscriberError.modelUnavailable(reason)
         }
-        let labels = SpeakerNameInference.labels(for: value)
-        guard !labels.isEmpty else { return [] }
-        let transcript = SpeakerNameInference.transcript(
-            value, labels: labels, limit: LocalIntelligence.Budget.speakerNames)
-        let answer = try await completeExternally(
-            IntelligencePrompts.speakerNames(
-                transcript: transcript, labels: labels.map(\.label), candidates: candidates))
-        let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
-        return SpeakerNameInference.proposals(
-            from: parsed, labels: labels, transcript: transcript, candidates: candidates)
     }
 
     func digest(_ document: DocumentModel) async throws -> LocalIntelligence.MeetingDigest {
         guard let value = document.document else { return .init() }
-        if LocalIntelligence.availability.isAvailable {
+        switch analysisEngine {
+        case .systemModel:
             return try await LocalIntelligence().digest(value)
+        case .externalService:
+            // Mêmes horodatages et même budget que la voie locale : l'invite demande de citer
+            // un instant, une transcription sans horodatage rendrait cette consigne impossible
+            // à suivre et les citations cliquables ne fonctionneraient que sur un des deux
+            // chemins, sans que rien ne l'explique.
+            let transcript = LocalIntelligence().transcriptText(
+                value, limit: LocalIntelligence.Budget.digest, includeTimecodes: true)
+            let answer = try await completeExternallyWithoutQuoting(
+                IntelligencePrompts.digest(
+                    transcript: transcript, language: value.recording.language),
+                transcript: transcript)
+            return LocalIntelligence.parseDigest(answer)
+        case .none(let reason):
+            throw TranscriberError.modelUnavailable(reason)
         }
-        // Mêmes horodatages et même budget que la voie locale : l'invite demande de citer
-        // un instant, une transcription sans horodatage rendrait cette consigne impossible
-        // à suivre et les citations cliquables ne fonctionneraient que sur un des deux
-        // chemins, sans que rien ne l'explique.
-        let answer = try await completeExternally(
-            IntelligencePrompts.digest(
-                transcript: LocalIntelligence().transcriptText(
-                    value, limit: LocalIntelligence.Budget.digest, includeTimecodes: true),
-                language: value.recording.language))
-        return LocalIntelligence.parseDigest(answer)
     }
 
-    func answer(question: String, in document: DocumentModel) async throws -> String {
+    /// Reponse a une question, les tours precedents du fil compris.
+    func answer(question: String, in document: DocumentModel, history: [ChatMessage] = [])
+        async throws -> String
+    {
         guard let value = document.document else { return "" }
-        if LocalIntelligence.availability.isAvailable {
-            return try await LocalIntelligence().answer(question: question, in: value)
+        switch analysisEngine {
+        case .systemModel:
+            return try await LocalIntelligence().answer(
+                question: question, in: value, history: history)
+        case .externalService:
+            // Meme langue de redaction que la voie locale : celle de la question, a defaut
+            // celle du fichier. Une question est un echange avec l'utilisateur, pas un
+            // document tire de la transcription, mais la langue doit etre nommee pour que le
+            // modele la suive. Meme partage du budget aussi : l'historique se prend sur la
+            // transcription, il ne s'y ajoute pas.
+            let recalled = LocalIntelligence.recalled(history)
+            let transcript = LocalIntelligence().transcriptText(
+                value, limit: LocalIntelligence.Budget.answer - recalled.count,
+                includeTimecodes: true)
+            return try await completeExternallyWithoutQuoting(
+                IntelligencePrompts.answer(
+                    question: question, transcript: transcript, history: recalled,
+                    language: LocalIntelligence.answerLanguage(for: question, in: value)),
+                transcript: transcript)
+        case .none(let reason):
+            throw TranscriberError.modelUnavailable(reason)
         }
-        // Pas de langue imposee ici, exactement comme la voie locale : une question est un
-        // echange avec l'utilisateur, pas un document tire de la transcription.
-        return try await completeExternally(
-            IntelligencePrompts.answer(
-                question: question,
-                transcript: LocalIntelligence().transcriptText(
-                    value, limit: LocalIntelligence.Budget.answer, includeTimecodes: true)))
     }
 
     // MARK: - Reglages avances

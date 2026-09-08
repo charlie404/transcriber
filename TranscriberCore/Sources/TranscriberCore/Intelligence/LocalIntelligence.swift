@@ -120,6 +120,15 @@ public struct LocalIntelligence: Sendable {
         public static let title = 6000
         /// Noms des locuteurs : une ligne par locuteur, réponse très courte.
         public static let speakerNames = 6000
+        /// Tours précédents rappelés dans une conversation.
+        ///
+        /// Ce budget est pris **sur** celui de la question, pas en plus : la fenêtre est
+        /// partagée, et ajouter l'historique sans rien retirer ferait exactement ce que les
+        /// mesures interdisent, une invite trop longue pour laisser place à la réponse. Un
+        /// échange qui s'allonge lit donc un peu moins de transcription, ce qui est le bon
+        /// arbitrage : les derniers tours disent de quoi on parle mieux qu'un fragment de
+        /// transcription supplémentaire.
+        public static let history = 2000
     }
 
     /// LLM-01 · Résumé de la transcription.
@@ -140,11 +149,13 @@ public struct LocalIntelligence: Sendable {
     public func digest(_ document: TranscriptDocument, language: String? = nil) async throws
         -> MeetingDigest
     {
-        let answer = try await respond(
+        let transcript = transcriptText(
+            document, limit: Budget.digest, includeTimecodes: true)
+        let answer = try await respondWithoutQuoting(
             IntelligencePrompts.digest(
-                transcript: transcriptText(
-                    document, limit: Budget.digest, includeTimecodes: true),
-                language: language ?? document.recording.language))
+                transcript: transcript,
+                language: language ?? document.recording.language),
+            transcript: transcript)
         return Self.parseDigest(answer)
     }
 
@@ -200,14 +211,54 @@ public struct LocalIntelligence: Sendable {
     /// allemand doit recevoir une réponse en français. `language`, s'il est fourni, impose
     /// malgré tout la langue de rédaction.
     public func answer(
-        question: String, in document: TranscriptDocument, language: String? = nil
+        question: String, in document: TranscriptDocument, history: [ChatMessage] = [],
+        language: String? = nil
     ) async throws -> String {
-        try await respond(
+        let recalled = Self.recalled(history, limit: Budget.history)
+        let transcript = transcriptText(
+            document, limit: Budget.answer - recalled.count, includeTimecodes: true)
+        return try await respondWithoutQuoting(
             IntelligencePrompts.answer(
-                question: question,
-                transcript: transcriptText(
-                    document, limit: Budget.answer, includeTimecodes: true),
-                language: language))
+                question: question, transcript: transcript, history: recalled,
+                language: language ?? Self.answerLanguage(for: question, in: document)),
+            transcript: transcript)
+    }
+
+    /// Les derniers tours d'un échange, mis en forme pour l'invite.
+    ///
+    /// On garde la fin plutôt que le début : c'est le tour précédent qui donne son sens à
+    /// « et lui ? ». Les tours sont pris entiers, jamais coupés en deux, car une réponse
+    /// tronquée au milieu d'une phrase se lit comme une affirmation que personne n'a faite.
+    public static func recalled(_ history: [ChatMessage], limit: Int = Budget.history) -> String {
+        var kept: [String] = []
+        var length = 0
+        for message in history.reversed() {
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let line = (message.role == .user ? "Q: " : "A: ") + text
+            if length + line.count > limit { break }
+            kept.insert(line, at: 0)
+            length += line.count + 1
+        }
+        return kept.joined(separator: "\n")
+    }
+
+    /// Langue de rédaction d'une réponse : celle de la question, à défaut celle du fichier.
+    ///
+    /// Nommer la langue n'est pas une préciosité de rédaction. Mesuré sur le modèle de macOS,
+    /// même transcription et même question française : la consigne générique « answer in the
+    /// language of the question » a rendu quarante secondes plus tard cinq mille caractères de
+    /// transcription recopiée, quand « Write your answer in French » a rendu la réponse
+    /// attendue, en français, en neuf secondes. Une consigne que le modèle ne sait pas suivre
+    /// ne se contente pas d'être ignorée, elle fait dérailler toute la réponse.
+    ///
+    /// Une question trop courte pour être reconnue retombe sur la langue du fichier, jamais
+    /// sur le défaut anglais du modèle : l'utilisateur qui interroge un entretien le fait
+    /// presque toujours dans la langue qu'il vient de lire.
+    public static func answerLanguage(for question: String, in document: TranscriptDocument)
+        -> String?
+    {
+        LanguageDetector.detectQuestion(question) ?? document.recording.language
     }
 
     /// Noms des locuteurs déduits de ce qui se dit dans la transcription.
@@ -237,6 +288,53 @@ public struct LocalIntelligence: Sendable {
 
     // MARK: - Exécution
 
+    /// Un second essai quand le modèle a recopié la transcription au lieu de répondre.
+    ///
+    /// Mesuré sur le modèle de macOS, la même question française posée quatre fois : deux
+    /// réponses reprenaient la transcription ligne à ligne, cinq mille caractères en trente
+    /// secondes, là où une vraie réponse en fait cent à six cents. Renforcer l'invite ramène
+    /// le défaut à une fois sur quatre sans le supprimer : le tirage change à chaque appel,
+    /// et c'est ce qui rend le second essai efficace. Afficher la transcription en guise de
+    /// réponse, lui, ne se distingue pas d'une panne, et l'utilisateur n'a aucun moyen de
+    /// savoir qu'un simple nouvel essai aurait suffi.
+    ///
+    /// Deux essais au plus : la coupure vaut mieux que l'attente indéfinie, et si le second
+    /// recopie aussi, la réponse rendue reste celle du premier, faute de mieux.
+    private func respondWithoutQuoting(
+        _ request: IntelligencePrompts.Request, transcript: String
+    ) async throws -> String {
+        let first = try await respond(request)
+        guard Self.quotesTheTranscript(first, transcript: transcript) else { return first }
+        let second = try await respond(request)
+        return Self.quotesTheTranscript(second, transcript: transcript) ? first : second
+    }
+
+    /// Longueur minimale d'une ligne prise en compte dans la comparaison, et longueur à partir
+    /// de laquelle une réponse peut être une recopie.
+    ///
+    /// Une réponse utile cite quelques mots ; celle qui déraille reprend des tours de parole
+    /// entiers, horodatage compris. Les planchers épargnent donc la réponse courte qui cite
+    /// une phrase, et la ligne brève qu'un modèle peut écrire de lui-même.
+    private static let quotedLineFloor = 40
+    private static let quotingAnswerFloor = 400
+
+    /// Une réponse faite pour moitié de lignes reprises telles quelles de la transcription.
+    public static func quotesTheTranscript(_ answer: String, transcript: String) -> Bool {
+        guard answer.count >= quotingAnswerFloor else { return false }
+        let source = Set(
+            transcript.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { $0.count >= quotedLineFloor })
+        guard !source.isEmpty else { return false }
+        var copied = 0
+        for line in answer.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.count >= quotedLineFloor, source.contains(trimmed) else { continue }
+            copied += trimmed.count
+        }
+        return copied * 2 > answer.count
+    }
+
     private func respond(_ request: IntelligencePrompts.Request) async throws -> String {
         try await respond(instructions: request.instructions, prompt: request.prompt)
     }
@@ -247,10 +345,17 @@ public struct LocalIntelligence: Sendable {
             guard Self.availability.isAvailable else {
                 throw TranscriberError.modelUnavailable(Self.availability.explanation)
             }
-            let session = LanguageModelSession(instructions: instructions)
+            let session = LanguageModelSession(model: Self.model, instructions: instructions)
             do {
                 let response = try await session.respond(to: prompt)
                 return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            } catch let error as LanguageModelSession.GenerationError {
+                // Un refus du garde-fou n'est pas une panne du moteur : le message brut du
+                // système, en anglais et sans sujet (« Detected content likely to be unsafe »),
+                // laissait croire à un défaut de l'application sur un fichier parfaitement
+                // ordinaire.
+                if case .guardrailViolation = error { throw TranscriberError.contentRefused }
+                throw TranscriberError.engineFailure(error.localizedDescription)
             } catch {
                 throw TranscriberError.engineFailure(error.localizedDescription)
             }
@@ -258,6 +363,25 @@ public struct LocalIntelligence: Sendable {
         #endif
         throw TranscriberError.modelUnavailable(Self.availability.explanation)
     }
+
+    /// Le modèle du système, réglé pour transformer un contenu que l'utilisateur possède déjà.
+    ///
+    /// Les garde-fous par défaut jugent l'invite avant de produire quoi que ce soit : mesuré
+    /// sur un entretien français consacré à la sécurité informatique des voitures, le compte
+    /// rendu était refusé quatre fois sur quatre en moins d'une seconde, quand le résumé du
+    /// même fichier passait. Le refus dépend de l'invite autant que du contenu, il frappe donc
+    /// une fonction et pas une autre, ce qui le fait passer pour une panne.
+    ///
+    /// Rien n'est produit ici : le texte vient d'un fichier de l'utilisateur, la réponse ne
+    /// sort pas de sa machine et n'est lue que par lui. C'est le cas que
+    /// `permissiveContentTransformations` prévoit, et avec ce réglage les quatre mêmes appels
+    /// aboutissent. Le garde-fou reste actif pour le reste, d'où le refus toujours traité.
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private static var model: SystemLanguageModel {
+        SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
+    }
+    #endif
 
     /// Le modèle a une fenêtre limitée : les transcriptions longues sont réduites en
     /// conservant le début, la fin, et un échantillonnage régulier du milieu.
@@ -343,6 +467,11 @@ public struct LocalIntelligence: Sendable {
     /// qu'emploie une liste rédigée en japonais ou en chinois.
     private static let bulletPrefixes: Set<Character> = ["-", "•", "・", "－"]
 
+    /// Puces qui ne valent que suivies d'un blanc. L'astérisque sert aussi la mise en gras :
+    /// le modèle écrit « *   Marie rédige la note », mais aussi « **Marie** rédige la note »,
+    /// et retirer l'étoile sans regarder la suite ampute le second cas.
+    private static let spacedBulletPrefixes: Set<Character> = ["*", "＊"]
+
     /// Séparateurs acceptés entre deux mots clés. La virgule ASCII ne suffit pas : un modèle
     /// qui répond en japonais ou en chinois emploie naturellement la virgule idéographique ou
     /// sa variante pleine chasse.
@@ -400,7 +529,14 @@ public struct LocalIntelligence: Sendable {
                 if content.isEmpty { continue }
             }
             var value = content
-            if let bullet = value.first, Self.bulletPrefixes.contains(bullet) {
+            // Les puces se répètent : l'invite en demande une, le modèle écrit parfois
+            // « - - Marie rédige la note ». Une seule passe laissait le tiret superflu dans
+            // l'entrée affichée, à côté de la puce dessinée par la vue.
+            while let bullet = value.first,
+                Self.bulletPrefixes.contains(bullet)
+                    || (Self.spacedBulletPrefixes.contains(bullet)
+                        && value.dropFirst().first?.isWhitespace == true)
+            {
                 value = String(value.dropFirst()).trimmingCharacters(in: .whitespaces)
             }
             switch section {
@@ -580,12 +716,21 @@ public enum IntelligencePrompts {
     }
 
     /// LLM-02 · Compte rendu structuré d'une réunion.
+    ///
+    /// L'invite dit ce qu'attend chaque section et interdit la citation. Sans cela, mesuré sur
+    /// un entretien de trente minutes, le modèle recopiait la transcription sous les quatre
+    /// marqueurs : dix mille caractères de citations horodatées au lieu d'un compte rendu, et
+    /// une fois sur deux un appel qui finissait par déborder la fenêtre après une minute. Une
+    /// consigne qui décrit la charpente attendue sans dire ce qu'on veut y lire laisse le
+    /// modèle remplir avec ce qu'il a sous les yeux.
     public static func digest(transcript: String, language: String? = nil) -> Request {
         let directive = languageDirective(for: language)
         return Request(
             instructions: """
-                You analyze meeting transcripts. You invent nothing: if a section is absent
-                from the transcript, you leave it empty.
+                You report on meeting and interview transcripts, in your own words.
+                You never copy a sentence from the transcript: every line you write is your
+                own wording of what was said. You invent nothing either: when the transcript
+                holds nothing for a section, you leave that section empty.
                 Each line of the transcript starts with the moment it was said, in square
                 brackets. End a decision, an action or a question with the moment it was
                 raised, for example [12:04], and only with a moment that appears in the
@@ -593,15 +738,18 @@ public enum IntelligencePrompts {
                 \(directive)
                 """,
             prompt: """
-                From the transcript below, produce exactly four sections, in this order, each
-                introduced by its marker alone on its line, with one entry per line prefixed
-                by a dash:
+                Report on the transcript below in exactly four sections, in this order, each
+                introduced by its marker alone on its line:
 
-                \(summaryMarker)
-                \(decisionsMarker)
-                \(actionsMarker)
-                \(questionsMarker)
+                \(summaryMarker): one paragraph of prose, 120 words or fewer, in your own words.
+                \(decisionsMarker): what the speakers settled, one short line per decision.
+                \(actionsMarker): what someone is to do next, one short line per action.
+                \(questionsMarker): what was raised and left unanswered, one short line each.
 
+                Write every entry in your own words, never as a quotation, and keep it under
+                twenty words. A section with nothing to report stays empty: write no line
+                under it at all, not even a dash or a sentence saying that it is empty. An
+                interview often has neither decision nor action.
                 Reproduce these four markers exactly as written above, in English capital
                 letters, even when the rest of your answer is in another language.
                 \(directive)
@@ -635,23 +783,41 @@ public enum IntelligencePrompts {
     ///
     /// `language` n'est pas la langue de la transcription mais celle imposée à la réponse ;
     /// laissé nil, le modèle répond dans la langue de la question.
-    public static func answer(question: String, transcript: String, language: String? = nil)
-        -> Request
-    {
+    public static func answer(
+        question: String, transcript: String, history: String = "", language: String? = nil
+    ) -> Request {
         let directive = answerLanguageDirective(for: language)
+        // Les tours précédents sont donnés comme un rappel, avant la transcription : sans
+        // eux, « et lui, il en pense quoi ? » n'a pas de référent et le modèle répond à côté
+        // ou demande des précisions que l'utilisateur croit avoir déjà données.
+        let recall = history.isEmpty
+            ? ""
+            : """
+
+                Earlier turns of this conversation, oldest first:
+                \(history)
+
+                """
         return Request(
             instructions: """
-                You answer questions about a transcript.
+                You answer questions about a transcript, in your own words.
                 You rely only on the transcript provided. If the answer is not in it, say so
-                plainly instead of guessing.
+                plainly instead of guessing. You never reproduce the transcript: you answer
+                the question that was asked, briefly, and quote at most a few words when they
+                carry the answer.
                 Each line of the transcript starts with the moment it was said, in square
                 brackets. When you point at a passage, cite that moment the same way, for
                 example [12:04]. Only cite a moment that appears in the transcript.
+                This is a conversation: the question may refer to what was just said, and
+                your answer continues it rather than starting over.
                 \(directive)
                 """,
             prompt: """
                 Transcript:
                 \(transcript)
+                \(recall)
+                Answer the question below from that transcript, in one short paragraph of your
+                own words, never by copying lines of the transcript.
 
                 Question: \(question)
 

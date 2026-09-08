@@ -51,6 +51,12 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
                 "network.trigger.media", bundle: .module,
                 value: "You import a media file by its address; yt-dlp contacts that site.",
                 comment: "")
+        case "subscription":
+            return NSLocalizedString(
+                "network.trigger.subscription", bundle: .module,
+                value:
+                    "You run an analysis with a subscription tool as the provider; that tool, installed on this Mac, sends the transcript to its editor.",
+                comment: "")
         default:
             return NSLocalizedString(
                 "network.trigger.analysis", bundle: .module,
@@ -71,6 +77,10 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
             return NSLocalizedString(
                 "network.setting.download", bundle: .module,
                 value: "Settings ▸ Automation ▸ Allow Import from a URL", comment: "")
+        case "subscription":
+            return NSLocalizedString(
+                "network.setting.subscription", bundle: .module,
+                value: "Settings ▸ Analysis ▸ External Service", comment: "")
         default:
             return NSLocalizedString(
                 "network.setting.analysis", bundle: .module,
@@ -78,7 +88,7 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
         }
     }
 
-    /// Les quatre sorties possibles, dans l'ordre où un utilisateur les rencontre.
+    /// Les cinq sorties possibles, dans l'ordre où un utilisateur les rencontre.
     public static let all: [NetworkDisclosure] = [
         NetworkDisclosure(
             key: "models",
@@ -100,6 +110,16 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
             hosts: ["api.anthropic.com", "api.openai.com", "127.0.0.1:11434", "the endpoint you enter"],
             trigger:
                 "You run a summary, meeting notes or a question while the external analysis service is turned on.",
+            setting: "Settings ▸ Analysis ▸ External Service"),
+        // L'application n'ouvre elle-même aucune connexion ici : elle lance un outil déjà
+        // installé, qui parle à son éditeur avec l'abonnement de l'utilisateur. Le contenu
+        // sort quand même de la machine, et le taire au motif que l'appel n'est pas écrit
+        // dans notre code rendrait l'inventaire faux là où il compte.
+        NetworkDisclosure(
+            key: "subscription",
+            hosts: ["the editor of the tool you chose (Claude Code, Codex CLI)"],
+            trigger:
+                "You run an analysis while a subscription command line tool is the chosen provider; that tool sends the transcript to its editor.",
             setting: "Settings ▸ Analysis ▸ External Service"),
     ]
 

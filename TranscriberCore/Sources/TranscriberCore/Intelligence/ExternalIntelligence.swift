@@ -12,6 +12,10 @@ public struct ExternalIntelligence: Sendable {
         case ollama
         case anthropic
         case openAI
+        /// Claude Code, authentifié par l'abonnement de l'utilisateur.
+        case claudeSubscription
+        /// Codex CLI, authentifié par le compte ChatGPT de l'utilisateur.
+        case codexSubscription
 
         public var id: String { rawValue }
 
@@ -24,10 +28,19 @@ public struct ExternalIntelligence: Sendable {
             case .anthropic:
                 return NSLocalizedString(
                     "intelligence.provider.anthropic", bundle: .module,
-                    value: "Claude (Anthropic)", comment: "")
+                    value: "Claude (Anthropic API key)", comment: "")
             case .openAI:
                 return NSLocalizedString(
-                    "intelligence.provider.openAI", bundle: .module, value: "OpenAI", comment: "")
+                    "intelligence.provider.openAI", bundle: .module,
+                    value: "OpenAI (API key)", comment: "")
+            case .claudeSubscription:
+                return NSLocalizedString(
+                    "intelligence.provider.claudeSubscription", bundle: .module,
+                    value: "Claude Code (your subscription)", comment: "")
+            case .codexSubscription:
+                return NSLocalizedString(
+                    "intelligence.provider.codexSubscription", bundle: .module,
+                    value: "Codex CLI (your ChatGPT subscription)", comment: "")
             }
         }
 
@@ -35,11 +48,30 @@ public struct ExternalIntelligence: Sendable {
         /// données de la machine, à condition de pointer sur localhost.
         public var leavesMachineByDefault: Bool { self != .ollama }
 
+        /// Vrai quand le fournisseur passe par un programme installé sur la machine plutôt
+        /// que par un appel HTTP : ni adresse ni clé à saisir, mais une commande à trouver.
+        public var usesCommandLine: Bool {
+            self == .claudeSubscription || self == .codexSubscription
+        }
+
+        /// Vrai quand le fournisseur réclame une clé d'API.
+        public var needsAPIKey: Bool { self == .anthropic || self == .openAI }
+
         public var defaultEndpoint: String {
             switch self {
             case .ollama: return "http://127.0.0.1:11434/api/chat"
             case .anthropic: return "https://api.anthropic.com/v1/messages"
             case .openAI: return "https://api.openai.com/v1/chat/completions"
+            case .claudeSubscription, .codexSubscription: return ""
+            }
+        }
+
+        /// Commande à lancer, quand le fournisseur en est une.
+        public var defaultCommand: String {
+            switch self {
+            case .claudeSubscription: return "claude"
+            case .codexSubscription: return "codex"
+            case .ollama, .anthropic, .openAI: return ""
             }
         }
 
@@ -48,6 +80,9 @@ public struct ExternalIntelligence: Sendable {
             case .ollama: return "llama3.2"
             case .anthropic: return "claude-sonnet-5"
             case .openAI: return "gpt-4o-mini"
+            // Vide : l'outil applique alors le modèle que l'utilisateur a réglé chez lui,
+            // et n'échoue pas sur un nom que son abonnement ne couvre pas.
+            case .claudeSubscription, .codexSubscription: return ""
             }
         }
     }
@@ -57,29 +92,62 @@ public struct ExternalIntelligence: Sendable {
         public var provider: Provider
         public var endpoint: String
         public var model: String
+        /// Programme à lancer quand le fournisseur est une ligne de commande.
+        public var command: String
         /// La clé n'est jamais écrite dans les préférences : elle vit dans le trousseau.
         public var apiKey: String
 
         public init(
             isEnabled: Bool = false, provider: Provider = .ollama, endpoint: String = "",
-            model: String = "", apiKey: String = ""
+            model: String = "", command: String = "", apiKey: String = ""
         ) {
             self.isEnabled = isEnabled
             self.provider = provider
             self.endpoint = endpoint.isEmpty ? provider.defaultEndpoint : endpoint
             self.model = model.isEmpty ? provider.defaultModel : model
+            self.command = command.isEmpty ? provider.defaultCommand : command
             self.apiKey = apiKey
+        }
+
+        /// Décodage tolérant à un champ absent.
+        ///
+        /// Les réglages enregistrés avant l'arrivée d'un champ n'en portent pas la clé. Le
+        /// décodage synthétisé échouerait alors, et l'appelant, qui retombe sur la
+        /// configuration par défaut, effacerait en silence le fournisseur, l'adresse et le
+        /// modèle que l'utilisateur avait choisis.
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
+            provider = try container.decodeIfPresent(Provider.self, forKey: .provider) ?? .ollama
+            endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? ""
+            model = try container.decodeIfPresent(String.self, forKey: .model) ?? ""
+            command = try container.decodeIfPresent(String.self, forKey: .command) ?? ""
+            apiKey = try container.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
+            if endpoint.isEmpty { endpoint = provider.defaultEndpoint }
+            if model.isEmpty { model = provider.defaultModel }
+            if command.isEmpty { command = provider.defaultCommand }
         }
 
         /// Vrai quand l'usage de cette configuration enverrait des données hors de la machine.
         public var sendsDataOutside: Bool {
+            // Une ligne de commande n'a pas d'adresse à examiner : elle parle à l'éditeur de
+            // l'outil, donc les données sortent, exactement comme avec une clé.
+            if provider.usesCommandLine { return true }
             guard let url = URL(string: endpoint), let host = url.host else { return true }
             let localHosts: Set<String> = ["127.0.0.1", "localhost", "::1", "0.0.0.0"]
             return !localHosts.contains(host)
         }
 
         public var warning: String {
-            sendsDataOutside
+            if provider.usesCommandLine {
+                return String(
+                    format: NSLocalizedString(
+                        "intelligence.warning.subscriptionTool", bundle: .module,
+                        value:
+                            "The %@ tool installed on this Mac will send transcript content to its maker, signed in with your subscription. This data leaves your Mac.",
+                        comment: ""), command.isEmpty ? provider.defaultCommand : command)
+            }
+            return sendsDataOutside
                 ? String(
                     format: NSLocalizedString(
                         "intelligence.warning.dataLeavesMac", bundle: .module,
@@ -118,6 +186,12 @@ public struct ExternalIntelligence: Sendable {
                 NSLocalizedString(
                     "intelligence.error.externalDisabled", bundle: .module,
                     value: "the connection to an external model is turned off", comment: ""))
+        }
+        // Une ligne de commande ne se joint pas par HTTP : l'aiguillage se fait ici, pour que
+        // l'appelant n'ait qu'un seul point d'entrée quel que soit le fournisseur choisi.
+        if configuration.provider.usesCommandLine {
+            return try await CommandLineIntelligence(configuration: configuration)
+                .complete(instructions: instructions, prompt: prompt, timeout: max(timeout, 300))
         }
         guard let url = URL(string: configuration.endpoint) else {
             throw TranscriberError.invalidOperation(
@@ -160,6 +234,9 @@ public struct ExternalIntelligence: Sendable {
                     ["role": "user", "content": prompt],
                 ],
             ]
+        case .claudeSubscription, .codexSubscription:
+            // Écarté plus haut : ces fournisseurs ne passent pas par HTTP.
+            body = [:]
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -200,6 +277,8 @@ public struct ExternalIntelligence: Sendable {
             {
                 return content
             }
+        case .claudeSubscription, .codexSubscription:
+            break
         }
         throw TranscriberError.engineFailure(
             NSLocalizedString(

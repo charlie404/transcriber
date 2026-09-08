@@ -69,6 +69,7 @@
 "recovery.unreadableHeader" = "この録音のヘッダを読み取れません。";
 "export.note.noFolder" = "自動書き出し用のフォルダを選択してください。";
 "export.note.folderMissing" = "書き出し先フォルダが見つかりません：%@";
+"network.setting.subscription" = "設定 ▸ 分析 ▸ 外部サービス";
 "network.trigger.models" = "設定 ▸ モデルでモデルのダウンロードを開始したとき。";
 "network.trigger.downloader" = "アプリからyt-dlpダウンローダーをインストールまたはアップデートしたとき。";
 "network.trigger.media" = "アドレスを指定してメディアファイルを読み込んだとき。yt-dlpがそのサイトに接続します。";
@@ -76,6 +77,7 @@
 "network.setting.models" = "設定 ▸ プライバシー ▸ モデルのダウンロードを許可";
 "network.setting.download" = "設定 ▸ 自動化 ▸ URLからの読み込みを許可";
 "network.setting.analysis" = "設定 ▸ 分析 ▸ 外部サービス";
+"network.trigger.subscription" = "サブスクリプションのツールを提供元として分析を実行すると、このMac上のそのツールが文字起こしを提供元企業に送信します。";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@：";
@@ -109,14 +111,22 @@
 "export.meta.model" = "モデル：%@";
 
 /* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.commandFailed" = "%1$@が失敗しました：%2$@";
+"intelligence.error.commandNotFound" = "コマンド%@はこのMacにインストールされていません";
+"intelligence.error.commandNotSignedIn" = "%@はインストールされていますが、アカウントにサインインしていません。ターミナルで一度実行し、サブスクリプションでサインインしてください。";
+"intelligence.error.commandTimeout" = "%d秒たっても応答がありません";
 "intelligence.error.externalDisabled" = "外部モデルへの接続がオフになっています";
 "intelligence.error.invalidEndpoint" = "サービスのアドレスが無効です";
+"intelligence.error.noModelName" = "モデル名が指定されていません";
+"intelligence.error.ollamaUnreachable" = "このアドレスではOllamaが応答しません。起動してからやり直してください。";
 "intelligence.error.serviceResponse" = "サービスの応答：%@";
 "intelligence.error.unexpectedResponse" = "応答の形式が想定と異なります";
 "intelligence.error.unreadableResponse" = "応答を読み取れません";
-"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.anthropic" = "Claude（Anthropic APIキー）";
+"intelligence.provider.claudeSubscription" = "Claude Code（あなたのサブスクリプション）";
+"intelligence.provider.codexSubscription" = "Codex CLI（あなたのChatGPTサブスクリプション）";
 "intelligence.provider.ollama" = "Ollama（お使いのMacまたはネットワーク上）";
-"intelligence.provider.openAI" = "OpenAI";
+"intelligence.provider.openAI" = "OpenAI（APIキー）";
 "intelligence.warning.dataLeavesMac" = "文字起こしの内容が%@に送信されます。このデータはMacの外に出ます。";
 "intelligence.warning.staysOnMac" = "モデルはお使いのMac上で動作します。データはどこにも送信されません。";
 
@@ -126,6 +136,7 @@
 "intelligence.availability.notEnabled" = "これらの機能を使うには、システム設定でApple Intelligenceをオンにしてください。";
 "intelligence.availability.unavailableOSVersion" = "これらの機能には、より新しいバージョンのmacOSが必要です。";
 "intelligence.availability.unsupportedDevice" = "このMacは内蔵の言語モデルに対応していません。";
+"intelligence.warning.subscriptionTool" = "このMacにインストールされたツール%@が、あなたのサブスクリプションでサインインした状態で、文字起こしの内容を提供元企業に送信します。このデータはMacの外に出ます。";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "この録音の言語を判別できませんでした。";
@@ -199,6 +210,7 @@
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "音声を読み取れません：%@";
 "error.cancelled" = "処理をキャンセルしました";
+"error.contentRefused" = "システムの言語モデルはこの箇所の分析を拒否しました。一部の話題を慎重に扱うべきと判断して退けるためで、録音に問題はありません。";
 "error.engineFailure" = "エンジンエラー：%@";
 "error.invalidOperation" = "操作を実行できません：%@";
 "error.modelUnavailable" = "モデルを利用できません：%@";

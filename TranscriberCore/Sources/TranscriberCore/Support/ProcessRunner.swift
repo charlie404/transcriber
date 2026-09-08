@@ -51,12 +51,16 @@ enum ProcessRunner {
         _ executable: URL,
         arguments: [String],
         environment: [String: String] = isolatedEnvironment,
+        workingDirectory: URL? = nil,
         onOutputLine: (@Sendable (String) -> Void)? = nil
     ) async throws -> Result {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
         process.environment = environment
+        // Un programme qui lit le dossier d'où on le lance ne doit pas hériter de celui de
+        // l'application : l'appelant choisit ce qu'il lui donne à voir.
+        if let workingDirectory { process.currentDirectoryURL = workingDirectory }
 
         let output = Pipe()
         let errorPipe = Pipe()

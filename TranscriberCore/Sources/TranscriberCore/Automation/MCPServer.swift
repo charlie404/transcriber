@@ -357,6 +357,8 @@ public struct MCPServer: Sendable {
         case .audioDecodingFailed(let detail): return "Cannot read audio: \(detail)"
         case .modelUnavailable(let name): return "Model unavailable: \(name)"
         case .engineFailure(let detail): return "Engine failure: \(detail)"
+        case .contentRefused:
+            return "The system language model declined to analyze this content"
         case .cancelled: return "Processing cancelled"
         case .notFound(let what): return "Not found: \(what)"
         case .invalidOperation(let detail): return "Operation not possible: \(detail)"

@@ -6,6 +6,7 @@ public enum TranscriberError: LocalizedError, Sendable {
     case audioDecodingFailed(String)
     case modelUnavailable(String)
     case engineFailure(String)
+    case contentRefused
     case cancelled
     case notFound(String)
     case invalidOperation(String)
@@ -40,6 +41,14 @@ public enum TranscriberError: LocalizedError, Sendable {
                 format: NSLocalizedString(
                     "error.engineFailure", bundle: .module,
                     value: "Engine failure: %@", comment: ""), detail)
+        case .contentRefused:
+            // Le garde-fou du modèle du système, pas une panne : le distinguer évite de
+            // chercher un défaut du côté de l'application, et de croire le fichier abîmé.
+            return NSLocalizedString(
+                "error.contentRefused", bundle: .module,
+                value:
+                    "The system language model declined to analyze this passage. It judges some subjects sensitive and refuses them; nothing is wrong with the recording.",
+                comment: "")
         case .cancelled:
             return NSLocalizedString(
                 "error.cancelled", bundle: .module, value: "Processing cancelled", comment: "")

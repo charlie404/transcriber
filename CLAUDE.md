@@ -236,6 +236,100 @@ donc faux : il doit décroître quand la réponse attendue s'allonge, d'où `Loc
 (compte rendu 4 000, résumé 6 500, question 5 500, titre 6 000). Le défaut est trompeur : une
 réponse tronquée s'affiche comme une réponse courte, et rien ne dit qu'il en manquait la moitié.
 
+**Le garde-fou du modèle juge l'invite autant que le contenu.** Sur un entretien français
+consacré à la sécurité informatique des voitures, le compte rendu était refusé quatre fois sur
+quatre, en moins d'une seconde, par « Detected content likely to be unsafe », alors que le résumé
+du même fichier aboutissait : c'est l'invite qui fait basculer le verdict, d'où l'apparence d'une
+panne visant une seule fonction. Le contenu n'est pas produit ici, il vient d'un fichier de
+l'utilisateur et ne sort pas de sa machine : `LocalIntelligence` demande donc
+`SystemLanguageModel(useCase:guardrails:)` avec `permissiveContentTransformations`, réglage prévu
+pour la transformation d'un contenu fourni, et les quatre mêmes appels passent. Le refus reste
+possible, il a son erreur à lui (`TranscriberError.contentRefused`, traduite) : le message brut du
+système, en anglais et sans sujet, s'affichait sous « Échec du moteur » et faisait chercher le
+défaut du côté du fichier.
+
+Corollaire de mesure : le délai avant l'échec dit quelle étape a refusé. Une demi-seconde, c'est
+l'invite qui a été écartée avant toute génération ; une vingtaine de secondes, c'est la réponse.
+Les deux se corrigent différemment, et rien dans l'application ne les distingue. Ce qui les montre
+est une sonde de cinquante lignes compilée à côté du projet, qui rejoue l'invite exacte hors de
+l'interface et fait varier un facteur à la fois.
+
+**Une consigne que le modèle ne sait pas suivre fait dérailler toute la réponse.** Elle n'est pas
+ignorée : le modèle se rabat sur ce qu'il a sous les yeux, la transcription, et la recopie. Mesuré
+sur la question libre, même transcription et même question française : « answer in the language of
+the question » a rendu, quarante secondes plus tard, cinq mille caractères recopiés, quand « Write
+your answer in French » a rendu la réponse attendue en neuf secondes. Même famille pour le compte
+rendu : une invite qui posait quatre marqueurs sans dire ce qu'on voulait y lire faisait recopier
+la transcription sous les marqueurs, jusqu'au dépassement de fenêtre. D'où deux règles. L'appelant
+calcule la valeur attendue et la nomme (`answerLanguage` déduit la langue de la question, et
+retombe sur celle du fichier plutôt que sur l'anglais du modèle) ; et l'invite décrit le contenu de
+chaque section, pas seulement sa charpente, en interdisant la citation.
+
+Le renforcement de l'invite ne suffit pas : la recopie tombe de deux fois sur quatre à une fois sur
+quatre, jamais à zéro. Le tirage changeant à chaque appel, `respondWithoutQuoting` mesure la
+réponse (`quotesTheTranscript` : moitié de lignes reprises telles quelles) et rejoue une fois. Ce
+qui distingue les deux cas est net et se mesure : cent à six cents caractères pour une réponse,
+cinq mille pour une recopie.
+
+**Un repli n'est pas un choix.** Le service externe d'analyse n'était essayé que si le modèle
+du système manquait. Sur un Mac où Apple Intelligence fonctionne, activer le service, choisir
+Ollama et nommer un modèle ne changeait donc rien, sans un mot pour le dire : l'interface
+promettait un choix, le code appliquait une hiérarchie. `AnalysisEngine.choice` tranche
+désormais en un seul endroit, pour les quatre fonctions à la fois, et un service activé
+l'emporte. Le motif est le même que celui du curseur de ressemblance et de la case de
+notification : ce n'est pas le réglage qui manque, c'est le chemin entre lui et le code.
+
+Corollaire de vérification : constater que l'analyse « marche » ne prouve rien, puisque les deux
+moteurs répondent. Ce qui prouve le routage est extérieur à l'application, `ollama ps` montrant
+le modèle chargé en mémoire pendant l'analyse.
+
+**Un abonnement grand public ne donne pas d'API, mais sa ligne de commande la remplace.** Les
+abonnements Claude et ChatGPT couvrent les applications, pas l'accès programmatique, qui se paie
+à la clé. En revanche `claude` et `codex` s'authentifient avec l'abonnement lui-même : les lancer
+en sous-processus donne une analyse payée par ce que l'utilisateur paie déjà, sans rien
+contourner. Deux pièges mesurés. L'environnement transmis décide de tout : avec le seul `PATH`
+de `ProcessRunner`, l'outil répond « Not logged in » alors que la même commande répond dans un
+terminal ; il lui faut `HOME`, `USER`, `LOGNAME` et `TMPDIR` pour retrouver ses identifiants. Et
+l'application n'hérite pas du `PATH` d'un terminal : lancée depuis le Finder elle ne voit pas
+Homebrew, d'où la résolution de la commande par une liste de dossiers, et le chemin trouvé
+affiché dans les réglages avant qu'on en ait besoin.
+
+**Les modèles de langue ne se rangent pas dans l'espace de travail.** `ModelCatalog` télécharge
+les modèles de transcription et de diarisation, dont l'application maîtrise le format ; un modèle
+de langue se compte en gigaoctets et appartient à un démon déjà installé. `OllamaCatalog`
+interroge donc `/api/tags` et déclenche `/api/pull` sur l'adresse configurée : l'application ne
+joint jamais le registre elle-même, c'est Ollama qui va chercher le modèle. La lecture du flux de
+téléchargement ligne à ligne est ce qui permet d'afficher une progression plutôt qu'un sablier de
+plusieurs minutes.
+
+Piège d'interface rencontré au passage : dans un formulaire, un `TextField` dont le libellé tient
+sur deux lignes voit sa zone de saisie écrasée à droite, jusqu'à devenir invisible et
+inutilisable. Le libellé reste court, l'exemple passe en filigrane (`prompt:`).
+
+**Une date à la milliseconde ne classe pas des évènements rapprochés.** Les fils de discussion
+étaient triés sur la date de leur dernier message. GRDB écrit les dates à la milliseconde : deux
+fils touchés dans la même milliseconde se départagent alors par leur identifiant, donc par leur
+date de création, et le fil qu'on vient de servir passe derrière celui qu'on a délaissé. Le test
+échouait là où l'usage réel, plus lent, n'aurait rien montré avant longtemps. `conversations`
+ordonne donc sur `MAX(chatMessage.id)`, strictement croissant par construction. Règle générale :
+pour classer par récence, préférer une clé qui ne peut pas produire d'égalité à celle d'une
+horloge tronquée.
+
+**Un onglet de plus peut tronquer la barre, et ça ne se voit pas dans sa propre langue.** Le
+sixième panneau de l'inspecteur faisait déborder le contrôle segmenté : « Discussion » sortait du
+cadre en français, et l'allemand aurait débordé bien avant. Les libellés sont donc devenus des
+icônes, le nom restant porté par l'infobulle et par l'accessibilité. À retenir avant d'ajouter un
+onglet : la largeur disponible se juge dans la langue la plus longue des neuf, jamais dans celle
+où l'on développe.
+
+**L'historique d'une conversation se prend sur la transcription, il ne s'y ajoute pas.** La
+fenêtre est partagée entre invite et réponse : `Budget.history` (2 000 caractères) est retranché
+de `Budget.answer` avant de condenser la transcription. Sans cette soustraction, un échange qui
+s'allonge produirait d'abord une réponse tronquée, puis un appel refusé pour dépassement, sans
+qu'aucun réglage n'ait changé et sans que rien ne le signale. Les tours rappelés sont les plus
+récents, pris entiers : c'est le tour précédent qui donne son sens à « et lui ? », et une réponse
+coupée au milieu d'une phrase se lit comme une affirmation que personne n'a faite.
+
 **Swift 6, concurrence stricte `complete`.** Les types traversant les frontières
 d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne l'est pas.
 
@@ -290,7 +384,7 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 301 cas.
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 333 cas.
 `CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
 vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
 `ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,

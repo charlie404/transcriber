@@ -69,6 +69,7 @@
 "recovery.unreadableHeader" = "L'en-tête de cet enregistrement est illisible.";
 "export.note.noFolder" = "Choisissez un dossier pour l'export automatique.";
 "export.note.folderMissing" = "Le dossier d'export est introuvable : %@";
+"network.setting.subscription" = "Réglages ▸ Analyse ▸ Service externe";
 "network.trigger.models" = "Vous lancez le téléchargement d'un modèle dans Réglages ▸ Modèles.";
 "network.trigger.downloader" = "Vous installez ou mettez à jour le téléchargeur yt-dlp depuis l'application.";
 "network.trigger.media" = "Vous importez un média par son adresse ; yt-dlp contacte ce site.";
@@ -76,6 +77,7 @@
 "network.setting.models" = "Réglages ▸ Confidentialité ▸ Autoriser le téléchargement des modèles";
 "network.setting.download" = "Réglages ▸ Automatisation ▸ Autoriser l'import depuis une adresse";
 "network.setting.analysis" = "Réglages ▸ Analyse ▸ Service externe";
+"network.trigger.subscription" = "Vous lancez une analyse avec un outil d'abonnement comme fournisseur ; cet outil, installé sur ce Mac, envoie la transcription à son éditeur.";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@ : ";
@@ -109,14 +111,22 @@
 "export.meta.model" = "Modèle : %@";
 
 /* Intelligence/ExternalIntelligence.swift */
+"intelligence.error.commandFailed" = "échec de %1$@ : %2$@";
+"intelligence.error.commandNotFound" = "la commande %@ n'est pas installée sur ce Mac";
+"intelligence.error.commandNotSignedIn" = "%@ est installé, mais aucun compte n'y est connecté. Lancez-le une fois dans le Terminal et connectez-vous avec votre abonnement.";
+"intelligence.error.commandTimeout" = "aucune réponse après %d secondes";
 "intelligence.error.externalDisabled" = "la connexion à un modèle externe est désactivée";
 "intelligence.error.invalidEndpoint" = "adresse du service invalide";
+"intelligence.error.noModelName" = "aucun nom de modèle indiqué";
+"intelligence.error.ollamaUnreachable" = "Ollama ne répond pas à cette adresse. Démarrez-le, puis réessayez.";
 "intelligence.error.serviceResponse" = "réponse du service : %@";
 "intelligence.error.unexpectedResponse" = "format de réponse inattendu";
 "intelligence.error.unreadableResponse" = "réponse illisible";
-"intelligence.provider.anthropic" = "Claude (Anthropic)";
+"intelligence.provider.anthropic" = "Claude (clé d'API Anthropic)";
+"intelligence.provider.claudeSubscription" = "Claude Code (votre abonnement)";
+"intelligence.provider.codexSubscription" = "Codex CLI (votre abonnement ChatGPT)";
 "intelligence.provider.ollama" = "Ollama (sur votre machine ou votre réseau)";
-"intelligence.provider.openAI" = "OpenAI";
+"intelligence.provider.openAI" = "OpenAI (clé d'API)";
 "intelligence.warning.dataLeavesMac" = "Le contenu des transcriptions sera envoyé à %@. Ces données quittent votre Mac.";
 "intelligence.warning.staysOnMac" = "Le modèle tourne sur votre machine : aucune donnée ne sort.";
 
@@ -126,6 +136,7 @@
 "intelligence.availability.notEnabled" = "Activez Apple Intelligence dans les Réglages Système pour utiliser ces fonctions.";
 "intelligence.availability.unavailableOSVersion" = "Ces fonctions demandent une version plus récente de macOS.";
 "intelligence.availability.unsupportedDevice" = "Ce Mac ne prend pas en charge le modèle de langue intégré.";
+"intelligence.warning.subscriptionTool" = "L'outil %@ installé sur ce Mac enverra le contenu des transcriptions à son éditeur, connecté avec votre abonnement. Ces données quittent votre Mac.";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "La langue de cet enregistrement n'a pas pu être déterminée.";
@@ -199,6 +210,7 @@
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Lecture audio impossible : %@";
 "error.cancelled" = "Traitement annulé";
+"error.contentRefused" = "Le modèle de langue du système a refusé d'analyser ce passage. Il juge certains sujets sensibles et les écarte ; l'enregistrement, lui, n'a rien d'anormal.";
 "error.engineFailure" = "Échec du moteur : %@";
 "error.invalidOperation" = "Opération impossible : %@";
 "error.modelUnavailable" = "Modèle indisponible : %@";

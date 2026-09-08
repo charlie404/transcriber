@@ -229,3 +229,101 @@ final class LibraryRegressionTests: XCTestCase {
         XCTAssertTrue(try store.searchNotes("préfecture").isEmpty)
     }
 }
+
+/// Fils de discussion tenus sur un enregistrement : ce qui doit survivre à la fermeture.
+///
+/// Une question posée dans l'ancien panneau vivait dans l'état d'une vue, et disparaissait au
+/// premier changement de sélection. Ces cas portent sur ce que la base garde, et sur l'ordre
+/// dans lequel elle le rend.
+final class ConversationRegressionTests: XCTestCase {
+
+    private func makeRecording(_ store: LibraryStore) throws -> Int64 {
+        let inserted = try store.insert(
+            Recording(sourcePath: "/tmp/reunion.wav", title: "Réunion", duration: 42))
+        return try XCTUnwrap(inserted.id)
+    }
+
+    func testAConversationKeepsItsTurnsInOrder() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recordingId = try makeRecording(store)
+        let conversation = try store.createConversation(recordingId: recordingId)
+        let id = try XCTUnwrap(conversation.id)
+
+        try store.appendMessage(conversationId: id, role: .user, text: "De quoi parlent-ils ?")
+        try store.appendMessage(conversationId: id, role: .assistant, text: "Du budget.")
+        try store.appendMessage(conversationId: id, role: .user, text: "Et lui ?")
+
+        let messages = try store.messages(conversationId: id)
+        XCTAssertEqual(messages.map(\.role), [.user, .assistant, .user])
+        XCTAssertEqual(messages.last?.text, "Et lui ?")
+    }
+
+    /// Le fil qu'on vient d'utiliser doit remonter en tête, sinon la liste fige l'ordre de
+    /// création et le fil courant passe sous ceux qu'on a délaissés.
+    func testTheMostRecentlyUsedConversationComesFirst() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recordingId = try makeRecording(store)
+        let first = try XCTUnwrap(try store.createConversation(recordingId: recordingId).id)
+        let second = try XCTUnwrap(try store.createConversation(recordingId: recordingId).id)
+
+        try store.appendMessage(conversationId: first, role: .user, text: "Une question tardive")
+
+        XCTAssertEqual(try store.conversations(recordingId: recordingId).map(\.id), [first, second])
+    }
+
+    /// Le fil se nomme tout seul, à sa première question : demander un titre avant l'échange
+    /// serait demander de nommer une conversation qui n'a pas eu lieu.
+    func testAConversationTakesItsNameFromTheFirstQuestion() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recordingId = try makeRecording(store)
+        let id = try XCTUnwrap(try store.createConversation(recordingId: recordingId).id)
+
+        try store.appendMessage(
+            conversationId: id, role: .user, text: "Que disent-ils du budget de la seconde année ?")
+        try store.appendMessage(conversationId: id, role: .user, text: "Et de la troisième ?")
+
+        let title = try XCTUnwrap(try store.conversation(id: id)?.title)
+        XCTAssertTrue(title.hasPrefix("Que disent-ils du budget"))
+        XCTAssertFalse(
+            title.contains("troisième"), "le titre est celui de la première question, pas la dernière")
+    }
+
+    func testATitleIsCutOnAWordAndNeverInsideOne() {
+        let title = Conversation.title(
+            from: "Que disent-ils du budget de la seconde année et des recrutements prévus ?")
+        XCTAssertTrue(title.hasSuffix("…"))
+        XCTAssertLessThanOrEqual(title.count, 49)
+        XCTAssertFalse(
+            title.replacingOccurrences(of: "…", with: "").hasSuffix(" "),
+            "une coupure propre ne laisse pas d'espace avant les points de suspension")
+        XCTAssertEqual(Conversation.title(from: "Courte question ?"), "Courte question ?")
+    }
+
+    /// Supprimer un enregistrement emporte ses fils : une bibliothèque nettoyée ne garde pas
+    /// des conversations rattachées à un fichier disparu.
+    func testDeletingARecordingTakesItsConversationsAway() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recordingId = try makeRecording(store)
+        let id = try XCTUnwrap(try store.createConversation(recordingId: recordingId).id)
+        try store.appendMessage(conversationId: id, role: .user, text: "Une question")
+
+        let workspace = Workspace(root: FileManager.default.temporaryDirectory
+            .appendingPathComponent("transcriber-tests-\(UUID().uuidString)", isDirectory: true))
+        try store.deleteRecording(id: recordingId, workspace: workspace)
+
+        XCTAssertTrue(try store.conversations(recordingId: recordingId).isEmpty)
+        XCTAssertTrue(try store.messages(conversationId: id).isEmpty)
+    }
+
+    func testDeletingAConversationTakesItsMessagesAway() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recordingId = try makeRecording(store)
+        let id = try XCTUnwrap(try store.createConversation(recordingId: recordingId).id)
+        try store.appendMessage(conversationId: id, role: .user, text: "Une question")
+
+        try store.deleteConversation(id: id)
+
+        XCTAssertTrue(try store.messages(conversationId: id).isEmpty)
+        XCTAssertNil(try store.conversation(id: id))
+    }
+}

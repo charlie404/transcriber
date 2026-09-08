@@ -2553,6 +2553,112 @@
         }
       }
     },
+    "Ask a question": {
+      "comment": "Chat tab, placeholder of the message field.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Frage stellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer una pregunta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poser une question"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai una domanda"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "質問する"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel een vraag"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazer uma pergunta"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提问"
+          }
+        }
+      }
+    },
+    "Ask anything about this recording.": {
+      "comment": "Chat tab, shown when a conversation has no message yet.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle jede Frage zu dieser Aufnahme."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta lo que quieras sobre esta grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posez n'importe quelle question sur cet enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi qualsiasi cosa su questa registrazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この録音について何でも質問できます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel elke vraag over deze opname."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte o que quiser sobre esta gravação."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于这段录音，随便问。"
+          }
+        }
+      }
+    },
     "Assign": {
       "comment": "Button in the speaker panel: assigns the currently selected transcript segments to the single speaker selected in the list.",
       "localizations": {
@@ -3825,6 +3931,59 @@
         }
       }
     },
+    "Chat": {
+      "comment": "Inspector tab holding the conversation about the recording.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dialog"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discussion"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対話"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesprek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话"
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "comment": "Settings: button that looks for a newer yt-dlp release when the installed one is still recent.",
       "localizations": {
@@ -4669,6 +4828,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "将被误判为不同人的多个说话人合并为一个"
+          }
+        }
+      }
+    },
+    "Command": {
+      "comment": "Settings > Analysis, name or full path of the command line tool to run.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Befehl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コマンド"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令"
           }
         }
       }
@@ -6426,6 +6638,59 @@
         }
       }
     },
+    "Delete this conversation": {
+      "comment": "Chat tab, tooltip of the delete button.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Dialog löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar esta conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer cette conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina questa conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この対話を削除"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit gesprek verwijderen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir esta conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除此对话"
+          }
+        }
+      }
+    },
     "Delete this file permanently?": {
       "comment": "Library screen: title of the confirmation dialog shown before deleting one recording, whether from the context menu or the Delete key.",
       "localizations": {
@@ -7270,6 +7535,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "下载"
+          }
+        }
+      }
+    },
+    "Download a Model": {
+      "comment": "Settings > Analysis, field where the user types the name of an Ollama model to pull.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargar un modelo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharger un modèle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica un modello"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルをダウンロード"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model downloaden"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar um modelo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载模型"
+          }
+        }
+      }
+    },
+    "Downloaded.": {
+      "comment": "Settings > Analysis, shown when an Ollama model finished downloading.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scaricato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしました。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedownload."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下载。"
           }
         }
       }
@@ -12951,6 +13322,59 @@
         }
       }
     },
+    "Model (optional)": {
+      "comment": "Settings > Analysis, model name passed to the command line tool; empty means its own default.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell (optional)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo (opcional)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle (facultatif)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello (facoltativo)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル（省略可）"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model (optioneel)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo (opcional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型（可选）"
+          }
+        }
+      }
+    },
     "Model A": {
       "comment": "Picker label in the Compare Two Models sheet, selecting the first transcription model.",
       "localizations": {
@@ -13106,6 +13530,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "模型"
+          }
+        }
+      }
+    },
+    "Models are downloaded by Ollama itself, on this Mac. Nothing is sent to the app.": {
+      "comment": "Settings > Analysis, clarifies that the app never fetches the model itself.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Modelle lädt Ollama selbst auf diesen Mac. Nichts läuft über die App."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los modelos los descarga el propio Ollama, en este Mac. Nada pasa por la aplicación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C'est Ollama qui télécharge les modèles, sur ce Mac. Rien ne transite par l'application."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È Ollama a scaricare i modelli, su questo Mac. Niente passa dall'applicazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルはOllama自身がこのMacにダウンロードします。アプリを経由するものはありません。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ollama downloadt de modellen zelf op deze Mac. Er gaat niets via de app."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os modelos são baixados pelo próprio Ollama, neste Mac. Nada passa pelo aplicativo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型由 Ollama 自己在这台 Mac 上下载，不经过本应用。"
           }
         }
       }
@@ -13746,6 +14223,59 @@
         }
       }
     },
+    "New Conversation": {
+      "comment": "Chat tab, menu item and title shown before the first question of a new thread.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Dialog"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい対話"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuw gesprek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建对话"
+          }
+        }
+      }
+    },
     "New Folder": {
       "comment": "Default name given to a folder created from the library sidebar; the row goes straight into rename mode. Matches the Finder wording.",
       "localizations": {
@@ -13954,6 +14484,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建标签…"
+          }
+        }
+      }
+    },
+    "New conversation": {
+      "comment": "Chat tab, tooltip of the button that starts a new thread.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Dialog"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい対話"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuw gesprek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建对话"
           }
         }
       }
@@ -15173,6 +15756,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "尚未转写"
+          }
+        }
+      }
+    },
+    "Not found on this Mac. Install the tool, or give its full path.": {
+      "comment": "Settings > Analysis, shown when the command line tool cannot be located.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Mac nicht gefunden. Installiere das Werkzeug oder gib den vollständigen Pfad an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encuentra en este Mac. Instala la herramienta o indica su ruta completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introuvable sur ce Mac. Installez l'outil, ou indiquez son chemin complet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non trovato su questo Mac. Installa lo strumento o indica il percorso completo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacでは見つかりません。ツールをインストールするか、フルパスを指定してください。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet gevonden op deze Mac. Installeer het hulpmiddel of geef het volledige pad op."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não encontrado neste Mac. Instale a ferramenta ou informe o caminho completo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 Mac 上找不到。请安装该工具，或填写完整路径。"
           }
         }
       }
@@ -18304,6 +18940,59 @@
         }
       }
     },
+    "Refresh": {
+      "comment": "Settings > Analysis, button reloading the list of models installed in Ollama.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vernieuwen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
     "Refresh the device list": {
       "comment": "Recorder screen, Input group: help tooltip on the circular-arrow button that re-enumerates audio input devices.",
       "localizations": {
@@ -18618,6 +19307,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "重命名说话人"
+          }
+        }
+      }
+    },
+    "Rename the Conversation": {
+      "comment": "Chat tab, title of the dialog renaming the open conversation.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dialog umbenennen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrar la conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer la conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina la conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対話の名前を変更"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesprek hernoemen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear a conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名对话"
+          }
+        }
+      }
+    },
+    "Rename this conversation": {
+      "comment": "Chat tab, tooltip of the rename button.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Dialog umbenennen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrar esta conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer cette conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina questa conversazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この対話の名前を変更"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit gesprek hernoemen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear esta conversa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名此对话"
           }
         }
       }
@@ -21964,55 +22759,55 @@
         }
       }
     },
-    "Summaries, meeting notes, and questions run on your Mac when this model is available.": {
-      "comment": "Settings > Analysis > System Model, caption under the availability label.",
+    "Summaries, meeting notes, and questions run on your Mac with this model.": {
+      "comment": "Settings > Analysis > System Model, shown when the on-device model answers.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammenfassungen, Besprechungsnotizen und Fragen laufen auf deinem Mac, wenn dieses Modell verfügbar ist."
+            "value": "Zusammenfassung, Besprechungsnotizen und Fragen laufen mit diesem Modell auf deinem Mac."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los resúmenes, las actas de reunión y las preguntas se procesan en tu Mac cuando este modelo está disponible."
+            "value": "Los resúmenes, las actas y las preguntas se procesan en tu Mac con este modelo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Résumés, comptes rendus et questions s'exécutent sur votre Mac quand ce modèle est disponible."
+            "value": "Le résumé, le compte rendu et les questions passent par ce modèle, sur votre Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I riassunti, i resoconti delle riunioni e le domande vengono elaborati sul tuo Mac quando questo modello è disponibile."
+            "value": "Riassunti, resoconti e domande passano da questo modello, sul tuo Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このモデルが利用できる場合、要約、議事録、質問への回答はMac上で実行されます。"
+            "value": "要約、議事録、質問はこのモデルを使ってMac上で処理されます。"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Samenvattingen, vergaderverslagen en vragen worden op je Mac verwerkt wanneer dit model beschikbaar is."
+            "value": "Samenvattingen, verslagen en vragen draaien met dit model op je Mac."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resumos, atas de reunião e perguntas são processados no seu Mac quando este modelo está disponível."
+            "value": "Resumos, atas e perguntas são processados no seu Mac com este modelo."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该模型可用时，摘要、会议纪要和提问都在你的 Mac 上运行。"
+            "value": "摘要、会议纪要和提问都由此模型在你的 Mac 上完成。"
           }
         }
       }
@@ -22494,6 +23289,59 @@
         }
       }
     },
+    "Test the Service": {
+      "comment": "Settings > Analysis, button sending a tiny request to check the configuration.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dienst testen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar el servicio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tester le service"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova il servizio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サービスをテスト"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dienst testen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testar o serviço"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试服务"
+          }
+        }
+      }
+    },
     "Text": {
       "comment": "Settings window, tab label for the custom vocabulary and text cleanup settings.",
       "localizations": {
@@ -22543,6 +23391,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "文本"
+          }
+        }
+      }
+    },
+    "The answer follows the language of your question, and cites moments you can click.": {
+      "comment": "Chat tab, second line of the empty state.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antwort folgt der Sprache deiner Frage und nennt anklickbare Zeitpunkte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta sigue el idioma de tu pregunta y cita momentos en los que puedes hacer clic."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse suit la langue de votre question et cite des instants cliquables."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La risposta segue la lingua della tua domanda e cita momenti cliccabili."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答は質問の言語に従い、クリックできる時点を示します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het antwoord volgt de taal van je vraag en noemt momenten waarop je kunt klikken."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A resposta segue o idioma da sua pergunta e cita momentos clicáveis."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答会使用你提问的语言，并给出可点击的时间点。"
           }
         }
       }
@@ -22808,6 +23709,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "背景噪音会根据最安静的段落估算，然后予以去除。只在嘈杂的录音上启用：对干净的录音没有帮助，还会延长处理时间。"
+          }
+        }
+      }
+    },
+    "The external service below is turned on, so it answers instead of this model.": {
+      "comment": "Settings > Analysis > System Model, shown when the external service takes over.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der externe Dienst unten ist eingeschaltet und antwortet anstelle dieses Modells."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servicio externo de abajo está activado, así que responde en lugar de este modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le service externe ci-dessous est activé : c'est lui qui répond, pas ce modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il servizio esterno qui sotto è attivo, quindi risponde al posto di questo modello."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下の外部サービスがオンになっているため、このモデルの代わりにそちらが応答します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De externe dienst hieronder staat aan en antwoordt in plaats van dit model."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço externo abaixo está ativado, então ele responde no lugar deste modelo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下方的外部服务已开启，将代替此模型回答。"
           }
         }
       }
@@ -23289,6 +24243,59 @@
         }
       }
     },
+    "The tool signs in with your own subscription. Sign in once in Terminal; no API key is needed here.": {
+      "comment": "Settings > Analysis, explains that subscription tools need no API key.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Werkzeug meldet sich mit deinem eigenen Abonnement an. Melde dich einmal im Terminal an; hier ist kein API-Schlüssel nötig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La herramienta inicia sesión con tu propia suscripción. Conéctate una vez en el Terminal; aquí no hace falta ninguna clave de API."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'outil se connecte avec votre propre abonnement. Connectez-vous une fois dans le Terminal ; aucune clé d'API n'est nécessaire ici."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo strumento accede con il tuo abbonamento. Accedi una volta nel Terminale; qui non serve alcuna chiave API."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツールはあなた自身のサブスクリプションでサインインします。ターミナルで一度サインインしてください。ここでAPIキーは不要です。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het hulpmiddel meldt zich aan met je eigen abonnement. Meld je één keer aan in Terminal; hier is geen API-sleutel nodig."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta entra com a sua própria assinatura. Faça login uma vez no Terminal; aqui não é preciso chave de API."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该工具使用你自己的订阅登录。在终端里登录一次即可，此处无需 API 密钥。"
+          }
+        }
+      }
+    },
     "The voiceprint will be stored locally to recognize this person in your future files.": {
       "comment": "Explanatory text under the title of the identify sheet, describing what happens when a speaker is attached to a person in the voice library.",
       "localizations": {
@@ -23497,6 +24504,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "外观"
+          }
+        }
+      }
+    },
+    "Thinking…": {
+      "comment": "Chat tab, shown while the model composes its answer.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denkt nach…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réflexion…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sto pensando…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考えています…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denkt na…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考中…"
           }
         }
       }
@@ -25143,6 +26203,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "格式不受支持：%@"
+          }
+        }
+      }
+    },
+    "Untitled": {
+      "comment": "Chat tab, name of a conversation that has no title yet.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Titel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin título"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans titre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza titolo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無題"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zonder titel"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem título"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无标题"
           }
         }
       }
