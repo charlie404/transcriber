@@ -63,6 +63,19 @@
 "export.meta.duration" = "Duração: %@";
 "export.meta.language" = "Idioma: %@";
 "export.meta.speakers" = "Falantes: %@";
+"export.meta.notes" = "Notas";
+"export.meta.summary" = "Resumo";
+"recovery.notAWaveFile" = "Este arquivo não é uma gravação feita pelo Transcriber.";
+"recovery.unreadableHeader" = "Não é possível ler o cabeçalho desta gravação.";
+"export.note.noFolder" = "Escolha uma pasta para a exportação automática.";
+"export.note.folderMissing" = "A pasta de exportação não foi encontrada: %@";
+"network.trigger.models" = "Você inicia o download de um modelo em Ajustes ▸ Modelos.";
+"network.trigger.downloader" = "Você instala ou atualiza o utilitário de download yt-dlp pelo app.";
+"network.trigger.media" = "Você importa um arquivo de mídia pelo endereço dele; o yt-dlp contata esse site.";
+"network.trigger.analysis" = "Você gera um resumo, uma ata de reunião ou faz uma pergunta com o serviço de análise externo ativado.";
+"network.setting.models" = "Ajustes ▸ Privacidade ▸ Permitir o download de modelos";
+"network.setting.download" = "Ajustes ▸ Automação ▸ Permitir importação a partir de uma URL";
+"network.setting.analysis" = "Ajustes ▸ Análise ▸ Serviço Externo";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@: ";

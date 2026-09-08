@@ -20,6 +20,7 @@ struct SearchView: View {
     @State private var filters = SearchFilters()
     @State private var semanticResults: [SemanticIndex.Result] = []
     @State private var results: [SearchHit] = []
+    @State private var noteResults: [NoteHit] = []
     @State private var options: (languages: [String], speakers: [String]) = ([], [])
     @State private var isIndexing = false
     @State private var message: String?
@@ -152,19 +153,43 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                 }
             }
-        } else if results.isEmpty {
+        } else if results.isEmpty && noteResults.isEmpty {
             emptyState
         } else {
-            List(results) { hit in
-                Button {
-                    model.open(hit: hit)
-                    model.sidebarSelection = .library
-                } label: {
-                    resultRow(
-                        title: hit.recordingTitle, speaker: hit.speakerName, start: hit.start,
-                        text: highlighted(hit.snippet), trailing: nil)
+            List {
+                // Les notes viennent en tête : elles portent ce que l'utilisateur a écrit
+                // lui-même, et elles sont peu nombreuses.
+                if !noteResults.isEmpty {
+                    Section("Notes") {
+                        ForEach(noteResults) { hit in
+                            Button {
+                                model.selection = hit.recordingId
+                                model.sidebarSelection = .library
+                            } label: {
+                                resultRow(
+                                    title: hit.recordingTitle, speaker: nil, start: nil,
+                                    text: highlighted(hit.snippet), trailing: nil)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
+                if !results.isEmpty {
+                    Section("Transcripts") {
+                        ForEach(results) { hit in
+                            Button {
+                                model.open(hit: hit)
+                                model.sidebarSelection = .library
+                            } label: {
+                                resultRow(
+                                    title: hit.recordingTitle, speaker: hit.speakerName,
+                                    start: hit.start, text: highlighted(hit.snippet),
+                                    trailing: nil)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
         }
     }
@@ -179,8 +204,10 @@ struct SearchView: View {
                     : "No passage matches “\(filters.query)”."))
     }
 
+    /// `start` est nul pour une note : elle ne se situe nulle part dans l'audio, afficher
+    /// « 00:00 » laisserait croire à un passage du début.
     private func resultRow(
-        title: String, speaker: String?, start: Double, text: Text, trailing: String?
+        title: String, speaker: String?, start: Double?, text: Text, trailing: String?
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -190,9 +217,13 @@ struct SearchView: View {
                 if let trailing {
                     Text(trailing).foregroundStyle(.secondary).monospacedDigit()
                 }
-                Text(TranscriptExporter.timecode(start, includeMilliseconds: false))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                if let start {
+                    Text(TranscriptExporter.timecode(start, includeMilliseconds: false))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "note.text").foregroundStyle(.secondary)
+                }
             }
             .font(.callout)
 
@@ -225,6 +256,9 @@ struct SearchView: View {
         switch mode {
         case .keywords:
             results = model.search(filters: filters)
+            // Une note ne vit pas dans la transcription : sans cette recherche, la promesse
+            // « retrouvable depuis la bibliothèque » affichée sous l'éditeur était fausse.
+            noteResults = model.searchNotes(filters.query)
         case .semantic:
             do {
                 semanticResults = try model.semanticSearch(filters)

@@ -22,7 +22,19 @@ final class DocumentModel {
     var selectedSegmentIds: Set<Int64> = []
     var lastError: String?
 
+    /// Résumé persisté, rechargé avec le fichier. Il vivait auparavant dans l'état d'une vue
+    /// et disparaissait au premier changement de sélection.
+    private(set) var summary: RecordingSummary?
+    /// Notes libres en cours de saisie. Le brouillon est tenu ici et non dans la vue, pour
+    /// survivre au repliement de l'inspecteur.
+    var notesDraft: String = ""
+    /// Notes telles qu'elles sont en base. Sans ce témoin, quitter un enregistrement dont
+    /// l'onglet Notes n'a jamais été ouvert réécrirait le brouillon vide par-dessus ce
+    /// qu'une autre surface (ligne de commande, serveur MCP) vient d'écrire.
+    private var storedNotes: String = ""
+
     private var observationTask: Task<Void, Never>?
+    private var notesFlushTask: Task<Void, Never>?
 
     init(recordingId: Int64, store: LibraryStore, similarityThreshold: Float) {
         self.recordingId = recordingId
@@ -38,6 +50,9 @@ final class DocumentModel {
         self.document = try? store.loadDocument(recordingId: recordingId)
         self.statistics = (try? store.statistics(recordingId: recordingId)) ?? []
         self.annotations = (try? store.annotations(recordingId: recordingId)) ?? []
+        self.summary = try? store.summary(recordingId: recordingId)
+        self.notesDraft = (try? store.recording(id: recordingId))??.notes ?? ""
+        self.storedNotes = self.notesDraft
         loadWaveformIfNeeded()
         observe()
     }
@@ -45,6 +60,9 @@ final class DocumentModel {
     /// Arrete l'observation de la base quand le document quitte l'ecran : un deinit ne peut
     /// pas toucher un etat isole au fil principal, l'arret doit donc etre demande.
     func stopObserving() {
+        // Le brouillon en attente part maintenant : la vue disparaît, et l'anti-rebond
+        // n'aurait plus personne pour le déclencher.
+        flushNotes()
         observationTask?.cancel()
         observationTask = nil
     }
@@ -60,6 +78,13 @@ final class DocumentModel {
                     // `@Observable` notifie a chaque ecriture, sans comparer.
                     guard value != self.document else { continue }
                     self.document = value
+                    // Une note écrite ailleurs (ligne de commande, serveur MCP) est reprise,
+                    // sauf si l'utilisateur est en train d'en saisir une : sa frappe gagne.
+                    let external = value?.recording.notes ?? ""
+                    if external != self.storedNotes, self.notesDraft == self.storedNotes {
+                        self.storedNotes = external
+                        self.notesDraft = external
+                    }
                     self.statistics = (try? self.store.statistics(recordingId: self.recordingId)) ?? []
                     self.annotations =
                         (try? self.store.annotations(recordingId: self.recordingId)) ?? []
@@ -151,6 +176,48 @@ final class DocumentModel {
         annotations = (try? store.annotations(recordingId: recordingId)) ?? []
     }
 
+    // MARK: - Résumé et notes
+
+    /// Enregistre le résumé rendu par le modèle.
+    func storeSummary(_ text: String) {
+        summary = try? store.saveSummary(recordingId: recordingId, text: text)
+    }
+
+    /// Enregistre le résumé retouché par l'utilisateur, marqué comme tel pour qu'une
+    /// régénération demande confirmation avant de l'effacer.
+    func storeEditedSummary(_ text: String) {
+        summary = try? store.saveSummary(recordingId: recordingId, text: text, isEdited: true)
+    }
+
+    func clearSummary() {
+        try? store.deleteSummary(recordingId: recordingId)
+        summary = nil
+    }
+
+    /// Programme l'écriture des notes après une pause de frappe.
+    ///
+    /// Écrire à chaque caractère publierait une notification d'observation par frappe, donc
+    /// une réconciliation du volet de détail : c'est le poste le plus cher de cette vue.
+    func scheduleNotesSave() {
+        notesFlushTask?.cancel()
+        let text = notesDraft
+        notesFlushTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled, let self else { return }
+            try? self.store.updateNotes(recordingId: self.recordingId, notes: text)
+            self.storedNotes = text
+        }
+    }
+
+    /// Écrit le brouillon sans attendre, s'il diffère de ce qui est en base.
+    func flushNotes() {
+        notesFlushTask?.cancel()
+        notesFlushTask = nil
+        guard notesDraft != storedNotes else { return }
+        try? store.updateNotes(recordingId: recordingId, notes: notesDraft)
+        storedNotes = notesDraft
+    }
+
     // MARK: - Corrections de diarisation
 
     private func perform(
@@ -187,6 +254,14 @@ final class DocumentModel {
     func rename(speakerId: Int64, to name: String, undoManager: UndoManager?) {
         perform(String(localized: "Rename Speaker"), undoManager: undoManager) {
             try operations.rename(speakerId: speakerId, to: name)
+        }
+    }
+
+    /// Applique d'un coup les noms déduits du contenu, en une seule écriture donc un seul ⌘Z.
+    func applySpeakerNames(_ names: [Int64: String], undoManager: UndoManager?) {
+        guard !names.isEmpty else { return }
+        perform(String(localized: "Name Speakers"), undoManager: undoManager) {
+            try operations.renameSpeakers(names)
         }
     }
 
@@ -235,6 +310,18 @@ final class DocumentModel {
 
     func people() -> [VoiceLibrary.PersonSummary] {
         (try? library.allPeople()) ?? []
+    }
+
+    /// Personnes connues classées par ressemblance avec la voix d'un locuteur.
+    ///
+    /// Un rapprochement resté sous le seuil n'apparaissait nulle part : la liste
+    /// alphabétique des personnes ne disait rien de la voix, et l'utilisateur devait
+    /// reconnaître lui-même quelqu'un que la machine avait déjà presque identifié.
+    func voiceSuggestions(for speakerId: Int64) -> [VoiceLibrary.Candidate] {
+        guard let speaker = speakers.first(where: { $0.id == speakerId }),
+            let vector = speaker.embeddingVector
+        else { return [] }
+        return (try? library.candidates(for: vector)) ?? []
     }
 
     /// VOX-04 · L'utilisateur déclare qu'un locuteur est une personne connue.

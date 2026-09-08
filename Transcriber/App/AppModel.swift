@@ -151,6 +151,7 @@ final class AppModel {
             observeLibrary(store)
             observeQueue(queue)
             restoreInterruptedWork(store)
+            restoreAbandonedRecordings()
             startWatchingIfNeeded()
             // Relevé au démarrage seulement si la fonction est autorisée : lancer un
             // processus pour un réglage éteint ne renseignerait personne.
@@ -183,17 +184,31 @@ final class AppModel {
         queueTask = Task { [weak self] in
             guard let self else { return }
             for await items in await queue.events() {
-                let finishedBefore = Set(
-                    self.jobs.filter { $0.state.isFinished }.map(\.recordingId))
                 self.jobs = items
-                for item in items where item.state == .done
-                    && !finishedBefore.contains(item.recordingId)
-                {
-                    self.notifyCompletion(item)
+                // La décision « quoi annoncer » vit dans le cœur, où elle est testable :
+                // la file republie sa liste entière à chaque battement, et un échec doit
+                // s'annoncer autant qu'une réussite.
+                for notice in self.noticeReducer.notices(for: items) {
+                    self.notify(notice)
+                }
+                // Une anomalie qui n'a pas fait échouer la transcription, comme un export
+                // automatique impossible, se voit ici : elle ne remplit pas la colonne
+                // d'erreur, qui dirait à tort que le fichier a échoué.
+                for item in items {
+                    guard case .running(let progress) = item.state,
+                        let warning = progress.warning, warning != self.lastProcessingWarning
+                    else { continue }
+                    self.lastProcessingWarning = warning
+                    self.alert = AlertItem(
+                        title: String(localized: "Automatic export failed"), message: warning)
                 }
             }
         }
     }
+
+    private var noticeReducer = JobNoticeReducer()
+    /// Dernière anomalie signalée, pour ne pas rouvrir la même alerte à chaque battement.
+    private var lastProcessingWarning: String?
 
     /// Au lancement, un fichier laissé « en traitement » par une interruption est proposé
     /// à la reprise plutôt que perdu (critère d'acceptation 8).
@@ -211,6 +226,59 @@ final class AppModel {
 
     var interruptedRecordings: [Recording] = []
 
+    // MARK: - Enregistrements abandonnés
+
+    /// Captures qu'un plantage, une coupure ou un ⌘Q a laissées ouvertes : elles n'ont
+    /// aucune ligne en base, seul un marqueur dans l'espace de travail les signale.
+    var pendingRecoveries: [RecordingRecovery.Pending] = []
+    var presentRecordingRecovery = false
+
+    private func restoreAbandonedRecordings() {
+        pendingRecoveries = RecordingRecovery.pendingRecoveries(in: workspace)
+        // Deux feuilles ne s'affichent pas ensemble : celle de la reprise de traitement
+        // passe d'abord, celle-ci prend la suite à sa fermeture.
+        presentRecordingRecovery = !pendingRecoveries.isEmpty && !presentResumePrompt
+    }
+
+    /// Referme la proposition de reprise de traitement et laisse la place à celle des
+    /// enregistrements abandonnés, s'il y en a.
+    func finishResumePrompt() {
+        presentResumePrompt = false
+        interruptedRecordings = []
+        presentRecordingRecovery = !pendingRecoveries.isEmpty
+    }
+
+    /// Verse en bibliothèque un enregistrement retrouvé. Le fichier reste où il est : il
+    /// vit déjà dans l'espace de travail.
+    func restoreRecording(_ pending: RecordingRecovery.Pending) {
+        guard let store else { return }
+        var recording = Recording(
+            sourcePath: pending.audioURL.path,
+            title: pending.audioURL.deletingPathExtension().lastPathComponent,
+            duration: pending.duration,
+            mediaKind: .audio,
+            fileFormat: "wav",
+            importedAt: pending.marker.startedAt,
+            channelMode: pending.marker.isChannelSeparated && settings.diarizeByChannel
+                ? .separatedSources : .mixed)
+        do {
+            recording = try store.insert(recording)
+            RecordingRecovery.clearMarker(pending)
+            pendingRecoveries.removeAll { $0.id == pending.id }
+            selection = recording.id
+            sidebarSelection = .library
+            if settings.autoStartProcessing { enqueue(recording) }
+        } catch {
+            alert = AlertItem(
+                title: String(localized: "Recovery failed"), message: error.localizedDescription)
+        }
+    }
+
+    func discardRecovery(_ pending: RecordingRecovery.Pending) {
+        RecordingRecovery.discard(pending)
+        pendingRecoveries.removeAll { $0.id == pending.id }
+    }
+
     // MARK: - Import
 
     /// Ajoute à la bibliothèque un enregistrement qui vient d'être capturé.
@@ -218,10 +286,14 @@ final class AppModel {
         guard let store else { return }
         var recording = Recording(
             sourcePath: result.url.path,
+            // Sans empreinte, un enregistrement capté échappait au dédoublonnage : le
+            // réimporter depuis le Finder en créait un second exemplaire.
+            checksum: try? AudioNormalizer.quickChecksum(of: result.url),
             title: result.url.deletingPathExtension().lastPathComponent,
             duration: result.duration,
             mediaKind: .audio,
             fileFormat: "wav",
+            recordedAt: result.startedAt,
             // Micro et système sur deux voies : chacune sera diarisée séparément.
             channelMode: result.isChannelSeparated && settings.diarizeByChannel
                 ? .separatedSources : .mixed)
@@ -249,13 +321,27 @@ final class AppModel {
                     title: String(localized: "Files skipped: \(result.rejected.count)"),
                     message: details)
             }
+            // Un fichier déjà en bibliothèque était écarté sans un mot : le dépôt semblait
+            // avoir échoué. On le nomme, et on montre l'exemplaire qui existe déjà.
+            if !result.duplicates.isEmpty, result.rejected.isEmpty {
+                let names = result.duplicates.prefix(5).map(\.title).joined(separator: "\n")
+                self.alert = AlertItem(
+                    title: String(localized: "Already in the library: \(result.duplicates.count)"),
+                    message: names)
+            }
             if settings.autoStartProcessing {
                 for recording in result.imported { self.enqueue(recording) }
+                // Un doublon resté en échec ou jamais traité mérite une nouvelle tentative :
+                // c'est probablement pour cela que l'utilisateur le redépose.
+                for recording in result.duplicates
+                where recording.status == .failed || recording.status == .pending {
+                    self.enqueue(recording)
+                }
             }
             // Sur l'ensemble et non sur `selection` : un import arrivé pendant qu'un lot est
             // sélectionné remplacerait sinon toute la sélection par le premier fichier reçu.
             if self.selectedRecordingIds.isEmpty {
-                self.selection = result.imported.first?.id
+                self.selection = result.imported.first?.id ?? result.duplicates.first?.id
             }
         }
     }
@@ -627,8 +713,31 @@ final class AppModel {
         }
         return try await completeExternally(
             IntelligencePrompts.summary(
-                transcript: LocalIntelligence().transcriptText(value),
+                transcript: LocalIntelligence().transcriptText(
+                    value, limit: LocalIntelligence.Budget.summary),
                 language: value.recording.language))
+    }
+
+    /// Noms des locuteurs déduits du contenu. Comme le résumé, le modèle local passe en
+    /// premier ; le service externe ne prend le relais que si l'utilisateur l'a activé, et
+    /// seulement sur son clic.
+    func identifySpeakerNames(_ document: DocumentModel, candidates: [String]) async throws
+        -> [SpeakerNameInference.Proposal]
+    {
+        guard let value = document.document else { return [] }
+        if LocalIntelligence.availability.isAvailable {
+            return try await LocalIntelligence().identifySpeakerNames(value, candidates: candidates)
+        }
+        let labels = SpeakerNameInference.labels(for: value)
+        guard !labels.isEmpty else { return [] }
+        let transcript = SpeakerNameInference.transcript(
+            value, labels: labels, limit: LocalIntelligence.Budget.speakerNames)
+        let answer = try await completeExternally(
+            IntelligencePrompts.speakerNames(
+                transcript: transcript, labels: labels.map(\.label), candidates: candidates))
+        let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
+        return SpeakerNameInference.proposals(
+            from: parsed, labels: labels, transcript: transcript, candidates: candidates)
     }
 
     func digest(_ document: DocumentModel) async throws -> LocalIntelligence.MeetingDigest {
@@ -636,9 +745,14 @@ final class AppModel {
         if LocalIntelligence.availability.isAvailable {
             return try await LocalIntelligence().digest(value)
         }
+        // Mêmes horodatages et même budget que la voie locale : l'invite demande de citer
+        // un instant, une transcription sans horodatage rendrait cette consigne impossible
+        // à suivre et les citations cliquables ne fonctionneraient que sur un des deux
+        // chemins, sans que rien ne l'explique.
         let answer = try await completeExternally(
             IntelligencePrompts.digest(
-                transcript: LocalIntelligence().transcriptText(value),
+                transcript: LocalIntelligence().transcriptText(
+                    value, limit: LocalIntelligence.Budget.digest, includeTimecodes: true),
                 language: value.recording.language))
         return LocalIntelligence.parseDigest(answer)
     }
@@ -652,7 +766,9 @@ final class AppModel {
         // echange avec l'utilisateur, pas un document tire de la transcription.
         return try await completeExternally(
             IntelligencePrompts.answer(
-                question: question, transcript: LocalIntelligence().transcriptText(value)))
+                question: question,
+                transcript: LocalIntelligence().transcriptText(
+                    value, limit: LocalIntelligence.Budget.answer, includeTimecodes: true)))
     }
 
     // MARK: - Reglages avances
@@ -753,13 +869,31 @@ final class AppModel {
     }
 
     /// Ouvre un selecteur de dossier puis exporte la selection courante.
+    /// Exporte la sélection, ou à défaut ce qui est listé.
+    ///
+    /// Le menu promet « la sélection » et exportait tout le dossier visible : quelqu'un qui
+    /// livre trois entretiens à un client écrivait dans son dossier de livraison toutes les
+    /// transcriptions terminées de la bibliothèque, sans que rien ne le signale.
     func exportVisibleRecordings(format: ExportFormat) {
+        let selected = selectedRecordingIds.isEmpty
+            ? (selection.map { [$0] } ?? [])
+            : Array(selectedRecordingIds)
+        let candidates = selected.isEmpty
+            ? visibleRecordings
+            : visibleRecordings.filter { $0.id.map(selected.contains) ?? false }
+        let ids = candidates.filter { $0.status == .done }.compactMap(\.id)
+        guard !ids.isEmpty else {
+            alert = AlertItem(
+                title: String(localized: "Batch Export"),
+                message: String(localized: "No finished transcript is selected."))
+            return
+        }
+
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = String(localized: "Export Here")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let ids = visibleRecordings.filter { $0.status == .done }.compactMap(\.id)
         let message = exportBatch(recordingIds: ids, format: format, to: url)
         alert = AlertItem(title: String(localized: "Batch Export"), message: message)
     }
@@ -774,6 +908,18 @@ final class AppModel {
 
     /// Vrai des qu'une capture tourne, quelle que soit la surface qui l'a lancee.
     var isRecordingAnywhere: Bool { recorder.isRecording || isMenuBarRecording }
+
+    /// Referme proprement la capture en cours avant que l'application ne quitte.
+    ///
+    /// Sans cela, ⌘Q pendant un entretien laissait le fichier ouvert : l'audio restait sur
+    /// le disque, mais son en-tête annonçait une longueur nulle et rien en base ne signalait
+    /// son existence. La reprise au lancement suivant le retrouve désormais, mais un arrêt
+    /// propre vaut mieux qu'une réparation : il verse l'enregistrement en bibliothèque avec
+    /// sa durée exacte.
+    func finishRecordingBeforeQuitting() async {
+        if isMenuBarRecording { await stopMenuBarRecording() }
+        if recorder.isRecording, let result = await recorder.stop() { importRecording(result) }
+    }
 
     // MARK: - Enregistrement depuis la barre des menus (REC-06, REC-08)
 
@@ -912,6 +1058,15 @@ final class AppModel {
         return (try? store.search(filters: filters)) ?? []
     }
 
+    /// Enregistrements trouvés par leurs notes libres.
+    ///
+    /// Séparés des passages : une note ne se situe nulle part dans l'audio, cliquer dessus
+    /// ouvre le fichier sans déplacer la lecture.
+    func searchNotes(_ query: String) -> [NoteHit] {
+        guard let store else { return [] }
+        return (try? store.searchNotes(query)) ?? []
+    }
+
     func filterOptions() -> (languages: [String], speakers: [String]) {
         (try? store?.filterOptions()) ?? ([], [])
     }
@@ -997,23 +1152,58 @@ final class AppModel {
 
     // MARK: - Notifications (UI-05)
 
-    /// Notification de fin de traitement. Aucune autorisation n'est sollicitée ici :
-    /// si l'utilisateur ne l'a pas encore accordée depuis les réglages, on ne notifie pas.
-    private func notifyCompletion(_ item: JobItem) {
+    /// Poste une annonce décidée par le cœur.
+    private func notify(_ notice: JobNotice) {
         guard settings.notifyOnCompletion else { return }
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
-            guard settings.authorizationStatus == .authorized else { return }
-            let content = UNMutableNotificationContent()
+        let content = UNMutableNotificationContent()
+        switch notice.kind {
+        case .succeeded:
             content.title = String(localized: "Transcription complete")
-            content.body = item.title
-            let request = UNNotificationRequest(
-                identifier: UUID().uuidString, content: content, trigger: nil)
-            center.add(request)
+            content.body = notice.title
+        case .failed(let reason):
+            // Un échec sans sa raison oblige à rouvrir l'application pour savoir s'il faut
+            // réessayer ou convertir le fichier.
+            content.title = String(localized: "Transcription failed")
+            content.body = "\(notice.title)\n\(reason)"
+        case .batchFinished(let succeeded, let failed):
+            content.title = String(localized: "Batch finished")
+            content.body =
+                failed == 0
+                ? String(localized: "\(succeeded) transcripts are ready.")
+                : String(localized: "\(succeeded) ready, \(failed) failed.")
+        }
+        if let id = notice.recordingId { content.userInfo = ["recordingId": id] }
+
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { status in
+            switch status.authorizationStatus {
+            case .authorized, .provisional:
+                center.add(
+                    UNNotificationRequest(
+                        identifier: UUID().uuidString, content: content, trigger: nil))
+            case .notDetermined:
+                // Le réglage est actif par défaut : sans cette demande, l'autorisation
+                // restait indéterminée et rien n'était jamais notifié, case cochée.
+                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    guard granted else { return }
+                    center.add(
+                        UNNotificationRequest(
+                            identifier: UUID().uuidString, content: content, trigger: nil))
+                }
+            default:
+                return
+            }
         }
     }
 
     func requestNotificationPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    /// Ouvre l'enregistrement désigné par une notification cliquée.
+    func revealRecording(id: Int64) {
+        guard recordings.contains(where: { $0.id == id }) else { return }
+        sidebarSelection = .library
+        selection = id
     }
 }

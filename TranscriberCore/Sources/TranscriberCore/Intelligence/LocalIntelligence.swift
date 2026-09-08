@@ -99,6 +99,29 @@ public struct LocalIntelligence: Sendable {
 
     // MARK: - Fonctions
 
+    /// Budgets de transcription, calibrés sur le modèle de macOS par la mesure.
+    ///
+    /// La fenêtre est partagée entre l'invite et la réponse : ce n'est donc pas la taille de
+    /// l'invite seule qui compte. Mesuré sur ce modèle, avec la même transcription allongée :
+    /// une invite de 4 800 caractères rend un compte rendu complet de 5 400 caractères ; à
+    /// 6 800, la réponse tombe à 32 caractères, tronquée faute de place ; à 8 800, l'appel
+    /// échoue par dépassement de fenêtre. Le budget dépend donc de la longueur de la réponse
+    /// attendue, et l'ancienne valeur unique de 12 000 caractères promettait un traitement
+    /// que le modèle ne pouvait pas rendre : sur un fichier long, le compte rendu échouait,
+    /// et le résumé revenait tronqué sans que rien ne le signale.
+    public enum Budget {
+        /// Compte rendu : quatre sections, la réponse la plus longue.
+        public static let digest = 4000
+        /// Résumé : deux cents mots au plus, soit environ 1 400 caractères.
+        public static let summary = 6500
+        /// Question libre : réponse de longueur moyenne.
+        public static let answer = 5500
+        /// Titre et mots clés : réponse très courte.
+        public static let title = 6000
+        /// Noms des locuteurs : une ligne par locuteur, réponse très courte.
+        public static let speakerNames = 6000
+    }
+
     /// LLM-01 · Résumé de la transcription.
     ///
     /// `language` permet d'imposer la langue de rédaction ; par défaut, c'est celle détectée
@@ -108,7 +131,8 @@ public struct LocalIntelligence: Sendable {
     ) async throws -> String {
         try await respond(
             IntelligencePrompts.summary(
-                transcript: transcriptText(document), maximumWords: maximumWords,
+                transcript: transcriptText(document, limit: Budget.summary),
+                maximumWords: maximumWords,
                 language: language ?? document.recording.language))
     }
 
@@ -118,7 +142,8 @@ public struct LocalIntelligence: Sendable {
     {
         let answer = try await respond(
             IntelligencePrompts.digest(
-                transcript: transcriptText(document),
+                transcript: transcriptText(
+                    document, limit: Budget.digest, includeTimecodes: true),
                 language: language ?? document.recording.language))
         return Self.parseDigest(answer)
     }
@@ -129,7 +154,7 @@ public struct LocalIntelligence: Sendable {
     {
         let answer = try await respond(
             IntelligencePrompts.titleAndKeywords(
-                transcript: transcriptText(document, limit: 6000),
+                transcript: transcriptText(document, limit: Budget.title),
                 language: language ?? document.recording.language))
 
         var title = document.recording.title
@@ -157,6 +182,17 @@ public struct LocalIntelligence: Sendable {
         return TitleSuggestion(title: title, keywords: keywords)
     }
 
+    /// Horodatage court, tel que le modèle doit le citer : « 12:04 », « 1:02:03 ».
+    static func timecode(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded())
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, secs)
+            : String(format: "%d:%02d", minutes, secs)
+    }
+
     /// LLM-04 · Question libre sur une transcription.
     ///
     /// Seul cas où la réponse ne suit pas la langue de l'enregistrement : c'est un échange
@@ -168,7 +204,30 @@ public struct LocalIntelligence: Sendable {
     ) async throws -> String {
         try await respond(
             IntelligencePrompts.answer(
-                question: question, transcript: transcriptText(document), language: language))
+                question: question,
+                transcript: transcriptText(
+                    document, limit: Budget.answer, includeTimecodes: true),
+                language: language))
+    }
+
+    /// Noms des locuteurs déduits de ce qui se dit dans la transcription.
+    ///
+    /// La liste rendue ne contient que des propositions défendables : un nom qui n'apparaît
+    /// pas dans le texte est écarté, et une liste de participants, si elle est fournie, fait
+    /// autorité. L'appelant décide ensuite lesquelles appliquer.
+    public func identifySpeakerNames(
+        _ document: TranscriptDocument, candidates: [String] = []
+    ) async throws -> [SpeakerNameInference.Proposal] {
+        let labels = SpeakerNameInference.labels(for: document)
+        guard !labels.isEmpty else { return [] }
+        let transcript = SpeakerNameInference.transcript(
+            document, labels: labels, limit: Budget.speakerNames)
+        let answer = try await respond(
+            IntelligencePrompts.speakerNames(
+                transcript: transcript, labels: labels.map(\.label), candidates: candidates))
+        let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
+        return SpeakerNameInference.proposals(
+            from: parsed, labels: labels, transcript: transcript, candidates: candidates)
     }
 
     /// ASR-10 · Traduction de la transcription, sur l'appareil.
@@ -202,12 +261,22 @@ public struct LocalIntelligence: Sendable {
 
     /// Le modèle a une fenêtre limitée : les transcriptions longues sont réduites en
     /// conservant le début, la fin, et un échantillonnage régulier du milieu.
-    public func transcriptText(_ document: TranscriptDocument, limit: Int = 12000) -> String {
+    public func transcriptText(
+        _ document: TranscriptDocument, limit: Int = 12000, includeTimecodes: Bool = false
+    ) -> String {
         var lines: [String] = []
         for segment in document.segments {
             let speaker = document.speaker(id: segment.speakerId)?.resolvedName ?? "?"
-            lines.append("\(speaker): \(segment.text)")
+            // L'horodatage permet au modèle de citer un instant, donc à la réponse de devenir
+            // cliquable. Sans lui, aucune citation n'est possible.
+            if includeTimecodes {
+                lines.append("[\(Self.timecode(segment.start))] \(speaker): \(segment.text)")
+            } else {
+                lines.append("\(speaker): \(segment.text)")
+            }
         }
+
+
         let joined = lines.joined(separator: "\n")
         guard joined.count > limit else { return joined }
 
@@ -449,6 +518,45 @@ public enum IntelligencePrompts {
 
     // MARK: Invites
 
+    /// Noms des locuteurs, déduits du contenu.
+    ///
+    /// Les locuteurs sont désignés par des étiquettes invariantes plutôt que par leur nom
+    /// affiché, qui suit la langue de l'interface : l'analyse de la réponse doit fonctionner
+    /// à l'identique sur une interface japonaise et sur une interface française.
+    public static func speakerNames(
+        transcript: String, labels: [String], candidates: [String] = []
+    ) -> Request {
+        let list = labels.joined(separator: ", ")
+        let roster =
+            candidates.isEmpty
+            ? ""
+            : """
+
+                The people in this recording are: \(candidates.joined(separator: ", ")).
+                Use only these names. Never invent a name that is not in this list.
+                """
+        return Request(
+            instructions: """
+                You identify who is speaking in a transcript, using only what is said in it.
+                A name counts only when the transcript states it: someone introduces
+                themselves, or another speaker addresses them by name.
+                You never guess from the topic, the tone, or a role. When a speaker is never
+                named, you answer UNKNOWN for that speaker.
+                Answer in English structure regardless of the transcript language.
+                """,
+            prompt: """
+                Below is a transcript where each speaker is written as an invariant label.
+                For every label, give the person's name as stated in the transcript, or
+                UNKNOWN.\(roster)
+
+                Answer with one line per speaker, nothing else, in this exact form:
+                \(labels.first ?? "SPEAKER_01"): Name
+                Labels to answer for: \(list)
+
+                \(transcript)
+                """)
+    }
+
     /// LLM-01 · Résumé de la transcription.
     public static func summary(
         transcript: String, maximumWords: Int = 180, language: String? = nil
@@ -478,6 +586,10 @@ public enum IntelligencePrompts {
             instructions: """
                 You analyze meeting transcripts. You invent nothing: if a section is absent
                 from the transcript, you leave it empty.
+                Each line of the transcript starts with the moment it was said, in square
+                brackets. End a decision, an action or a question with the moment it was
+                raised, for example [12:04], and only with a moment that appears in the
+                transcript.
                 \(directive)
                 """,
             prompt: """
@@ -532,6 +644,9 @@ public enum IntelligencePrompts {
                 You answer questions about a transcript.
                 You rely only on the transcript provided. If the answer is not in it, say so
                 plainly instead of guessing.
+                Each line of the transcript starts with the moment it was said, in square
+                brackets. When you point at a passage, cite that moment the same way, for
+                example [12:04]. Only cite a moment that appears in the transcript.
                 \(directive)
                 """,
             prompt: """

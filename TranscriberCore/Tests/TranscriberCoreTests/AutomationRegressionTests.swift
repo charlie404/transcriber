@@ -244,6 +244,69 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(result.duplicates.first?.sourcePath, file.path)
     }
 
+    /// Un lot mêlant un fichier déjà connu et un fichier neuf doit rendre les deux, chacun
+    /// dans sa catégorie : c'est ce qui permet à l'application de dire « déjà en
+    /// bibliothèque » au lieu de laisser croire à un import raté.
+    func testImportSeparatesTheKnownFileFromTheNewOneInTheSameBatch() async throws {
+        let directory = try makeTemporaryDirectory()
+        let known = directory.appendingPathComponent("connu.wav")
+        let fresh = directory.appendingPathComponent("nouveau.wav")
+        try Data(repeating: 0x42, count: 8192).write(to: known)
+        try Data(repeating: 0x37, count: 8192).write(to: fresh)
+
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let existing = try store.insert(
+            Recording(
+                sourcePath: known.path, checksum: try AudioNormalizer.quickChecksum(of: known),
+                title: "connu", duration: 3))
+
+        let result = await MediaImporter(store: store, workspace: Workspace(root: directory))
+            .import([known, fresh])
+
+        XCTAssertEqual(result.duplicates.map(\.id), [existing.id])
+        XCTAssertEqual(
+            result.imported.count + result.rejected.count, 1,
+            "le fichier neuf doit être traité indépendamment du doublon qui l'accompagne")
+    }
+
+    /// L'inventaire des sorties réseau est la seule surface où l'utilisateur peut vérifier
+    /// la promesse « rien ne sort de la machine ». Affiché en anglais, il serait illisible
+    /// pour huit langues sur neuf, et les chemins de réglages cités ne correspondraient à
+    /// rien de ce qu'il voit à l'écran.
+    func testNetworkDisclosureReadsInTheInterfaceLanguage() throws {
+        for surface in NetworkDisclosure.all {
+            let trigger = try frenchString(triggerKey(for: surface.key))
+            let setting = try frenchString(settingKey(for: surface.key))
+            XCTAssertNotEqual(trigger, surface.trigger, surface.key)
+            XCTAssertNotEqual(setting, surface.setting, surface.key)
+            XCTAssertTrue(
+                setting.contains("Réglages"),
+                "le chemin cité doit porter les libellés que l'utilisateur voit : \(setting)")
+        }
+    }
+
+    /// La sortie de la ligne de commande, elle, reste en anglais : c'est une surface pour
+    /// programmes, elle ne doit pas changer avec la langue de l'utilisateur.
+    func testNetworkCommandStaysInEnglish() throws {
+        let run = try runCLI(["network"])
+        XCTAssertEqual(run.status, 0, run.errorOutput)
+        XCTAssertTrue(run.output.contains("huggingface.co"), run.output)
+        XCTAssertTrue(run.output.contains("Settings ▸ Privacy"), run.output)
+        XCTAssertFalse(run.output.contains("Réglages"), run.output)
+    }
+
+    private func triggerKey(for key: String) -> String {
+        key == "analysis" ? "network.trigger.analysis" : "network.trigger.\(key)"
+    }
+
+    private func settingKey(for key: String) -> String {
+        switch key {
+        case "models": return "network.setting.models"
+        case "downloader", "media": return "network.setting.download"
+        default: return "network.setting.analysis"
+        }
+    }
+
     // MARK: - Français des ressources du cœur
 
     func testFrenchSpeakerPrefixKeepsTheColonAttachedToTheName() throws {

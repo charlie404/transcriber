@@ -14,8 +14,11 @@ struct LibraryView: View {
     @State private var deletionTargets: [Int64] = []
     @State private var filter: StatusFilter = .all
     @State private var sortOrder: [KeyPathComparator<Recording>] = [
-        .init(\.importedAt, order: .reverse)
+        .init(\.effectiveDate, order: .reverse)
     ]
+    /// Trier par date d'enregistrement plutôt que par date d'import : une bibliothèque
+    /// remplie en une soirée n'a sinon qu'une seule date, celle de la soirée.
+    @State private var sortByRecordedDate = true
 
     enum StatusFilter: String, CaseIterable, Identifiable {
         case all, pending, processing, done, failed
@@ -64,6 +67,25 @@ struct LibraryView: View {
         }
         .navigationTitle("Library")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Sort By", selection: $sortByRecordedDate) {
+                        Text("Recording Date").tag(true)
+                        Text("Import Date").tag(false)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                }
+                .help("Choose which date orders the list")
+                .onChange(of: sortByRecordedDate) { _, byRecorded in
+                    sortOrder = [
+                        byRecorded
+                            ? KeyPathComparator(\Recording.effectiveDate, order: .reverse)
+                            : KeyPathComparator(\Recording.importedAt, order: .reverse)
+                    ]
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     model.importTarget = .files
@@ -176,7 +198,7 @@ struct LibraryView: View {
                         recording: recording, job: model.job(for: recording.id ?? -1),
                         tags: model.tags(of: recording.id ?? -1))
                         .tag(recording.id ?? -1)
-                        .onDrag { dragItem(for: recording) }
+                        .itemProvider { dragItem(for: recording) }
                         .contextMenu { contextMenu(for: recording) }
                 }
             }
@@ -215,8 +237,15 @@ struct LibraryView: View {
         }
     }
 
-    /// `onDrag` et non `draggable` : `draggable` pose sur la ligne un geste qui avale le clic
-    /// avec Maj ou Commande, et la liste retombe alors en sélection simple sans rien signaler.
+    /// `itemProvider`, ni `onDrag` ni `draggable` : les deux autres posent sur la rangée un
+    /// geste qui avale le clic, `draggable` celui tenu avec Maj ou Commande, `onDrag` le clic
+    /// simple. La zone morte de `onDrag` épouse le contenu dessiné, donc les textes : mesurée
+    /// en balayant une rangée de 520 points par pas de 20, elle couvrait le titre et la ligne
+    /// « durée · format · date · langue », et laissait passer l'icône et le vide à droite. Un
+    /// clic au milieu d'une rangée tombant souvent sur ce vide, le défaut paraissait
+    /// intermittent alors qu'il ne l'est pas. `itemProvider` laisse la liste gérer elle-même
+    /// la souris et ne fait que lui fournir la charge à glisser : clic simple, ⌘-clic, ⇧-clic
+    /// et glisser d'un lot fonctionnent tous depuis le texte.
     private func dragItem(for recording: Recording) -> NSItemProvider {
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
@@ -456,6 +485,12 @@ struct RecordingRow: View {
                                 recording.duration, includeMilliseconds: false))
                         Text(verbatim: "·")
                         Text(recording.fileFormat.uppercased())
+                        Text(verbatim: "·")
+                        Text(recording.effectiveDate, format: .dateTime.day().month().year())
+                            .help(
+                                recording.recordedAt == nil
+                                    ? String(localized: "Import date")
+                                    : String(localized: "Recording date"))
                         if let language = recording.language {
                             Text(verbatim: "·")
                             Text(LanguageDetector.displayName(for: language))

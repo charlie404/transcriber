@@ -231,6 +231,49 @@ public final class AppDatabase: Sendable {
             }
         }
 
+        // Le résumé devient un livrable : il vit en base, se rouvre avec le fichier et se
+        // modifie. Jusqu'ici il n'était qu'un `@State` de vue, perdu au changement de
+        // sélection, et il fallait le régénérer pour le relire.
+        migrator.registerMigration("v6.summary") { db in
+            _ = try purgeOrphans(db)
+            try db.create(table: "recordingSummary") { t in
+                t.primaryKey("recordingId", .integer)
+                    .references("recording", onDelete: .cascade)
+                t.column("text", .text).notNull()
+                t.column("isEdited", .boolean).notNull().defaults(to: false)
+                t.column("updatedAt", .datetime).notNull()
+            }
+        }
+
+        // Les notes libres d'un enregistrement deviennent cherchables au même titre que la
+        // transcription. L'index porte aussi le titre : chercher un mot du titre ne
+        // renvoyait jusqu'ici que les segments qui le prononçaient.
+        migrator.registerMigration("v6.notesIndex") { db in
+            try db.create(virtualTable: "recording_ft", using: FTS5()) { t in
+                t.synchronize(withTable: "recording")
+                t.tokenizer = .unicode61(diacritics: .remove)
+                t.column("title")
+                t.column("notes")
+            }
+        }
+
+        // Date de prise de son, distincte de la date d'import. Nullable : les
+        // enregistrements déjà en bibliothèque n'en ont pas, et l'affichage retombe sur la
+        // date d'import plutôt que d'inventer une valeur.
+        migrator.registerMigration("v6.recordedAt") { db in
+            try db.alter(table: "recording") { t in
+                t.add(column: "recordedAt", .datetime)
+            }
+        }
+
+        // Chemin de la note écrite par l'export automatique : la retrouver permet de la
+        // réécrire au lieu d'en semer une seconde après un renommage.
+        migrator.registerMigration("v6.noteExport") { db in
+            try db.alter(table: "recording") { t in
+                t.add(column: "exportedNotePath", .text)
+            }
+        }
+
         return migrator
     }
 

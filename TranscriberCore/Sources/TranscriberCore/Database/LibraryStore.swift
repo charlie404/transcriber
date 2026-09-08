@@ -9,15 +9,19 @@ public struct TranscriptDocument: Sendable, Hashable {
     public var segments: [Segment]
     /// Mots indexés par identifiant de segment.
     public var words: [Int64: [Word]]
+    /// Résumé persisté, quand il en existe un : il voyage avec le document pour que les
+    /// exports le portent comme ils portent déjà les notes.
+    public var summary: String?
 
     public init(
         recording: Recording, speakers: [Speaker] = [], segments: [Segment] = [],
-        words: [Int64: [Word]] = [:]
+        words: [Int64: [Word]] = [:], summary: String? = nil
     ) {
         self.recording = recording
         self.speakers = speakers
         self.segments = segments
         self.words = words
+        self.summary = summary
     }
 
     public func speaker(id: Int64?) -> Speaker? {
@@ -49,6 +53,23 @@ public struct SearchHit: Sendable, Hashable, Identifiable {
         self.recordingTitle = recordingTitle
         self.speakerName = speakerName
         self.start = start
+        self.snippet = snippet
+    }
+}
+
+/// Enregistrement trouvé par son titre ou ses notes, sans instant associé.
+///
+/// Distinct d'un `SearchHit` : une note ne se situe nulle part dans l'audio, cliquer dessus
+/// ouvre le fichier sans déplacer la lecture.
+public struct NoteHit: Sendable, Hashable, Identifiable {
+    public var id: Int64 { recordingId }
+    public let recordingId: Int64
+    public let recordingTitle: String
+    public let snippet: String
+
+    public init(recordingId: Int64, recordingTitle: String, snippet: String) {
+        self.recordingId = recordingId
+        self.recordingTitle = recordingTitle
         self.snippet = snippet
     }
 }
@@ -217,8 +238,10 @@ public final class LibraryStore: Sendable {
                 .order(Column("segmentId"), Column("orderIndex"))
                 .fetchAll(db)
             let grouped = Dictionary(grouping: words, by: \.segmentId)
+            let summary = try RecordingSummary.fetchOne(db, key: recordingId)?.text
             return TranscriptDocument(
-                recording: recording, speakers: speakers, segments: segments, words: grouped)
+                recording: recording, speakers: speakers, segments: segments, words: grouped,
+                summary: summary)
         }
     }
 
@@ -236,9 +259,13 @@ public final class LibraryStore: Sendable {
                 let words = try Word
                     .filter(segmentIds.contains(Column("segmentId")))
                     .order(Column("segmentId"), Column("orderIndex")).fetchAll(db)
+                // Le résumé voyage avec le document ici comme dans `loadDocument` : sans
+                // cela, la première observation reçue après l'ouverture effacerait de
+                // l'écran un résumé que la lecture initiale avait affiché.
+                let summary = try RecordingSummary.fetchOne(db, key: recordingId)?.text
                 return TranscriptDocument(
                     recording: recording, speakers: speakers, segments: segments,
-                    words: Dictionary(grouping: words, by: \.segmentId))
+                    words: Dictionary(grouping: words, by: \.segmentId), summary: summary)
             }
             .values(in: database.writer)
     }
@@ -279,7 +306,88 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    // MARK: - Résumé persisté
+
+    public func summary(recordingId: Int64) throws -> RecordingSummary? {
+        try database.read { db in try RecordingSummary.fetchOne(db, key: recordingId) }
+    }
+
+    /// Enregistre ou remplace le résumé d'un enregistrement.
+    @discardableResult
+    public func saveSummary(recordingId: Int64, text: String, isEdited: Bool = false) throws
+        -> RecordingSummary
+    {
+        let summary = RecordingSummary(
+            recordingId: recordingId, text: text, isEdited: isEdited, updatedAt: Date())
+        try database.write { db in try summary.save(db) }
+        return summary
+    }
+
+    public func deleteSummary(recordingId: Int64) throws {
+        _ = try database.write { db in try RecordingSummary.deleteOne(db, key: recordingId) }
+    }
+
+    // MARK: - Notes libres
+
+    /// Écrit les notes sans toucher aux autres colonnes.
+    ///
+    /// Un `update` de la ligne entière écraserait ce que le traitement écrit au même moment
+    /// (état, étape, modèle), et ce que l'utilisateur a changé ailleurs : les notes se
+    /// saisissent pendant que le fichier est en cours de transcription.
+    public func updateNotes(recordingId: Int64, notes: String?) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE recording SET notes = ? WHERE id = ?",
+                arguments: [notes?.isEmpty == true ? nil : notes, recordingId])
+        }
+    }
+
+    /// Mémorise le fichier écrit par l'export automatique.
+    public func updateExportedNotePath(recordingId: Int64, path: String?) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE recording SET exportedNotePath = ? WHERE id = ?",
+                arguments: [path, recordingId])
+        }
+    }
+
     // MARK: - Recherche plein texte
+
+    /// Enregistrements dont les notes contiennent la requête.
+    ///
+    /// L'index porte aussi le titre, ce qui améliore le classement, mais un enregistrement
+    /// trouvé par son seul titre n'est pas rendu : il est déjà visible dans la bibliothèque,
+    /// et l'afficher ici ferait doublon.
+    public func searchNotes(_ query: String, limit: Int = 50) throws -> [NoteHit] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2, let pattern = try? FTS5Pattern(matchingAllPrefixesIn: trimmed)
+        else { return [] }
+
+        return try database.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT recording.id AS recordingId,
+                           recording.title AS recordingTitle,
+                           snippet(recording_ft, 1, '⟦', '⟧', '…', 12) AS snippet,
+                           recording.notes AS notes
+                    FROM recording_ft
+                    JOIN recording ON recording.rowid = recording_ft.rowid
+                    WHERE recording_ft MATCH ? AND recording.notes IS NOT NULL
+                          AND recording.notes != ''
+                    ORDER BY bm25(recording_ft) LIMIT ?
+                    """,
+                arguments: [pattern, limit])
+            return rows.compactMap { row in
+                // Un enregistrement trouvé par son seul titre est déjà visible dans la
+                // bibliothèque : seules les notes justifient une entrée à part.
+                guard let notes = row["notes"] as String?, !notes.isEmpty else { return nil }
+                return NoteHit(
+                    recordingId: row["recordingId"], recordingTitle: row["recordingTitle"],
+                    snippet: row["snippet"])
+            }
+        }
+    }
 
     public func search(_ query: String, limit: Int = 200, recordingId: Int64? = nil) throws
         -> [SearchHit]

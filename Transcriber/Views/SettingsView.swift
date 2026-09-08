@@ -555,6 +555,17 @@ struct AutomationSettingsView: View {
 
     @Environment(AppModel.self) private var model
 
+    /// Le dossier est choisi par un panneau : c'est ce geste qui accorde l'accès à un
+    /// dossier gardé par le système, comme le Bureau ou un coffre synchronisé.
+    private func chooseExportFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = String(localized: "Choose")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.settings.noteExport.folderPath = url.path
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
 
@@ -572,6 +583,35 @@ struct AutomationSettingsView: View {
                 }
 
                 Button("Add a Script…") { addScript() }
+            }
+
+            Section("Automatic Export") {
+                Text(
+                    "When a transcript is finished, write it to a folder of your choice, for example a notes vault. Nothing is sent anywhere; the file is written on this Mac."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Toggle("Export each finished transcript", isOn: $settings.noteExport.isEnabled)
+
+                HStack {
+                    Text(settings.noteExport.folderPath ?? String(localized: "No folder chosen"))
+                        .foregroundStyle(settings.noteExport.folderPath == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button("Choose…") { chooseExportFolder() }
+                }
+
+                Picker("Format", selection: $settings.noteExport.format) {
+                    Text("Markdown").tag(ExportFormat.markdown)
+                    Text("Plain Text").tag(ExportFormat.txt)
+                    Text("JSON").tag(ExportFormat.json)
+                }
+
+                TextField("File name", text: $settings.noteExport.fileNameTemplate)
+                    .help("Available: {{date}}, {{title}}, {{id}}")
             }
 
             Section("MCP Server") {
@@ -662,10 +702,33 @@ struct PrivacySettingsView: View {
                     "No account, no telemetry, no identifier transmitted.",
                     systemImage: "checkmark.shield")
                 Label(
-                    "Only explicitly downloading models uses the network.",
+                    "The network is used only for what you ask for, and every case is listed below.",
                     systemImage: "arrow.down.circle")
             } header: {
                 Text("Offline Operation")
+            }
+
+            // La promesse « rien ne sort de la machine » ne vaut que si l'on peut la
+            // vérifier : cette table est la liste complète des connexions possibles, tenue
+            // à jour par un test qui recense les adresses écrites dans le code.
+            Section("Outgoing Connections") {
+                ForEach(NetworkDisclosure.all) { surface in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(surface.hosts.joined(separator: ", "))
+                            .font(.callout)
+                            .monospaced()
+                        // Les libellés localisés, et non ceux destinés aux programmes : cette
+                        // table est ce qui permet à l'utilisateur de vérifier la promesse.
+                        Text(surface.localizedTrigger)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(surface.localizedSetting)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 2)
+                }
             }
 
             Section("Network") {

@@ -591,4 +591,186 @@ final class PipelineRegressionTests: XCTestCase {
             "un libellé traduit figé en base ne suivrait plus la langue de l'interface")
         XCTAssertFalse(chapters.dropFirst().contains { $0.text.isEmpty })
     }
+
+    // MARK: - Ce qui est annoncé quand la file change d'état
+
+    private func job(_ id: Int64, _ title: String, _ state: JobState) -> JobItem {
+        JobItem(
+            recordingId: id, title: title, state: state, options: .default,
+            enqueuedAt: Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    func testAnnouncesAFinishedJobOnlyOnceEvenAsTheQueueRepublishesItsList() {
+        var reducer = JobNoticeReducer()
+        let items = [job(1, "Entretien", .done)]
+
+        XCTAssertEqual(reducer.notices(for: items).count, 1)
+        XCTAssertTrue(reducer.notices(for: items).isEmpty)
+        XCTAssertTrue(
+            reducer.notices(for: items).isEmpty,
+            "la file republie sa liste à chaque battement : annoncer à chaque fois ferait une bannière par seconde")
+    }
+
+    func testAnnouncesTheReasonWhenAJobFails() {
+        var reducer = JobNoticeReducer()
+        let notices = reducer.notices(for: [job(1, "Cours", .failed("format illisible"))])
+
+        XCTAssertEqual(notices.count, 1)
+        guard case .failed(let reason) = notices.first?.kind else {
+            return XCTFail("un échec doit être annoncé")
+        }
+        XCTAssertEqual(reason, "format illisible")
+    }
+
+    func testStaysSilentWhenTheUserCancelsAJob() {
+        var reducer = JobNoticeReducer()
+        XCTAssertTrue(
+            reducer.notices(for: [job(1, "Podcast", .cancelled)]).isEmpty,
+            "annoncer une annulation revient à répéter à l'utilisateur ce qu'il vient de faire")
+    }
+
+    /// La file traite un fichier à la fois : le regroupement doit tenir dans le temps, sur
+    /// des publications successives, et non sur une seule liste. Compté par publication, il
+    /// ne se déclencherait jamais.
+    func testGroupsAWholeBatchIntoASingleAnnouncement() {
+        var reducer = JobNoticeReducer()
+        var items = (1...6).map { job(Int64($0), "Fichier \($0)", .waiting) }
+
+        // Cinq fichiers finissent l'un après l'autre pendant que le lot avance.
+        for index in 0..<5 {
+            items[index].state = index == 2 ? .failed("format illisible") : .done
+            XCTAssertTrue(
+                reducer.notices(for: items).isEmpty,
+                "annoncer chaque fichier d'un lot ferait une bannière par fichier")
+        }
+
+        items[5].state = .done
+        let notices = reducer.notices(for: items)
+
+        XCTAssertEqual(notices.count, 1)
+        guard case .batchFinished(let succeeded, let failed) = notices.first?.kind else {
+            return XCTFail("la fin du lot doit donner une annonce de lot")
+        }
+        XCTAssertEqual(succeeded, 5)
+        XCTAssertEqual(failed, 1)
+    }
+
+    func testAnnouncesEachFileWhenTheBatchIsSmall() {
+        var reducer = JobNoticeReducer()
+        var items = (1...2).map { job(Int64($0), "Fichier \($0)", .waiting) }
+        items[0].state = .done
+        XCTAssertTrue(reducer.notices(for: items).isEmpty)
+
+        items[1].state = .done
+        let notices = reducer.notices(for: items)
+
+        XCTAssertEqual(
+            notices.count, 2,
+            "deux fichiers ne font pas un lot : chacun mérite son annonce, avec son titre")
+        XCTAssertEqual(notices.map(\.title), ["Fichier 1", "Fichier 2"])
+    }
+
+    func testAnnouncesAgainWhenTheSameRecordingIsProcessedASecondTime() {
+        var reducer = JobNoticeReducer()
+        _ = reducer.notices(for: [job(1, "Entretien", .done)])
+        // Le fichier quitte la file, puis y revient : c'est un nouveau traitement.
+        _ = reducer.notices(for: [])
+
+        XCTAssertEqual(
+            reducer.notices(for: [job(1, "Entretien", .done)]).count, 1,
+            "un second traitement du même fichier doit s'annoncer comme le premier")
+    }
+
+    // MARK: - Le Mac reste éveillé le temps du traitement
+
+    func testKeepsMacAwakeWhilePipelineRuns() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let audio = scratch.appendingPathComponent("audio-16k.wav")
+        try writeTone(seconds: 6, to: audio)
+
+        let inserted = try store.insert(
+            Recording(
+                sourcePath: audio.path, title: "cours", duration: 6,
+                normalizedAudioPath: audio.path))
+        let id = try XCTUnwrap(inserted.id)
+
+        let before = ActivityGuard.activeCount
+        let duringProcessing = Counted()
+        let diarization = ScriptedDiarizationEngine(
+            segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)],
+            duringDiarization: { duringProcessing.record(ActivityGuard.activeCount) })
+        let transcription = ScriptedTranscriptionEngine(
+            output: TranscriptionOutput(
+                text: "bonjour", words: words("bonjour tout le monde", from: 0).words,
+                language: "fr"))
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace, transcriptionEngine: transcription,
+            diarizationEngine: diarization)
+
+        var options = ProcessingOptions.default
+        options.identifySpeakers = false
+        options.languageRepair = LanguageRepair.Options(isEnabled: false)
+        try await pipeline.process(recordingId: id, options: options) { _ in }
+
+        XCTAssertEqual(
+            duringProcessing.value, before + 1,
+            "une file lancée le soir s'interrompt à la veille système si rien ne la retient")
+        XCTAssertEqual(
+            ActivityGuard.activeCount, before,
+            "le verrou survivrait au traitement et empêcherait le Mac de dormir")
+    }
+
+    func testReleasesWakeGuardWhenPipelineFails() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let audio = scratch.appendingPathComponent("audio-16k.wav")
+        try writeTone(seconds: 6, to: audio)
+
+        let inserted = try store.insert(
+            Recording(
+                sourcePath: audio.path, title: "cours", duration: 6,
+                normalizedAudioPath: audio.path))
+        let id = try XCTUnwrap(inserted.id)
+
+        let before = ActivityGuard.activeCount
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace,
+            transcriptionEngine: ScriptedTranscriptionEngine(
+                failure: TranscriberError.invalidOperation("moteur indisponible")),
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)]))
+
+        var options = ProcessingOptions.default
+        options.identifySpeakers = false
+        options.languageRepair = LanguageRepair.Options(isEnabled: false)
+        do {
+            try await pipeline.process(recordingId: id, options: options) { _ in }
+            XCTFail("le moteur devait échouer")
+        } catch {
+            // attendu
+        }
+
+        XCTAssertEqual(
+            ActivityGuard.activeCount, before,
+            "un traitement échoué laisserait sinon la machine éveillée jusqu'à la fermeture")
+    }
+}
+
+/// Relevé thread-safe d'une valeur observée depuis un moteur d'essai.
+private final class Counted: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage = 0
+
+    func record(_ value: Int) {
+        lock.lock()
+        storage = value
+        lock.unlock()
+    }
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
 }

@@ -419,6 +419,45 @@ final class AudioRegressionTests: XCTestCase {
             growth, 25 * 1024 * 1024,
             "deux minutes d'audio demandaient 45 Mo de tampons de trames")
     }
+
+    // MARK: - Date de prise de son
+
+    func testReadsAnIsoCreationDateFromContainerTags() {
+        let date = FFmpegTool.parseMediaDate("2026-03-14T09:30:00.000000Z")
+        XCTAssertNotNil(date)
+        let components = Calendar(identifier: .gregorian).dateComponents(
+            in: TimeZone(secondsFromGMT: 0)!, from: try! XCTUnwrap(date))
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 3)
+        XCTAssertEqual(components.day, 14)
+    }
+
+    func testReadsASpaceSeparatedCreationDate() {
+        XCTAssertNotNil(FFmpegTool.parseMediaDate("2025-11-02 18:45:00"))
+        XCTAssertNotNil(FFmpegTool.parseMediaDate("2024"))
+    }
+
+    func testIgnoresTheQuickTimeEpochAndFutureDates() {
+        XCTAssertNil(
+            FFmpegTool.parseMediaDate("1904-01-01T00:00:00Z"),
+            "un appareil mal réglé écrit l'époque QuickTime : l'afficher tromperait")
+        XCTAssertNil(FFmpegTool.parseMediaDate("2099-01-01T00:00:00Z"))
+        XCTAssertNil(FFmpegTool.parseMediaDate("pas une date"))
+    }
+
+    func testEffectiveDateFallsBackToTheImportDate() {
+        let imported = Date(timeIntervalSince1970: 1_800_000_000)
+        let recorded = Date(timeIntervalSince1970: 1_700_000_000)
+        let withoutDate = Recording(sourcePath: "/tmp/a.wav", title: "A", importedAt: imported)
+        let withDate = Recording(
+            sourcePath: "/tmp/b.wav", title: "B", importedAt: imported, recordedAt: recorded)
+
+        XCTAssertEqual(withoutDate.effectiveDate, imported)
+        XCTAssertEqual(
+            withDate.effectiveDate, recorded,
+            "un entretien de mars classé en septembre reste un entretien de mars")
+    }
+
 }
 
 /// Compte les appels, pour déclencher un échec d'écriture à la tranche voulue.

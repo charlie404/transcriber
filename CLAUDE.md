@@ -120,6 +120,26 @@ de la fenêtre (`count of sheets of window 1`) distingue « rien ne s'ouvre » d
 s'ouvre mal », et une capture du panneau montre quel filtre s'applique vraiment : en mode
 fichiers les médias sont sélectionnables, en mode dossier ils sont grisés.
 
+**`.onDrag` sur une rangée de liste avale le clic posé sur le texte.** Le geste de glisser
+prend pour cible le contenu dessiné : les clics tombant sur un glyphe ne parviennent jamais à la
+sélection de la liste, ceux qui tombent sur l'icône ou sur le vide à droite du texte passent.
+Cliquer sur le titre, ou sur la ligne « durée · format · date · langue », ne sélectionnait donc
+rien, sans surbrillance, sans erreur et sans trace. Le piège tient à la forme de la zone morte :
+elle épouse le texte, si bien que le défaut paraît intermittent et qu'on le croit lié au moment
+du lancement plutôt qu'à l'endroit du clic. `.draggable` n'est pas l'issue, il avale les clics
+tenus avec Maj ou Commande ; `.itemProvider` l'est, car il laisse la liste garder la souris et
+ne lui fournit que la charge à glisser.
+
+Corollaire de mesure : juger sur quelques clics ne montre rien, puisqu'un clic au milieu d'une
+rangée tombe souvent dans le vide qui suit un titre court. Ce qui montre le défaut est un
+**balayage** : cliquer sur toute la largeur d'une rangée par pas de 20 points, en remettant la
+sélection ailleurs entre deux essais, et relever pour chaque abscisse si la rangée s'est
+sélectionnée. La carte obtenue, prise puis morte puis prise, se lit d'un coup d'œil et se
+compare entre deux versions du code. Deux précautions : relever la géométrie de la rangée à
+chaque itération, car la colonne de la liste change de largeur selon qu'un enregistrement est
+sélectionné ou non, et poster de vrais événements souris (`CGEvent`), car le `click at` de
+System Events n'envoie qu'une action d'accessibilité, que les listes SwiftUI n'implémentent pas.
+
 **Le moteur d'entrée signale un changement de configuration à son propre démarrage.**
 `AVAudioEngineConfigurationChange` n'annonce pas que le casque a été débranché : le moteur en
 publie un environ 150 ms après `start()`, avant que le tap n'ait livré son premier bloc. Le
@@ -171,6 +191,15 @@ est donc : **garder les conteneurs montés et laisser SwiftUI réconcilier**. C'
 `.inspector` reste attaché même sans transcription, et pourquoi `DocumentModel` lit son premier
 instantané de façon synchrone plutôt que de laisser l'éditeur passer par son état vide.
 
+Corollaire qui n'est pas une contradiction : un indicateur d'attente reste possible, à condition
+de le **superposer** au sous-arbre monté au lieu de le mettre à sa place, et de rendre la main
+une image avant de construire (`Task.sleep` d'une milliseconde dans le `.task`, sinon le voile et
+le document partent dans la même transaction et rien n'est dessiné avant le travail). Mesuré sur
+une transcription de 34 minutes, le gel le plus long passe de 242-279 ms à 121-130 ms, le travail
+étant coupé en deux tranches séparées par une image ; sur un enregistrement de treize secondes,
+166-191 ms contre 168-180 ms, soit aucun coût. Ce qui aggrave le défaut est le remplacement, pas
+l'indicateur.
+
 Même racine pendant la lecture : chaque publication de `currentTime` déclenche une passe de
 contraintes de toute la fenêtre, soit 80 à 120 ms, quelle que soit la longueur de la
 transcription. C'est pourquoi l'horloge est échantillonnée dix fois par seconde et non trente,
@@ -186,15 +215,40 @@ coordonnées d'une fenêtre changent entre deux essais, il faut retrouver les ra
 libellé ; et `ps -o time` compte tous les fils, donc aussi le travail de la base, ce qui n'est
 pas ce que l'utilisateur subit.
 
+**Un réglage n'a de valeur que s'il atteint le code qui l'utilise.** Trois cas mesurés dans
+ce dépôt, tous muets. Le curseur « ressemblance minimale » était lu par le volet de détail et
+par la bibliothèque de voix de l'application, mais `TranscriptionPipeline` reconstruisait son
+service avec la valeur par défaut : déplacer le curseur ne changeait rien à l'endroit où il
+compte, l'identification automatique en fin de traitement. La case « notifier en fin de
+traitement », cochée par défaut, ne notifiait jamais, l'autorisation n'étant demandée que par
+le `.onChange` de la bascule, qui ne se déclenche pas sur une valeur déjà active. Le menu
+« exporter la sélection » exportait tous les enregistrements visibles. Aucun de ces défauts
+ne produit d'erreur : l'interface promet, le code fait autre chose, et l'utilisateur conclut
+que la fonction est inefficace. D'où la règle : après avoir ajouté ou modifié un réglage,
+suivre sa valeur jusqu'au point d'usage réel, et écrire le test qui l'y observe (par exemple
+`testConfiguredThresholdReachesTheAutomaticNaming`).
+
+**La fenêtre du modèle de langue est partagée entre l'invite et la réponse.** Mesuré sur le
+modèle de macOS avec la même transcription allongée : une invite de 4 800 caractères rend un
+compte rendu complet de 5 400 caractères ; à 6 800, la réponse tombe à 32 caractères, tronquée
+faute de place ; à 8 800, l'appel échoue par dépassement. Un budget unique de transcription est
+donc faux : il doit décroître quand la réponse attendue s'allonge, d'où `LocalIntelligence.Budget`
+(compte rendu 4 000, résumé 6 500, question 5 500, titre 6 000). Le défaut est trompeur : une
+réponse tronquée s'affiche comme une réponse courte, et rien ne dit qu'il en manquait la moitié.
+
 **Swift 6, concurrence stricte `complete`.** Les types traversant les frontières
 d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne l'est pas.
 
 ## Invariants du produit
 
-**Rien ne sort de la machine.** Le réseau ne sert qu'à trois choses, toutes demandées :
-le téléchargement explicite des modèles, celui du téléchargeur yt-dlp et du média que
+**Rien ne sort de la machine.** Le réseau ne sert qu'à quatre choses, toutes demandées :
+le téléchargement explicite des modèles, celui du téléchargeur yt-dlp, celui du média que
 l'utilisateur désigne par son adresse, et un service d'analyse externe désactivé par
-défaut, qui doit toujours prévenir avant d'envoyer quoi que ce soit. Aucune télémétrie,
+défaut, qui doit toujours prévenir avant d'envoyer quoi que ce soit. Cette liste vit dans
+`Support/NetworkDisclosure.swift`, elle alimente les réglages, l'aide et `transcriber
+network`, et `NetworkDisclosureTests` recense les adresses écrites dans le cœur pour
+qu'elle ne puisse pas se démoder en silence : un appel réseau nouveau doit y être déclaré,
+sinon la suite de tests échoue. Aucune télémétrie,
 aucun compte, aucun identifiant transmis. Une fonction nouvelle qui appellerait un service distant sans
 consentement explicite est un défaut, pas une amélioration.
 
@@ -236,11 +290,13 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 231 cas.
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 301 cas.
 `CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
 vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
 `ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,
-`SearchRegressionTests`, `SpeakerRegressionTests`), ce qui évite qu'une correction de plus
+`SearchRegressionTests`, `SpeakerRegressionTests`, `PowerRegressionTests`,
+`RecoveryRegressionTests`, `IntelligenceRegressionTests`, `NetworkDisclosureTests`), ce qui
+évite qu'une correction de plus
 retombe dans un fichier de deux mille lignes. Les noms décrivent un comportement observable
 (`testKeepsTurnsWhenNoSpeechRecognized`). Une correction de bug arrive avec le test qui
 échouait avant elle.

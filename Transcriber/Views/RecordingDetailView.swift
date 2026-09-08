@@ -18,6 +18,8 @@ struct RecordingDetailView: View {
     @State private var showTrackSelection = false
     @State private var followPlayback = true
     @State private var showInspector = true
+    /// Vrai entre le clic et la fin du montage du document, le temps de poser le voile.
+    @State private var isPreparing = false
 
     var body: some View {
         Group {
@@ -27,7 +29,11 @@ struct RecordingDetailView: View {
                 ProgressView()
             }
         }
-        .task(id: recordingId) { setUp() }
+        // Le voile est posé AU-DESSUS du contenu monté, jamais à sa place : remplacer le
+        // sous-arbre par un état intermédiaire oblige AppKit à démonter puis remonter tout
+        // le volet, ce qui coûte davantage que la construction qu'on croyait éviter.
+        .overlay { if isPreparing { preparingVeil } }
+        .task(id: recordingId) { await prepare() }
         .onDisappear { playback.unload() }
         .onChange(of: model.playbackCommand) { _, command in
             guard let command else { return }
@@ -43,6 +49,30 @@ struct RecordingDetailView: View {
             playback.seek(to: seek.time)
             model.pendingSeek = nil
         }
+    }
+
+    /// Montre le voile, laisse une image se dessiner, puis monte le document.
+    ///
+    /// Sans la suspension, le voile et le document seraient posés dans la même transaction :
+    /// le fil principal partirait construire la transcription avant d'avoir rien dessiné, et
+    /// l'utilisateur n'aurait aucun retour de son clic.
+    private func prepare() async {
+        isPreparing = true
+        defer { isPreparing = false }
+        try? await Task.sleep(for: .milliseconds(1))
+        guard !Task.isCancelled else { return }
+        setUp()
+    }
+
+    /// Voile d'attente : il masque la transcription précédente, qui resterait sinon à
+    /// l'écran pendant le montage et donnerait à croire que le clic n'a rien fait.
+    private var preparingVeil: some View {
+        ZStack {
+            Rectangle().fill(.regularMaterial)
+            ProgressView()
+                .controlSize(.large)
+        }
+        .transition(.opacity)
     }
 
     private func setUp() {

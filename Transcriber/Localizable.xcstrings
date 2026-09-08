@@ -27547,49 +27547,55 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit einer Vorlage legst du die genaue Form eines Textexports einmal fest und verwendest sie immer wieder. Datei ▸ Auswahl stapelweise exportieren exportiert alle gerade aufgelisteten Dateien in einem Durchgang."
+            "value": "Mit einer Vorlage legst du die genaue Form eines Textexports einmal fest und verwendest sie immer wieder. Datei ▸ Auswahl exportieren exportiert die ausgewählten Aufnahmen; ist nichts ausgewählt, wird alles exportiert, was die Liste gerade zeigt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una plantilla te permite definir una vez la forma exacta de una exportación de texto y reutilizarla. Archivo ▸ Exportar la selección por lotes exporta de una vez todos los archivos que aparecen en la lista."
+            "value": "Una plantilla permite definir una sola vez la forma exacta de una exportación de texto y reutilizarla. Archivo ▸ Exportar la selección exporta las grabaciones seleccionadas; si no hay ninguna seleccionada, exporta lo que muestra la lista en ese momento."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un gabarit permet de fixer une fois pour toutes la forme exacte d'un export texte, puis de la réutiliser. Fichier ▸ Exporter la sélection par lot exporte en une fois tous les fichiers actuellement listés."
+            "value": "Un gabarit permet de fixer une fois pour toutes la forme exacte d'un export texte, puis de la réutiliser. Fichier ▸ Exporter la sélection exporte les enregistrements que vous avez sélectionnés ; sans sélection, il exporte ce que la liste affiche."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uno schema ti permette di definire una volta sola la forma esatta di un’esportazione di testo e di riutilizzarla. File ▸ Esporta la selezione in blocco esporta in una sola volta tutti i file elencati."
+            "value": "Uno schema ti permette di definire una volta sola la forma esatta di un’esportazione di testo e di riutilizzarla. File ▸ Esporta la selezione esporta le registrazioni selezionate; se non c’è nulla di selezionato, esporta ciò che l’elenco mostra in quel momento."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "テンプレートを使うと、テキスト書き出しの体裁を一度決めておいて何度でも使い回せます。ファイル ▸ 選択項目を一括書き出しは、一覧に表示されているファイルをまとめて書き出します。"
+            "value": "テンプレートを使うと、テキスト書き出しの体裁を一度決めておいて、何度でも使い回せます。ファイル ▸ 選択項目を書き出すは、選択した録音を書き出します。何も選択していない場合は、一覧に表示されている項目を書き出します。"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Met een sjabloon leg je één keer de precieze vorm van een tekstexport vast en hergebruik je die. Archief ▸ Exporteer selectie als batch exporteert in één keer alle bestanden die nu in de lijst staan."
+            "value": "Met een sjabloon leg je één keer de precieze vorm van een tekstexport vast en hergebruik je die. Archief ▸ Exporteer selectie exporteert de opnamen die je hebt geselecteerd; is er niets geselecteerd, dan wordt geëxporteerd wat er op dat moment in de lijst staat."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um modelo de exportação permite definir uma vez o formato exato de uma exportação de texto e reutilizá-lo. Arquivo ▸ Exportar a Seleção em Lote exporta de uma só vez todos os arquivos listados no momento."
+            "value": "Um modelo de exportação permite definir uma vez o formato exato de uma exportação de texto e reutilizá-lo. Arquivo ▸ Exportar a Seleção exporta as gravações que você selecionou; sem nada selecionado, exporta o que a lista mostra no momento."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模板让你把文本导出的具体样式设定一次，之后反复使用。“文件”▸“批量导出所选项”可以把当前列出的所有文件一次性导出。"
+            "value": "模板让你把文本导出的具体样式设定一次，之后反复使用。“文件”▸“导出所选项”会导出你选中的录音；未选中任何内容时，则导出列表当前显示的全部内容。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A template lets you set the exact shape of a text export once and reuse it. File ▸ Export Selection exports the recordings you selected; with nothing selected, it exports what the list currently shows."
           }
         }
       }
@@ -30197,49 +30203,55 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Netzwerk wird nur genutzt, um ein Modell zu laden, das du angefordert hast, sowie vom externen Dienst für die Analyse, wenn du ihn selbst aktivierst."
+            "value": "Das Netzwerk wird in vier Fällen genutzt, und alle vier forderst du selbst an: ein Modell laden, das Downloadprogramm yt-dlp installieren, eine Mediendatei holen, deren Adresse du einfügst, und der externe Dienst für die Analyse, wenn du ihn selbst aktivierst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La red solo se usa para descargar un modelo que hayas pedido y, si lo activas tú mismo, para el servicio de análisis externo."
+            "value": "La red se usa en cuatro casos, todos ellos a petición expresa: descargar un modelo, instalar el descargador yt-dlp, obtener un archivo multimedia a partir de la dirección indicada y el servicio de análisis externo, si se activa expresamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le réseau ne sert qu'à télécharger un modèle que vous avez demandé, et au service d'analyse externe si vous l'activez vous-même."
+            "value": "Le réseau ne sert que dans quatre cas, tous demandés par vous : télécharger un modèle, installer le téléchargeur yt-dlp, récupérer un média dont vous collez l'adresse, et le service d'analyse externe si vous l'activez vous-même."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La rete serve solo a scaricare un modello che hai richiesto, e al servizio di analisi esterno se sei tu ad attivarlo."
+            "value": "La rete serve in quattro casi, tutti su tua richiesta: scaricare un modello, installare il downloader yt-dlp, recuperare un file multimediale di cui incolli l’indirizzo e il servizio di analisi esterno, se sei tu ad attivarlo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ネットワークを使うのは、明示的に指示したモデルのダウンロードと、自分でオンにした場合の外部分析サービスだけです。"
+            "value": "ネットワークを使うのは次の4つの場合だけで、いずれも自分で指示したときに限られます。モデルのダウンロード、yt-dlpダウンローダーのインストール、貼り付けたアドレスからのメディアファイルの取得、そして自分でオンにした場合の外部分析サービスです。"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Het netwerk wordt alleen gebruikt om een model te downloaden waar je zelf om vraagt, en door de externe analysedienst als je die zelf inschakelt."
+            "value": "Het netwerk wordt in vier gevallen gebruikt, en telkens omdat je erom vraagt: een model downloaden, de downloader yt-dlp installeren, een mediabestand ophalen waarvan je het adres plakt, en de externe analysedienst als je die zelf inschakelt."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A rede só é usada para baixar um modelo que você pediu, e pelo serviço de análise externo, se você mesmo o ativar."
+            "value": "A rede é usada em quatro casos, todos eles pedidos por você: baixar um modelo, instalar o utilitário de download yt-dlp, obter um arquivo de mídia cujo endereço você cola e o serviço de análise externo, se você mesmo o ativar."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络只有两种用途：下载你主动要求的模型，以及供你自行启用的外部分析服务使用。"
+            "value": "网络只有四种用途，而且都是你主动要求的：下载模型、安装 yt-dlp 下载工具、获取你粘贴地址的媒体文件，以及你自行启用的外部分析服务。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network is used in four cases, all of them things you ask for: downloading a model, installing the yt-dlp downloader, fetching a media file whose address you paste, and the external analysis service if you turn it on yourself."
           }
         }
       }
@@ -34039,6 +34051,3486 @@
           "stringUnit": {
             "state": "translated",
             "value": "≈ 剩余 %lld 秒"
+          }
+        }
+      }
+    },
+    "%lld ready, %lld failed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ready, %lld failed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prêtes, %lld en échec."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了：%lld件、失敗：%lld件。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld gereed, %lld mislukt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份已就绪，%lld 份失败。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pronte, %lld non riuscite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fertig, %lld fehlgeschlagen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prontas, %lld com falha."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas, %lld fallidas."
+          }
+        }
+      }
+    },
+    "%lld transcripts are ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transcripts are ready."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transcriptions sont prêtes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の文字起こしが完了しました。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transcripten zijn gereed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份文字稿已就绪。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld trascrizioni sono pronte."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Transkripte sind fertig."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transcrições estão prontas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transcripciones listas."
+          }
+        }
+      }
+    },
+    "%lld words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld words"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mots"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld語"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld woorden"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 词"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld parole"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Wörter"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld palavras"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld palabras"
+          }
+        }
+      }
+    },
+    "Add to Library": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Library"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à la bibliothèque"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリに追加"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg toe aan bibliotheek"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加到资料库"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi alla libreria"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Mediathek hinzufügen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar à Biblioteca"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a la biblioteca"
+          }
+        }
+      }
+    },
+    "Already in the library: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in the library: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà dans la bibliothèque : %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリに登録済み：%lld件"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al in de bibliotheek: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在资料库中：%lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già nella libreria: %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits in der Mediathek: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já na biblioteca: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya en la biblioteca: %lld"
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas toe"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applica"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anwenden"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar"
+          }
+        }
+      }
+    },
+    "Automatic Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic Export"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export automatique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動書き出し"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatische export"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动导出"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esportazione automatica"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatischer Export"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportação Automática"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportación automática"
+          }
+        }
+      }
+    },
+    "Available: {{date}}, {{title}}, {{id}}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available: {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibles : {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用できる変数：{{date}}、{{title}}、{{id}}"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschikbaar: {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用变量：{{date}}、{{title}}、{{id}}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibili: {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verfügbar: {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponíveis: {{date}}, {{title}}, {{id}}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibles: {{date}}, {{title}}, {{id}}"
+          }
+        }
+      }
+    },
+    "Batch finished": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch finished"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement par lot terminé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一括処理が完了しました"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch voltooid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量处理完成"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elaborazione in blocco completata"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stapelverarbeitung abgeschlossen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lote concluído"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lote completado"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选取"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswählen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionar"
+          }
+        }
+      }
+    },
+    "Choose which date orders the list": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose which date orders the list"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir la date qui classe la liste"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧の並べ替えに使う日付を選びます"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies welke datum de volgorde van de lijst bepaalt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择按哪个日期排列列表"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli quale data ordina l’elenco"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählen, nach welchem Datum die Liste sortiert wird"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher qual data ordena a lista"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir qué fecha ordena la lista"
+          }
+        }
+      }
+    },
+    "Closest Voices": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closest Voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix les plus proches"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も近い声"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meest gelijkende stemmen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最接近的声音"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci più simili"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ähnlichste Stimmen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vozes Mais Próximas"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voces más parecidas"
+          }
+        }
+      }
+    },
+    "Copy the notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier les notes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "議事録をコピー"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer de notities"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷贝笔记"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia le note"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen kopieren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar as notas"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar las notas"
+          }
+        }
+      }
+    },
+    "Copy the summary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier le résumé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要約をコピー"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer de samenvatting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷贝摘要"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia il riassunto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassung kopieren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar o resumo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar el resumen"
+          }
+        }
+      }
+    },
+    "Export Selection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Selection"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter la sélection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択項目を書き出す"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteer selectie"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出所选项"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta la selezione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl exportieren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar a Seleção"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar la selección"
+          }
+        }
+      }
+    },
+    "Export each finished transcript": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export each finished transcript"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter chaque transcription terminée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしが完了するたびに書き出します"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteer elk voltooid transcript"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出每一份已完成的文字稿"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta ogni trascrizione completata"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes fertige Transkript exportieren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar cada transcrição concluída"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar cada transcripción completada"
+          }
+        }
+      }
+    },
+    "File name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du fichier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル名"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestandsnaam"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件名"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateiname"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do arquivo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre del archivo"
+          }
+        }
+      }
+    },
+    "Find Names": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find Names"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les noms"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を探す"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek namen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找姓名"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trova i nomi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen suchen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar Nomes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar nombres"
+          }
+        }
+      }
+    },
+    "Find speaker names in what is said, on this Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find speaker names in what is said, on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trouver les noms des locuteurs dans ce qui est dit, sur ce Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発話内容から話者名をこのMac上で探します"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek namen van sprekers in wat er gezegd wordt, op deze Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在所说的内容中查找说话人姓名，全程在这台 Mac 上进行"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Individua i nomi degli interlocutori in ciò che viene detto, su questo Mac"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprechernamen im Gesagten finden, auf diesem Mac"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar os nomes dos falantes no que é dito, neste Mac"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar los nombres de los hablantes en lo que se dice, en este Mac"
+          }
+        }
+      }
+    },
+    "Import Date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import Date"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date d’import"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み日"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importdatum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入日期"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di importazione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importdatum"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data de Importação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de importación"
+          }
+        }
+      }
+    },
+    "Import date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import date"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date d’import"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み日"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importdatum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入日期"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di importazione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importdatum"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data de importação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de importación"
+          }
+        }
+      }
+    },
+    "Keep Mine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Mine"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder le mien"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集内容を残す"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behoud mijn versie"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留我的版本"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantieni la mia versione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Version behalten"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter o Meu Texto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar el mío"
+          }
+        }
+      }
+    },
+    "Name Speakers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name Speakers"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nommer les locuteurs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者に名前を付ける"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprekers benoemen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为说话人命名"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assegnazione dei nomi agli interlocutori"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprecher benennen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomear Falantes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignación de nombres a los hablantes"
+          }
+        }
+      }
+    },
+    "Name Speakers from Context": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name Speakers from Context"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nommer les locuteurs par le contexte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文脈から話者に名前を付ける"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprekers benoemen op basis van context"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据上下文为说话人命名"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assegna i nomi degli interlocutori dal contenuto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprecher aus dem Kontext benennen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomear Falantes pelo Contexto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombrar a los hablantes por contexto"
+          }
+        }
+      }
+    },
+    "Name from Context": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name from Context"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nommer par le contexte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文脈から名前を付ける"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benoem via context"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据上下文命名"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomi dal contenuto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus dem Kontext benennen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomear pelo Contexto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombrar por contexto"
+          }
+        }
+      }
+    },
+    "No finished transcript is selected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No finished transcript is selected."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune transcription terminée n’est sélectionnée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了した文字起こしが選択されていません。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is geen voltooid transcript geselecteerd."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择已完成的文字稿。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è selezionata alcuna trascrizione completata."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es ist kein fertiges Transkript ausgewählt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma transcrição concluída está selecionada."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna transcripción completada seleccionada."
+          }
+        }
+      }
+    },
+    "No folder chosen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folder chosen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun dossier choisi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダ未選択"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen map gekozen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选取文件夹"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna cartella scelta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Ordner ausgewählt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma pasta escolhida"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna carpeta seleccionada"
+          }
+        }
+      }
+    },
+    "No name was said clearly enough to propose one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No name was said clearly enough to propose one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun nom n’a été prononcé assez clairement pour être proposé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を提案できるほど明確に発話されていませんでした。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen enkele naam werd duidelijk genoeg uitgesproken om er een voor te stellen."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有名字说得足够清楚，无法给出建议。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun nome è stato pronunciato in modo abbastanza chiaro da poterlo proporre."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Name wurde deutlich genug genannt, um einen Vorschlag zu machen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum nome foi dito com clareza suficiente para ser proposto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún nombre se ha dicho con la claridad suficiente para proponerlo."
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "議事録"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notities"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        }
+      }
+    },
+    "Outgoing Connections": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing Connections"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexions sortantes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部への接続"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitgaande verbindingen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对外连接"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connessioni in uscita"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgehende Verbindungen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexões de Saída"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexiones salientes"
+          }
+        }
+      }
+    },
+    "Participants (optional, comma separated)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participants (optional, comma separated)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participants (facultatif, séparés par des virgules)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参加者（任意、カンマ区切り）"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deelnemers (optioneel, gescheiden door komma’s)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与者（可选，用逗号分隔）"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partecipanti (facoltativo, separati da virgole)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilnehmer (optional, durch Komma getrennt)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participantes (opcional, separados por vírgula)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participantes (opcional, separados por comas)"
+          }
+        }
+      }
+    },
+    "Plain Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain Text"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte brut"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準テキスト"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platte tekst"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纯文本"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo normale"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Text"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto Simples"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto sin formato"
+          }
+        }
+      }
+    },
+    "Reading the transcript…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the transcript…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture de la transcription…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしを読み込み中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het transcript wordt gelezen…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取文字稿…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lettura della trascrizione…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript wird gelesen…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo a transcrição…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo la transcripción…"
+          }
+        }
+      }
+    },
+    "Recording Date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording Date"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date d’enregistrement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音日"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnamedatum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音日期"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di registrazione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahmedatum"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data da Gravação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de grabación"
+          }
+        }
+      }
+    },
+    "Recording Recovered": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording Recovered"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement récupéré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音を復元しました"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname hersteld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复录音"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione recuperata"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme wiederhergestellt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravação Recuperada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación recuperada"
+          }
+        }
+      }
+    },
+    "Recording date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording date"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date d’enregistrement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音日"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnamedatum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音日期"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di registrazione"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahmedatum"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data da gravação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de grabación"
+          }
+        }
+      }
+    },
+    "Recovery failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery failed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La récupération a échoué"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元に失敗しました"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstellen mislukt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复失败"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recupero non riuscito"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellung fehlgeschlagen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falha na recuperação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La recuperación ha fallado"
+          }
+        }
+      }
+    },
+    "Regenerate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regenerate"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Régénérer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生成"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genereer opnieuw"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新生成"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rigenera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu erstellen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerar Novamente"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regenerar"
+          }
+        }
+      }
+    },
+    "Replace": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置換"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vervang"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar"
+          }
+        }
+      }
+    },
+    "Replace the summary you edited?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace the summary you edited?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer le résumé que vous avez modifié ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集した要約を置き換えますか？"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De bewerkte samenvatting vervangen?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要替换你编辑过的摘要吗？"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituire il riassunto modificato?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die bearbeitete Zusammenfassung ersetzen?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir o resumo que você editou?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reemplazar el resumen editado?"
+          }
+        }
+      }
+    },
+    "Saved automatically. Searchable from the library.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved automatically. Searchable from the library."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré automatiquement. Retrouvable depuis la recherche de la bibliothèque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動的に保存され、ライブラリから検索できます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt automatisch bewaard. Doorzoekbaar vanuit de bibliotheek."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动存储。可在资料库中搜索。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvate automaticamente. Ricercabili dalla libreria."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird automatisch gesichert. Über die Mediathek durchsuchbar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvas automaticamente. Podem ser encontradas pela busca da biblioteca."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda automáticamente. Se puede buscar desde la biblioteca."
+          }
+        }
+      }
+    },
+    "Sort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar"
+          }
+        }
+      }
+    },
+    "Sort By": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort By"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替えの基準"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren nach"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por"
+          }
+        }
+      }
+    },
+    "The names people say in the recording are read on this Mac. Nothing is sent anywhere, and nothing is applied until you accept it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The names people say in the recording are read on this Mac. Nothing is sent anywhere, and nothing is applied until you accept it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les noms prononcés dans l’enregistrement sont lus sur ce Mac. Rien n’est envoyé nulle part, et rien n’est appliqué avant votre accord."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音の中で話された名前は、このMac上で読み取られます。どこにも送信されず、承認するまで何も適用されません。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De namen die in de opname worden uitgesproken, worden op deze Mac gelezen. Er wordt niets verstuurd, en er wordt niets toegepast voordat je het accepteert."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音中提到的名字会在这台 Mac 上读取。不会有任何内容被发送出去，在你确认之前也不会应用任何更改。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I nomi pronunciati nella registrazione vengono letti su questo Mac. Nulla viene inviato altrove e nulla viene applicato prima della conferma."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Namen, die in der Aufnahme genannt werden, werden auf diesem Mac gelesen. Nichts wird irgendwohin gesendet, und nichts wird übernommen, bevor du es bestätigst."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os nomes ditos na gravação são lidos neste Mac. Nada é enviado para fora do seu Mac, e nada é aplicado antes de você aceitar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los nombres que se dicen en la grabación se leen en este Mac. No se envía nada a ninguna parte, y no se aplica nada hasta que se acepte."
+          }
+        }
+      }
+    },
+    "The network is used only for what you ask for, and every case is listed below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network is used only for what you ask for, and every case is listed below."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le réseau ne sert qu’à ce que vous demandez, et tous les cas sont listés ci-dessous."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワークを使用するのは、指示した処理のときだけです。該当する場合をすべて以下に示します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het netwerk wordt alleen gebruikt voor wat je zelf vraagt, en elk geval staat hieronder vermeld."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络只用于你主动要求的操作，所有情形都列在下方。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La rete viene usata solo per le operazioni richieste, e ogni caso è elencato qui sotto."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Netzwerk wird nur für das genutzt, was du anforderst, und jeder Fall ist unten aufgeführt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rede só é usada para o que você pede, e todos os casos estão listados abaixo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La red solo se usa para lo que se pide, y todos los casos se enumeran a continuación."
+          }
+        }
+      }
+    },
+    "The text you wrote will be lost.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text you wrote will be lost."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte que vous avez écrit sera perdu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力したテキストは失われます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De tekst die je hebt geschreven, gaat verloren."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你写的文本将会丢失。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo scritto andrà perso."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der eingegebene Text geht verloren."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto que você escreveu será perdido."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto escrito se perderá."
+          }
+        }
+      }
+    },
+    "Transcriber closed while recording. The audio was found on disk and repaired; the last few seconds may be missing.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber closed while recording. The audio was found on disk and repaired; the last few seconds may be missing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber s’est fermé pendant un enregistrement. L’audio a été retrouvé sur le disque et réparé ; les toutes dernières secondes peuvent manquer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音中にTranscriberが終了しました。音声はディスク上で見つかり、修復されました。最後の数秒が欠けている可能性があります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber is tijdens het opnemen afgesloten. De audio is op de schijf teruggevonden en hersteld; de laatste seconden ontbreken mogelijk."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber 在录制过程中关闭了。音频已在磁盘上找到并修复；最后几秒可能缺失。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber si è chiuso durante la registrazione. L’audio è stato trovato sul disco e riparato; potrebbero mancare gli ultimi secondi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber wurde während einer Aufnahme beendet. Das Audio wurde auf der Festplatte gefunden und repariert; die letzten Sekunden können fehlen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Transcriber foi encerrado durante uma gravação. O áudio foi encontrado no disco e reparado; os últimos segundos podem estar faltando."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber se ha cerrado mientras grababa. El audio se ha encontrado en el disco y se ha reparado; puede que falten los últimos segundos."
+          }
+        }
+      }
+    },
+    "Transcription failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription failed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription a échoué"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしに失敗しました"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriptie mislukt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写失败"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione non riuscita"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkription fehlgeschlagen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falha na transcrição"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción ha fallado"
+          }
+        }
+      }
+    },
+    "When a transcript is finished, write it to a folder of your choice, for example a notes vault. Nothing is sent anywhere; the file is written on this Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a transcript is finished, write it to a folder of your choice, for example a notes vault. Nothing is sent anywhere; the file is written on this Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une transcription est terminée, elle est écrite dans un dossier de votre choix, par exemple une base de notes. Rien n’est envoyé nulle part ; le fichier est écrit sur ce Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしが完了したら、指定したフォルダ（メモの保管庫など）に書き出します。どこにも送信されず、ファイルはこのMac上に書き出されます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zodra een transcript klaar is, wordt het weggeschreven naar een map naar keuze, bijvoorbeeld de map van je notitie-app. Er wordt niets verstuurd; het bestand wordt op deze Mac geschreven."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字稿完成后，会写入你选择的文件夹，例如笔记库。不会有任何内容被发送出去；文件写在你的 Mac 上。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando una trascrizione è completata, viene scritta in una cartella a tua scelta, per esempio un archivio di note. Nulla viene inviato altrove: il file viene scritto su questo Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobald ein Transkript fertig ist, wird es in einen Ordner deiner Wahl geschrieben, zum Beispiel in eine Notizsammlung. Nichts wird irgendwohin gesendet; die Datei wird auf diesem Mac geschrieben."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando uma transcrição fica pronta, ela é gravada em uma pasta à sua escolha, por exemplo um cofre de notas. Nada é enviado para fora do seu Mac; o arquivo é gravado neste Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando una transcripción está completada, se escribe en la carpeta elegida, por ejemplo un almacén de notas. No se envía nada a ninguna parte; el archivo se escribe en este Mac."
+          }
+        }
+      }
+    },
+    "When you list the people present, only these names are proposed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you list the people present, only these names are proposed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand vous listez les personnes présentes, seuls ces noms sont proposés"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出席者を入力すると、その名前だけが候補として提案されます"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als je de aanwezigen opsomt, worden alleen deze namen voorgesteld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列出在场的人之后，只会建议这些名字"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elencando le persone presenti, vengono proposti solo questi nomi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn die anwesenden Personen genannt sind, werden nur diese Namen vorgeschlagen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando você lista as pessoas presentes, apenas esses nomes são propostos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si se indican las personas presentes, solo se proponen esos nombres"
+          }
+        }
+      }
+    },
+    "help.privacy.disclosure": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings ▸ Privacy lists every connection the app can open, the address it reaches, what triggers it and the setting that turns it off. The command “transcriber network” prints the same list."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“设置”▸“隐私”会列出 App 可能建立的每一个连接、它访问的地址、触发它的操作，以及用来关闭它的设置项。“transcriber network”命令会打印同一份清单。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes ▸ Privacidade lista todas as conexões que o app pode abrir, o endereço que cada uma alcança, o que a dispara e o ajuste que a desativa. O comando “transcriber network” exibe a mesma lista."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages ▸ Confidentialité liste chaque connexion que l'app peut ouvrir, l'adresse qu'elle atteint, ce qui la déclenche et le réglage qui la désactive. La commande « transcriber network » affiche la même liste."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen ▸ Datenschutz führt jede Verbindung auf, die die App öffnen kann: die Adresse, die sie erreicht, was sie auslöst und die Einstellung, die sie abschaltet. Der Befehl „transcriber network“ gibt dieselbe Liste aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes ▸ Privacidad enumera todas las conexiones que la app puede abrir, la dirección a la que llega cada una, qué la desencadena y el ajuste que la desactiva. El comando «transcriber network» muestra esa misma lista."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 ▸ プライバシーには、このアプリが開く可能性のあるすべての接続について、接続先のアドレス、接続のきっかけ、オフにするための設定が一覧表示されます。コマンド「transcriber network」でも同じ一覧を表示できます。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni ▸ Privacy elenca ogni connessione che l’app può aprire, l’indirizzo che raggiunge, che cosa la avvia e l’impostazione che la disattiva. Il comando “transcriber network” stampa lo stesso elenco."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen ▸ Privacy somt elke verbinding op die de app kan openen: het adres dat ze bereikt, wat haar in gang zet en de instelling die haar uitschakelt. De opdracht ‘transcriber network’ toont dezelfde lijst."
+          }
+        }
+      }
+    },
+    "help.analysis.persisted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A summary is kept with the recording: it comes back when you reopen the file, it can be edited in place, and it travels with the transcript into exports. Asking for a new one when you edited the old one asks for confirmation first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要会随录音一起保存：重新打开该文件时它会再次出现，可以就地编辑，也会随文字稿一起导出。如果你编辑过原有的摘要，再要求生成新的摘要时会先请你确认。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resumo é guardado junto com a gravação: ele reaparece quando você abre o arquivo de novo, pode ser editado ali mesmo e acompanha a transcrição nas exportações. Pedir um resumo novo depois de ter editado o anterior pede confirmação antes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un résumé est conservé avec l'enregistrement : il revient quand vous rouvrez le fichier, il se modifie sur place, et il accompagne la transcription dans les exports. En demander un nouveau alors que vous avez modifié le précédent demande d'abord confirmation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Zusammenfassung bleibt bei der Aufnahme gespeichert: Sie ist wieder da, wenn du die Datei erneut öffnest, sie lässt sich an Ort und Stelle bearbeiten, und sie wandert mit dem Transkript in die Exporte. Forderst du eine neue an, nachdem du die alte bearbeitet hast, wird vorher nachgefragt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El resumen se guarda junto con la grabación: reaparece al volver a abrir el archivo, se puede editar directamente en su sitio y acompaña a la transcripción en las exportaciones. Si se solicita uno nuevo después de haber editado el anterior, primero se pide confirmación."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要約は録音とともに保存されます。ファイルを開き直せばそのまま表示され、その場で編集でき、書き出しでも文字起こしと一緒に出力されます。編集済みの要約があるときに新しい要約を作成しようとすると、先に確認を求められます。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il riassunto viene conservato insieme alla registrazione: ricompare quando riapri il file, si può modificare sul posto e accompagna la trascrizione nelle esportazioni. Se ne chiedi uno nuovo dopo aver modificato il precedente, viene chiesta prima una conferma."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een samenvatting blijft bij de opname bewaard: ze verschijnt weer wanneer je het bestand opnieuw opent, je kunt ze ter plekke bewerken, en ze gaat met het transcript mee in de export. Vraag je een nieuwe samenvatting terwijl je de vorige hebt bewerkt, dan wordt eerst om bevestiging gevraagd."
+          }
+        }
+      }
+    },
+    "help.analysis.moments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model receives the transcript with its timings, so it can point at a moment. When it does, the moment becomes a link: click it and playback jumps there. A moment that matches nothing in the recording stays plain text rather than sending you nowhere."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型拿到的文字稿带有时间信息，因此它可以指向某个时刻。指向时，该时刻会变成一个链接：点按它，播放就会跳到那里。在录音中找不到对应位置的时刻则保持为普通文本，不会变成点了也跳不到任何地方的链接。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O modelo recebe a transcrição com suas marcações de tempo, então pode apontar um instante preciso. Quando isso acontece, o instante vira um link: clique nele e a reprodução salta até lá. Um instante que não corresponde a nada na gravação continua sendo texto simples, em vez de levar você a lugar nenhum."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle reçoit la transcription avec ses horodatages : il peut donc désigner un moment précis. Quand il le fait, ce moment devient un lien : cliquez dessus et la lecture y saute. Un moment qui ne correspond à rien dans l'enregistrement reste du texte simple, plutôt que de vous envoyer nulle part."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell erhält das Transkript mit seinen Zeitstempeln und kann deshalb auf einen Zeitpunkt verweisen. Tut es das, wird der Zeitpunkt zu einem Link: Ein Klick darauf, und die Wiedergabe springt dorthin. Ein Zeitpunkt, der zu nichts in der Aufnahme passt, bleibt einfacher Text, statt ins Leere zu führen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo recibe la transcripción con sus marcas de tiempo, de modo que puede señalar un momento concreto. Cuando lo hace, ese momento se convierte en un enlace: al hacer clic en él, la reproducción salta hasta ahí. Un momento que no corresponde a nada de la grabación se queda en texto simple, en lugar de convertirse en un enlace que no lleva a ninguna parte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルにはタイミング付きの文字起こしが渡されるため、特定の箇所を指し示せます。示された箇所はリンクになり、クリックすると再生がその位置にジャンプします。録音内のどこにも一致しない箇所は、どこにも移動しないリンクにはせず、そのままのテキストとして残します。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello riceve la trascrizione con i suoi tempi, quindi può indicare un momento preciso. In tal caso il momento diventa un link: basta un clic e la riproduzione salta lì. Un momento che non corrisponde a nulla nella registrazione resta testo semplice, invece di non portare da nessuna parte."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het model krijgt het transcript met de tijdcodes erbij, zodat het naar een moment kan verwijzen. Doet het dat, dan wordt dat moment een link: klik erop en het afspelen springt daarheen. Een moment dat met niets in de opname overeenkomt, blijft gewone tekst in plaats van je nergens heen te sturen."
+          }
+        }
+      }
+    },
+    "help.analysis.speakerNames": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speakers ▸ Name from Context reads the names people say to each other and proposes one per speaker. A name that never appears in the transcript is refused, and nothing is written until you tick it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“说话人”▸“根据上下文命名”会读取人们相互称呼的名字，并为每位说话人提议一个。文字稿中从未出现过的名字会被拒绝，而且在你勾选之前不会写入任何内容。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falantes ▸ Nomear pelo Contexto lê os nomes que as pessoas dizem umas às outras e propõe um nome por falante. Um nome que nunca aparece na transcrição é recusado, e nada é gravado enquanto você não marcar a sugestão."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locuteurs ▸ Nommer par le contexte relève les noms que les personnes se donnent entre elles et en propose un par locuteur. Un nom qui n'apparaît jamais dans la transcription est refusé, et rien n'est écrit tant que vous ne l'avez pas coché."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprecher ▸ Aus dem Kontext benennen liest die Namen, die sich die Beteiligten gegenseitig nennen, und schlägt für jeden Sprecher einen vor. Ein Name, der im Transkript nirgends vorkommt, wird abgelehnt, und nichts wird übernommen, bevor du ihn aktivierst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hablantes ▸ Nombrar por contexto lee los nombres que las personas se dicen entre sí y propone uno para cada hablante. Un nombre que no aparece en la transcripción se rechaza, y no se escribe nada mientras no se marque la casilla correspondiente."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者 ▸ 文脈から名前を付けるは、会話の中で互いに呼び合っている名前を読み取り、話者ごとに1つずつ候補を提案します。文字起こしに一度も出てこない名前は採用されず、チェックを入れるまで何も書き込まれません。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interlocutori ▸ Nomi dal contenuto legge i nomi che le persone si scambiano e ne propone uno per interlocutore. Un nome che non compare mai nella trascrizione viene rifiutato, e nulla viene scritto finché non lo selezioni."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprekers ▸ Benoem via context leest de namen die de aanwezigen tegen elkaar uitspreken en stelt er één per spreker voor. Een naam die nergens in het transcript voorkomt, wordt geweigerd, en er wordt niets vastgelegd zolang je het voorstel niet aanvinkt."
+          }
+        }
+      }
+    },
+    "help.record.recovery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Mac stays awake while recording and while a transcript is being made, so a long job does not stop when the screen goes dark. Closing the lid still puts the Mac to sleep."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制期间以及生成文字稿期间，你的 Mac 会保持唤醒，因此屏幕变暗也不会中断长时间的任务。合上盖子仍然会让 Mac 进入睡眠。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu Mac não entra em repouso enquanto grava, nem enquanto uma transcrição está sendo feita, de modo que um trabalho longo não para quando a tela apaga. Fechar a tampa continua colocando o Mac em repouso."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre Mac reste éveillé pendant un enregistrement et pendant la fabrication d'une transcription : un traitement long ne s'arrête donc pas quand l'écran s'éteint. Rabattre l'écran endort toujours le Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Mac bleibt während einer Aufnahme und während der Erstellung eines Transkripts wach, damit ein langer Durchlauf nicht abbricht, wenn der Bildschirm dunkel wird. Klappst du den Deckel zu, wechselt der Mac weiterhin in den Ruhezustand."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Mac no entra en reposo mientras se graba ni mientras se genera una transcripción, de modo que un trabajo largo no se detiene cuando la pantalla se apaga. Cerrar la tapa sigue poniendo el Mac en reposo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音中と文字起こしの作成中は、Macがスリープしません。画面が暗くなっても、長い処理が途中で止まることはありません。ただし、ふたを閉じた場合はこれまでどおりスリープします。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il Mac resta sveglio durante la registrazione e durante la creazione di una trascrizione, così un lavoro lungo non si interrompe quando lo schermo si spegne. Chiudendo il coperchio, però, il Mac va comunque in stop."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je Mac blijft wakker tijdens het opnemen en terwijl een transcript wordt gemaakt, zodat een lange taak niet stopt wanneer het scherm op zwart gaat. Sluit je de klep, dan gaat de Mac nog steeds in de sluimerstand."
+          }
+        }
+      }
+    },
+    "help.record.crash": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If Transcriber quits or crashes while recording, the audio is not lost: it is already on disk, only the file header is wrong. The next launch repairs it and offers the recording. The last few seconds may be missing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果 Transcriber 在录制过程中退出或崩溃，音频不会丢失：它已经写在磁盘上，只是文件头有误。下次打开时会将其修复，并把这段录音提供给你。最后几秒可能缺失。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o Transcriber for encerrado ou travar durante uma gravação, o áudio não é perdido: ele já está no disco, apenas o cabeçalho do arquivo está incorreto. Na abertura seguinte, o Transcriber o repara e apresenta a gravação. Os últimos segundos podem faltar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si Transcriber est quitté ou plante pendant un enregistrement, l'audio n'est pas perdu : il est déjà sur le disque, seul l'en-tête du fichier est erroné. Le lancement suivant le répare et vous propose l'enregistrement. Les toutes dernières secondes peuvent manquer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird Transcriber während einer Aufnahme beendet oder stürzt es ab, ist das Audio nicht verloren: Es liegt bereits auf der Festplatte, nur der Dateikopf stimmt nicht. Beim nächsten Start wird er repariert und die Aufnahme angeboten. Die letzten Sekunden können fehlen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si Transcriber se cierra o falla mientras graba, el audio no se pierde: ya está en el disco, solo la cabecera del archivo es incorrecta. Al abrir la app de nuevo, se repara y se ofrece la grabación. Puede que falten los últimos segundos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音中にTranscriberが終了したりクラッシュしたりしても、音声は失われません。すでにディスクに書き込まれており、誤っているのはファイルのヘッダだけです。次回の起動時にこれを修復し、その録音を提示します。最後の数秒が欠けることがあります。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se Transcriber viene chiuso o si blocca durante una registrazione, l’audio non è perso: è già sul disco, solo l’intestazione del file è errata. Al successivo avvio viene riparata e la registrazione viene proposta. Possono mancare gli ultimi secondi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt Transcriber tijdens een opname afgesloten of loopt de app vast, dan is de audio niet verloren: die staat al op de schijf, alleen de bestandskop klopt niet. Bij de volgende start wordt het bestand hersteld en krijg je de opname aangeboden. De laatste seconden kunnen ontbreken."
+          }
+        }
+      }
+    },
+    "help.edit.notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Notes tab of the inspector holds free-form notes about the recording: who called the meeting, what is left to check, a case number. They are saved as you type, they are searchable from the library, and they travel with the transcript into Markdown and JSON exports."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查器中的“笔记”标签页用于记录关于这段录音的自由格式笔记：是谁召集了会议、还有什么要核实、案件编号。笔记会随输入即时保存，可以在资料库中搜索到，也会随文字稿一起导出到 Markdown 和 JSON。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A aba Notas do inspetor guarda anotações livres sobre a gravação: quem convocou a reunião, o que falta verificar, um número de processo. Elas são salvas enquanto você digita, podem ser encontradas pela busca da biblioteca e acompanham a transcrição nas exportações em Markdown e JSON."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'onglet Notes de l'inspecteur accueille des notes libres sur l'enregistrement : qui a convoqué la réunion, ce qu'il reste à vérifier, un numéro de dossier. Elles sont enregistrées au fil de la frappe, elles se retrouvent depuis la recherche de la bibliothèque, et elles accompagnent la transcription dans les exports Markdown et JSON."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Tab Notizen im Inspektor nimmt frei formulierte Notizen zur Aufnahme auf: wer die Besprechung einberufen hat, was noch zu prüfen ist, ein Aktenzeichen. Sie werden beim Tippen gesichert, sie sind über die Mediathek durchsuchbar, und sie wandern mit dem Transkript in die Exporte nach Markdown und JSON."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pestaña Notas del inspector recoge anotaciones libres sobre la grabación: quién convocó la reunión, qué queda por comprobar, un número de expediente. Se guardan a medida que se escriben, se pueden encontrar desde la biblioteca y acompañan a la transcripción en las exportaciones a Markdown y JSON."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インスペクタの「メモ」タブには、録音についての自由な書き込みを残せます。会議の招集者、確認が残っている事項、案件番号などです。入力しながら保存され、ライブラリから検索でき、MarkdownとJSONの書き出しでは文字起こしと一緒に出力されます。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La scheda Note dell’ispettore raccoglie annotazioni libere sulla registrazione: chi ha convocato la riunione, che cosa resta da verificare, un numero di pratica. Vengono salvate mentre scrivi, si possono cercare dalla libreria e accompagnano la trascrizione nelle esportazioni Markdown e JSON."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het tabblad Notities van het infovenster bevat vrije aantekeningen bij de opname: wie de vergadering heeft belegd, wat nog moet worden nagekeken, een dossiernummer. Ze worden bewaard terwijl je typt, ze zijn doorzoekbaar vanuit de bibliotheek, en ze gaan met het transcript mee in de export naar Markdown en JSON."
+          }
+        }
+      }
+    },
+    "help.export.automatic": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings ▸ Automation ▸ Automatic Export writes every finished transcript to a folder you choose, for example a notes vault. The file name follows a template, and the same file is rewritten rather than duplicated when you rename a recording. It is off until you turn it on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“设置”▸“自动化”▸“自动导出”会把每一份完成的文字稿写入你选择的文件夹，例如笔记库。文件名遵循模板；重命名录音时，会改写同一个文件，而不是再生成一份副本。它默认关闭，需要你自己打开。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes ▸ Automação ▸ Exportação Automática grava cada transcrição concluída em uma pasta à sua escolha, por exemplo um cofre de notas. O nome do arquivo segue um modelo, e o mesmo arquivo é regravado em vez de duplicado quando você renomeia uma gravação. Vem desativada até que você a ative."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages ▸ Automatisation ▸ Export automatique écrit chaque transcription terminée dans un dossier de votre choix, par exemple une base de notes. Le nom du fichier suit un gabarit, et renommer un enregistrement réécrit le même fichier au lieu d'en créer un second. C'est désactivé tant que vous ne l'activez pas."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen ▸ Automatisierung ▸ Automatischer Export schreibt jedes fertige Transkript in einen Ordner deiner Wahl, zum Beispiel in eine Notizsammlung. Der Dateiname folgt einer Vorlage, und wenn du eine Aufnahme umbenennst, wird dieselbe Datei neu geschrieben, statt eine zweite anzulegen. Die Funktion ist aus, bis du sie einschaltest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes ▸ Automatización ▸ Exportación automática escribe cada transcripción terminada en la carpeta elegida, por ejemplo un almacén de notas. El nombre del archivo sigue una plantilla y, al cambiar el nombre de una grabación, se reescribe el mismo archivo en lugar de duplicarlo. Permanece desactivada mientras no se active."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 ▸ 自動化 ▸ 自動書き出しは、完了したすべての文字起こしを、指定したフォルダ（メモの保管庫など）に書き出します。ファイル名はテンプレートに従い、録音の名前を変更しても、複製されるのではなく同じファイルが書き換えられます。自分でオンにするまでは無効です。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni ▸ Automazione ▸ Esportazione automatica scrive ogni trascrizione completata in una cartella a tua scelta, per esempio un archivio di note. Il nome del file segue uno schema, e quando rinomini una registrazione lo stesso file viene riscritto invece di essere duplicato. È disattivata finché non sei tu ad attivarla."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen ▸ Automatisering ▸ Automatische export schrijft elk afgerond transcript weg naar een map naar keuze, bijvoorbeeld de map van je notitie-app. De bestandsnaam volgt een sjabloon, en wanneer je een opname hernoemt, wordt hetzelfde bestand herschreven in plaats van gedupliceerd. Deze functie staat uit tot je die inschakelt."
+          }
+        }
+      }
+    },
+    "The transcript is read by the external analysis service you turned on, so it leaves your Mac. Nothing is applied until you accept it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcript is read by the external analysis service you turned on, so it leaves your Mac. Nothing is applied until you accept it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字稿会由你启用的外部分析服务读取，因此会离开你的 Mac。在你接受之前，不会应用任何内容。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição é lida pelo serviço de análise externo que você ativou, portanto ela sai do seu Mac. Nada é aplicado enquanto você não aceitar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription est lue par le service d'analyse externe que vous avez activé : elle quitte donc votre Mac. Rien n'est appliqué tant que vous n'avez pas accepté."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkript wird von dem externen Dienst für die Analyse gelesen, den du aktiviert hast, und verlässt dabei deinen Mac. Nichts wird übernommen, bevor du es bestätigst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servicio de análisis externo activado lee la transcripción, por lo que esta sale del Mac. No se aplica nada mientras no se acepte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしは、オンにした外部分析サービスによって読み取られるため、Macの外に出ます。承認するまで、何も適用されません。"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione viene letta dal servizio di analisi esterno che hai attivato, quindi lascia il tuo Mac. Nulla viene applicato finché non lo accetti."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het transcript wordt gelezen door de externe analysedienst die je hebt ingeschakeld en verlaat daarmee je Mac. Er wordt niets toegepast voordat je akkoord gaat."
+          }
+        }
+      }
+    },
+    "Transcripts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字稿"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrições"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriptions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkripte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripciones"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizioni"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripten"
           }
         }
       }

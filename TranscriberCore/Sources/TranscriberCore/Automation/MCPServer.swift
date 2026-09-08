@@ -104,6 +104,31 @@ public struct MCPServer: Sendable {
                     ] as [String: Any]
                 })
 
+        case "get_summary":
+            let id = try int(arguments["recording_id"], name: "recording_id")
+            guard try store.recording(id: id) != nil else {
+                throw TranscriberError.notFound("recording \(id)")
+            }
+            let summary = try store.summary(recordingId: id)
+            return try json([
+                "recording_id": id, "summary": summary?.text ?? "",
+                "edited": summary?.isEdited ?? false,
+            ] as [String: Any])
+
+        case "set_notes":
+            let id = try int(arguments["recording_id"], name: "recording_id")
+            guard try store.recording(id: id) != nil else {
+                throw TranscriberError.notFound("recording \(id)")
+            }
+            // Un argument absent n'est pas un effacement : sans cette garde, un appel
+            // maladroit viderait des notes qu'aucune annulation ne rendrait.
+            guard let notes = arguments["notes"] as? String else {
+                throw TranscriberError.invalidOperation(
+                    "set_notes requires a notes argument; pass an empty string to clear them")
+            }
+            try store.updateNotes(recordingId: id, notes: notes)
+            return try json(["recording_id": id, "notes": notes ?? ""] as [String: Any])
+
         case "list_speakers":
             let id = try int(arguments["recording_id"], name: "recording_id")
             let statistics = try store.statistics(recordingId: id)
@@ -195,6 +220,26 @@ public struct MCPServer: Sendable {
             "name": "list_recordings",
             "description": "Lists the recordings in the local library.",
             "inputSchema": ["type": "object", "properties": [:] as [String: Any]],
+        ],
+        [
+            "name": "get_summary",
+            "description": "Returns the stored summary of a recording, if one was generated or written.",
+            "inputSchema": [
+                "type": "object",
+                "properties": ["recording_id": ["type": "integer"]],
+                "required": ["recording_id"],
+            ],
+        ],
+        [
+            "name": "set_notes",
+            "description": "Writes the free-form notes attached to a recording. Pass an empty string to clear them.",
+            "inputSchema": [
+                "type": "object",
+                "properties": [
+                    "recording_id": ["type": "integer"], "notes": ["type": "string"],
+                ],
+                "required": ["recording_id"],
+            ],
         ],
         [
             "name": "get_transcript",

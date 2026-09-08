@@ -31,6 +31,22 @@ public struct MediaInfo: Sendable, Hashable {
     public let audioTracks: [AudioTrackInfo]
     /// Vrai quand seul FFmpeg peut décoder ce fichier.
     public let needsFFmpeg: Bool
+    /// Date déclarée par le conteneur, quand il en porte une : c'est le moment de la prise
+    /// de son, sans rapport avec celui où le fichier est entré dans la bibliothèque.
+    public let creationDate: Date?
+
+    public init(
+        url: URL, duration: Double, kind: MediaKind, fileFormat: String,
+        audioTracks: [AudioTrackInfo], needsFFmpeg: Bool, creationDate: Date? = nil
+    ) {
+        self.url = url
+        self.duration = duration
+        self.kind = kind
+        self.fileFormat = fileFormat
+        self.audioTracks = audioTracks
+        self.needsFFmpeg = needsFFmpeg
+        self.creationDate = creationDate
+    }
 }
 
 /// Lit les métadonnées d'un fichier média sans le décoder entièrement.
@@ -47,7 +63,8 @@ public enum MediaInspector {
             guard !probe.audioTracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
             return MediaInfo(
                 url: url, duration: probe.duration, kind: kind, fileFormat: ext,
-                audioTracks: probe.audioTracks, needsFFmpeg: true)
+                audioTracks: probe.audioTracks, needsFFmpeg: true,
+                creationDate: probe.creationDate)
         }
 
         let asset = AVURLAsset(url: url)
@@ -73,9 +90,12 @@ public enum MediaInspector {
                         id: index, trackID: track.trackID, languageCode: language,
                         channelCount: channels, sampleRate: rate, title: nil))
             }
+            // `creationDate` d'AVFoundation couvre MP4, MOV et M4A : c'est la date écrite
+            // par l'appareil, pas celle du fichier, qu'une copie remettrait à zéro.
+            let created = try? await asset.load(.creationDate)?.load(.dateValue)
             return MediaInfo(
                 url: url, duration: CMTimeGetSeconds(duration), kind: kind, fileFormat: ext,
-                audioTracks: infos, needsFFmpeg: false)
+                audioTracks: infos, needsFFmpeg: false, creationDate: created ?? nil)
         } catch let error as TranscriberError {
             throw error
         } catch {
@@ -84,7 +104,8 @@ public enum MediaInspector {
             guard !probe.audioTracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
             return MediaInfo(
                 url: url, duration: probe.duration, kind: kind, fileFormat: ext,
-                audioTracks: probe.audioTracks, needsFFmpeg: true)
+                audioTracks: probe.audioTracks, needsFFmpeg: true,
+                creationDate: probe.creationDate)
         }
     }
 }

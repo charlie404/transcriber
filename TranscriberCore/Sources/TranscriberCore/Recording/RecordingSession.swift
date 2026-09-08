@@ -69,6 +69,9 @@ public struct CaptureDiagnostics: Sendable, Hashable {
 public struct RecordingResult: Sendable, Hashable {
     public let url: URL
     public let duration: Double
+    /// Instant où la capture a commencé, pour dater l'enregistrement au moment où il a eu
+    /// lieu et non à celui où il entre en bibliothèque.
+    public let startedAt: Date?
     public let sources: CaptureSources
     /// Vrai quand micro et système occupent chacun leur canal : la diarisation peut alors
     /// traiter les deux voies séparément, sans que l'écho ne fusionne les locuteurs.
@@ -110,6 +113,8 @@ public actor RecordingSession {
     private var engine: AVAudioEngine?
     private var systemCapture: SystemAudioCapture?
     private var writer: StereoWriter?
+    /// Verrou de veille tenu pendant toute la session.
+    private var activity: ActivityGuard.Token?
     private var startDate: Date?
     private var state: State = .idle
     private var levels = CaptureLevels()
@@ -163,6 +168,23 @@ public actor RecordingSession {
     public func start() async throws {
         guard case .idle = state else { return }
 
+        // Une capture système seule ne fait pas tourner l'entrée audio : rien n'empêche alors
+        // le Mac de s'endormir au milieu d'une réunion. Le verrou est posé avant les
+        // autorisations pour couvrir aussi l'attente de l'utilisateur devant la fenêtre TCC,
+        // et relâché par `stop()` comme par `abandonStart()`.
+        let activity = ActivityGuard.hold(.recording)
+        self.activity = activity
+        // Une autorisation refusée ou un fichier impossible à créer sort d'ici par une
+        // levée, avant le `do` qui appelle `abandonStart()` : sans ce relâchement, un
+        // démarrage manqué laisserait le Mac incapable de dormir jusqu'à la fermeture.
+        var started = false
+        defer {
+            if !started {
+                activity.release()
+                self.activity = nil
+            }
+        }
+
         // Les autorisations avant tout le reste : refusées, elles ne provoquent aucune erreur
         // au démarrage de la capture, seulement un fichier silencieux qu'il faudrait ensuite
         // effacer à la main.
@@ -211,6 +233,17 @@ public actor RecordingSession {
 
         startDate = Date()
         state = .recording(startedAt: Date())
+        started = true
+        // Marqueur de reprise : un plantage ou un ⌘Q laisse le fichier ouvert, sans ligne en
+        // base et donc invisible. Le marqueur est ce qui permet de le retrouver au lancement
+        // suivant ; il porte le PID pour ne pas réparer un fichier qu'un autre processus
+        // écrit encore.
+        RecordingRecovery.beginSession(
+            RecordingRecovery.Marker(
+                audioPath: destination.path, startedAt: Date(),
+                processIdentifier: ProcessInfo.processInfo.processIdentifier,
+                isChannelSeparated: sources.isStereoSplit, hasMicrophone: sources.microphone,
+                hasSystemAudio: sources.systemAudio))
     }
 
     /// Ouvre la file des blocs et son unique consommateur. Un seul lecteur suffit à garantir
@@ -243,6 +276,9 @@ public actor RecordingSession {
     /// Défait un démarrage interrompu à mi-chemin : sans cela, une source refusée laisserait
     /// l'autre en marche et un fichier d'en-tête vide sur le disque.
     private func abandonStart() async {
+        activity?.release()
+        activity = nil
+        RecordingRecovery.endSession(audio: destination)
         stopMicrophone()
         stopHardwareWatch()
         await systemCapture?.stop()
@@ -500,6 +536,8 @@ public actor RecordingSession {
                     "recording.notRecording", bundle: .module, value: "No recording in progress",
                     comment: ""))
         }
+        activity?.release()
+        activity = nil
         stopMicrophone()
         stopHardwareWatch()
         await systemCapture?.stop()
@@ -516,8 +554,10 @@ public actor RecordingSession {
         levelContinuations.removeAll()
 
         let duration = try writer?.finish() ?? 0
+        // Le fichier est refermé et son en-tête juste : plus rien à reprendre au lancement.
+        RecordingRecovery.endSession(audio: destination)
         return RecordingResult(
-            url: destination, duration: duration, sources: sources,
+            url: destination, duration: duration, startedAt: startDate, sources: sources,
             isChannelSeparated: sources.isStereoSplit)
     }
 

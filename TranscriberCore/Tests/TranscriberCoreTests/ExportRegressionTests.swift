@@ -254,4 +254,149 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertEqual(urls.count, 2)
         XCTAssertFalse(urls[1].lastPathComponent.hasSuffix("."), urls[1].lastPathComponent)
     }
+    // MARK: - Le résumé et les notes suivent le document
+
+    func testMarkdownExportCarriesTheSummaryAndTheNotes() throws {
+        var recording = Recording(
+            id: 5, sourcePath: "/tmp/a.wav", title: "Comité", duration: 30)
+        recording.notes = "Vérifier le chiffre de mars"
+        let document = TranscriptDocument(
+            recording: recording,
+            speakers: [Speaker(id: 1, recordingId: 5, engineLabel: "S1", displayName: "Marie", isNamed: true)],
+            segments: [Segment(id: 1, recordingId: 5, speakerId: 1, start: 0, end: 30, text: "Bonjour.")],
+            words: [:], summary: "Les parties ont convenu d'un délai.")
+
+        let markdown = String(
+            decoding: try TranscriptExporter.render(document, format: .markdown), as: UTF8.self)
+
+        XCTAssertTrue(
+            markdown.contains("Les parties ont convenu d'un délai."),
+            "un résumé écrit dans l'application doit se retrouver dans le fichier exporté")
+        XCTAssertTrue(markdown.contains("Vérifier le chiffre de mars"))
+        XCTAssertTrue(markdown.contains("Bonjour."))
+    }
+
+    func testJsonExportCarriesTheSummary() throws {
+        let document = TranscriptDocument(
+            recording: Recording(id: 6, sourcePath: "/tmp/b.wav", title: "Cours", duration: 10),
+            segments: [Segment(id: 1, recordingId: 6, start: 0, end: 10, text: "Un.")],
+            summary: "Résumé du cours.")
+
+        let json = String(
+            decoding: try TranscriptExporter.render(document, format: .json), as: UTF8.self)
+
+        XCTAssertTrue(json.contains("\"summary\""))
+        XCTAssertTrue(json.contains("Résumé du cours."))
+    }
+
+    // MARK: - Export automatique vers un dossier de notes
+
+    private func makeSimpleDocument(title: String, id: Int64 = 7) -> TranscriptDocument {
+        let recording = Recording(
+            id: id, sourcePath: "/tmp/a.wav", title: title, duration: 12,
+            importedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            recordedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let speaker = Speaker(
+            id: 1, recordingId: id, engineLabel: "S1", displayName: "Marie", isNamed: true)
+        let segment = Segment(
+            id: 1, recordingId: id, speakerId: 1, start: 0, end: 12, text: "Bonjour à tous.")
+        return TranscriptDocument(
+            recording: recording, speakers: [speaker], segments: [segment], words: [:])
+    }
+
+    /// Le dossier est celui que l'utilisateur a désigné : il existe forcément au moment du
+    /// choix, et l'exportateur refuse d'en recréer un.
+    private func makeVaultFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("notes-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    func testWritesTheNoteInTheChosenFolder() throws {
+        let folder = try makeVaultFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let settings = NoteExporter.Settings(
+            isEnabled: true, folderPath: folder.path, format: .markdown,
+            fileNameTemplate: "{{date}} {{title}}")
+        let written = try NoteExporter().write(makeSimpleDocument(title: "Réunion"), settings: settings)
+
+        // La date suit le fuseau de la machine, ce qui est le bon choix pour l'utilisateur :
+        // le test calcule donc la même date plutôt que d'en figer une, sinon il échouerait
+        // à l'est de Greenwich pour un défaut qui n'existe pas.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let expected = formatter.string(from: Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(written.lastPathComponent, "\(expected) Réunion.md")
+        XCTAssertTrue(
+            try String(contentsOf: written, encoding: .utf8).contains("Bonjour à tous."))
+    }
+
+    func testKeepsTheFileInsideTheChosenFolderWhenTheTitleContainsSlashes() throws {
+        let recording = Recording(
+            id: 3, sourcePath: "/tmp/a.wav", title: "../../etc/passwd", duration: 1,
+            recordedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let name = NoteExporter.fileName(
+            for: recording, template: "{{title}}", format: .markdown)
+
+        XCTAssertFalse(name.contains("/"), name)
+        XCTAssertFalse(name.contains(".."), name)
+    }
+
+    func testRewritesTheSameFileWhenTheRecordingIsExportedTwice() throws {
+        let folder = try makeVaultFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let settings = NoteExporter.Settings(
+            isEnabled: true, folderPath: folder.path, format: .markdown,
+            fileNameTemplate: "{{title}}")
+
+        let first = try NoteExporter().write(makeSimpleDocument(title: "Entretien"), settings: settings)
+        let second = try NoteExporter().write(
+            makeSimpleDocument(title: "Entretien renommé"), settings: settings,
+            previousPath: first.path)
+
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: first.path),
+            "renommer un enregistrement laisserait sinon un orphelin dans le coffre")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+    }
+
+    func testRefusesToExportWhenTheChosenFolderDisappeared() throws {
+        let folder = try makeVaultFolder()
+        try FileManager.default.removeItem(at: folder)
+        let settings = NoteExporter.Settings(
+            isEnabled: true, folderPath: folder.path, format: .markdown)
+
+        XCTAssertThrowsError(
+            try NoteExporter().write(makeSimpleDocument(title: "A"), settings: settings),
+            "recréer un coffre déplacé y écrirait des notes que l'utilisateur ne retrouverait jamais")
+    }
+
+    func testDoesNotOverwriteAnotherRecordingThatRendersTheSameFileName() throws {
+        let folder = try makeVaultFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let settings = NoteExporter.Settings(
+            isEnabled: true, folderPath: folder.path, format: .markdown,
+            fileNameTemplate: "{{title}}")
+
+        let first = try NoteExporter().write(
+            makeSimpleDocument(title: "Comité", id: 1), settings: settings)
+        let second = try NoteExporter().write(
+            makeSimpleDocument(title: "Comité", id: 2), settings: settings)
+
+        XCTAssertNotEqual(
+            first.path, second.path,
+            "deux enregistrements du même titre écraseraient sinon la note l'un de l'autre")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 2)
+    }
+
+    func testRefusesToExportWithoutAFolder() {
+        let settings = NoteExporter.Settings(isEnabled: true, folderPath: nil)
+        XCTAssertThrowsError(
+            try NoteExporter().write(makeSimpleDocument(title: "A"), settings: settings))
+    }
+
 }

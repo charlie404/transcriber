@@ -18,10 +18,15 @@ public struct VoiceLibrary: Sendable {
     public let store: LibraryStore
     /// Similarité cosinus minimale pour rattacher un locuteur à une personne connue.
     public var similarityThreshold: Float
+    /// Écart minimal entre les deux meilleures personnes pour trancher tout seul.
+    public var ambiguityMargin: Float
 
-    public init(store: LibraryStore, similarityThreshold: Float = 0.6) {
+    public init(
+        store: LibraryStore, similarityThreshold: Float = 0.6, ambiguityMargin: Float = 0.05
+    ) {
         self.store = store
         self.similarityThreshold = similarityThreshold
+        self.ambiguityMargin = ambiguityMargin
     }
 
     // MARK: - Personnes
@@ -141,25 +146,71 @@ public struct VoiceLibrary: Sendable {
         public let personId: Int64
         public let personName: String
         public let similarity: Float
+        /// Score de la personne arrivée juste derrière, quand il y en a une.
+        public let runnerUpSimilarity: Float?
+
+        public init(
+            personId: Int64, personName: String, similarity: Float,
+            runnerUpSimilarity: Float? = nil
+        ) {
+            self.personId = personId
+            self.personName = personName
+            self.similarity = similarity
+            self.runnerUpSimilarity = runnerUpSimilarity
+        }
+    }
+
+    /// Une personne connue et sa ressemblance avec une empreinte donnée.
+    public struct Candidate: Sendable, Hashable, Identifiable {
+        public var id: Int64 { personId }
+        public let personId: Int64
+        public let personName: String
+        public let similarity: Float
+
+        public init(personId: Int64, personName: String, similarity: Float) {
+            self.personId = personId
+            self.personName = personName
+            self.similarity = similarity
+        }
+    }
+
+    /// Toutes les personnes connues, classées par ressemblance décroissante.
+    ///
+    /// Une personne peut porter plusieurs empreintes (plusieurs fichiers, plusieurs micros) :
+    /// c'est sa meilleure qui la représente, sinon quelqu'un d'enrôlé dix fois passerait
+    /// devant quelqu'un d'enrôlé une seule.
+    public func candidates(for embedding: [Float]) throws -> [Candidate] {
+        guard !embedding.isEmpty else { return [] }
+        return try store.database.read { db in
+            var bestByPerson: [Int64: Float] = [:]
+            for row in try VoiceEmbedding.fetchAll(db) {
+                let score = VectorCodec.cosineSimilarity(embedding, row.floats)
+                if score > (bestByPerson[row.personId] ?? -1) { bestByPerson[row.personId] = score }
+            }
+            var result: [Candidate] = []
+            for (personId, score) in bestByPerson {
+                guard let person = try Person.fetchOne(db, key: personId) else { continue }
+                result.append(
+                    Candidate(personId: personId, personName: person.name, similarity: score))
+            }
+            return result.sorted { $0.similarity > $1.similarity }
+        }
     }
 
     /// Cherche la personne connue la plus proche d'une empreinte.
+    ///
+    /// Deux voix proches ne sont pas départagées en silence : quand la deuxième personne
+    /// suit la première de moins que `ambiguityMargin`, aucun nom n'est attribué. Se tromper
+    /// de personne coûte plus cher que ne rien proposer, parce que l'erreur est écrite dans
+    /// la transcription et se recopie ensuite dans les exports.
     public func bestMatch(for embedding: [Float]) throws -> Match? {
-        guard !embedding.isEmpty else { return nil }
-        return try store.database.read { db in
-            let rows = try VoiceEmbedding.fetchAll(db)
-            guard !rows.isEmpty else { return nil }
-            var best: (personId: Int64, score: Float)?
-            for row in rows {
-                let score = VectorCodec.cosineSimilarity(embedding, row.floats)
-                if score > (best?.score ?? -1) { best = (row.personId, score) }
-            }
-            guard let best, best.score >= similarityThreshold,
-                let person = try Person.fetchOne(db, key: best.personId)
-            else { return nil }
-            return Match(
-                personId: best.personId, personName: person.name, similarity: best.score)
-        }
+        let ranked = try candidates(for: embedding)
+        guard let best = ranked.first, best.similarity >= similarityThreshold else { return nil }
+        let runnerUp = ranked.dropFirst().first?.similarity
+        if let runnerUp, best.similarity - runnerUp < ambiguityMargin { return nil }
+        return Match(
+            personId: best.personId, personName: best.personName, similarity: best.similarity,
+            runnerUpSimilarity: runnerUp)
     }
 
     /// VOX-02 · Nomme automatiquement les locuteurs d'un fichier reconnus dans la bibliothèque.
@@ -228,16 +279,24 @@ public struct VoiceLibrary: Sendable {
         var candidates: [ThresholdPreview.Candidate] = []
         for speaker in speakers {
             guard let speakerId = speaker.id, let vector = speaker.embeddingVector else { continue }
-            var best: (personId: Int64, score: Float)?
+            // Meilleure similarité par personne, comme `candidates(for:)` : quelqu'un
+            // d'enrôlé dix fois ne doit pas occuper les dix premières places.
+            var bestByPerson: [Int64: Float] = [:]
             for row in rows {
                 let score = VectorCodec.cosineSimilarity(vector, row.floats)
-                if score > (best?.score ?? -1) { best = (row.personId, score) }
+                if score > (bestByPerson[row.personId] ?? -1) { bestByPerson[row.personId] = score }
             }
-            guard let best, let name = people[best.personId] else { continue }
+            let ranked = bestByPerson.sorted { $0.value > $1.value }
+            guard let best = ranked.first, let name = people[best.key] else { continue }
+            // L'aperçu doit montrer ce que l'appariement ferait vraiment : sans la marge
+            // d'ambiguïté, il annoncerait un rattachement là où le traitement laisse le
+            // locuteur sans nom, et le réglage paraîtrait sans effet.
+            let runnerUp = ranked.dropFirst().first?.value
+            let ambiguous = runnerUp.map { best.value - $0 < ambiguityMargin } ?? false
             candidates.append(
                 ThresholdPreview.Candidate(
                     speakerId: speakerId, speakerName: speaker.resolvedName, personName: name,
-                    similarity: best.score, wouldMatch: best.score >= threshold))
+                    similarity: best.value, wouldMatch: best.value >= threshold && !ambiguous))
         }
         return ThresholdPreview(
             threshold: threshold, candidates: candidates.sorted { $0.similarity > $1.similarity })

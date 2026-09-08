@@ -15,6 +15,7 @@ struct SpeakerPanelView: View {
     @State private var renaming: Int64?
     @State private var draftName = ""
     @State private var showEnroll: Speaker?
+    @State private var showNameFromContext = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -42,6 +43,9 @@ struct SpeakerPanelView: View {
         }
         .sheet(item: $showEnroll) { speaker in
             EnrollSheet(document: document, speaker: speaker)
+        }
+        .sheet(isPresented: $showNameFromContext) {
+            NameFromContextSheet(document: document)
         }
     }
 
@@ -79,6 +83,15 @@ struct SpeakerPanelView: View {
                 .disabled(selection.count != 1 || document.selectedSegmentIds.isEmpty)
                 .help("Move the selected segments to a new speaker")
             }
+
+            Button {
+                showNameFromContext = true
+            } label: {
+                Label("Name from Context", systemImage: "wand.and.stars")
+                    .frame(maxWidth: .infinity)
+            }
+            .disabled(document.speakers.isEmpty)
+            .help("Find speaker names in what is said, on this Mac")
 
             if !document.selectedSegmentIds.isEmpty {
                 // « Auswahl aufheben » et « Zuweisen » ne tiennent pas sur une rangee dans
@@ -251,6 +264,7 @@ struct EnrollSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String = ""
     @State private var people: [VoiceLibrary.PersonSummary] = []
+    @State private var suggestions: [VoiceLibrary.Candidate] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -265,6 +279,30 @@ struct EnrollSheet: View {
             TextField("Person’s name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(save)
+
+            if !suggestions.isEmpty {
+                Text("Closest Voices").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(suggestions.prefix(3)) { candidate in
+                        Button {
+                            name = candidate.personName
+                        } label: {
+                            HStack {
+                                Text(candidate.personName)
+                                Spacer()
+                                // Le score se lit : il dit si la machine hésite, ce qu'une
+                                // liste alphabétique cachait entièrement.
+                                Text(candidate.similarity, format: .percent.precision(.fractionLength(0)))
+                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    .monospacedDigit()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
 
             if !people.isEmpty {
                 Text("Known People").font(.caption).foregroundStyle(.secondary)
@@ -303,6 +341,7 @@ struct EnrollSheet: View {
         .onAppear {
             name = speaker.resolvedName
             people = document.people()
+            suggestions = document.voiceSuggestions(for: speaker.id ?? -1)
         }
     }
 
@@ -310,6 +349,158 @@ struct EnrollSheet: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, let id = speaker.id else { return }
         document.enroll(speakerId: id, personName: trimmed)
+        dismiss()
+    }
+}
+
+/// Propose les noms que le modèle a lus dans la transcription.
+///
+/// Les propositions restent des propositions : chacune se coche et se corrige avant d'être
+/// appliquée. Un modèle sur l'appareil se trompe, et écrire d'office six noms faux dans la
+/// base coûterait plus de temps qu'il n'en fait gagner. Les locuteurs déjà nommés ou
+/// rattachés à une personne sont décochés d'emblée.
+struct NameFromContextSheet: View {
+
+    @Bindable var document: DocumentModel
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.undoManager) private var undoManager
+
+    @State private var participants = ""
+    @State private var proposals: [SpeakerNameInference.Proposal] = []
+    @State private var chosen: Set<Int64> = []
+    @State private var edited: [Int64: String] = [:]
+    @State private var isWorking = false
+    @State private var didRun = false
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Name Speakers from Context").font(.headline)
+            // Le texte doit dire ce qui se passe vraiment : si l'utilisateur a branché un
+            // service externe, c'est lui qui lira la transcription quand le modèle du
+            // système n'est pas disponible. Promettre « rien ne sort » serait faux.
+            Text(
+                usesExternalService
+                    ? String(
+                        localized:
+                            "The transcript is read by the external analysis service you turned on, so it leaves your Mac. Nothing is applied until you accept it.")
+                    : String(
+                        localized:
+                            "The names people say in the recording are read on this Mac. Nothing is sent anywhere, and nothing is applied until you accept it.")
+            )
+            .font(.callout)
+            .foregroundStyle(usesExternalService ? .orange : .secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            TextField("Participants (optional, comma separated)", text: $participants)
+                .textFieldStyle(.roundedBorder)
+                .help("When you list the people present, only these names are proposed")
+
+            if isWorking {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading the transcript…").foregroundStyle(.secondary)
+                }
+            } else if let failure {
+                Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            } else if didRun, proposals.isEmpty {
+                Text("No name was said clearly enough to propose one.")
+                    .foregroundStyle(.secondary)
+            }
+
+            if !proposals.isEmpty {
+                List {
+                    ForEach(proposals) { proposal in
+                        HStack {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { chosen.contains(proposal.speakerId) },
+                                    set: { on in
+                                        if on { chosen.insert(proposal.speakerId) }
+                                        else { chosen.remove(proposal.speakerId) }
+                                    })
+                            ) {
+                                Text(speakerName(proposal.speakerId))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .toggleStyle(.checkbox)
+                            Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+                            TextField(
+                                "Name",
+                                text: Binding(
+                                    get: { edited[proposal.speakerId] ?? proposal.name },
+                                    set: { edited[proposal.speakerId] = $0 })
+                            )
+                            .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                }
+                .frame(minHeight: 120, maxHeight: 220)
+            }
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                Spacer()
+                if proposals.isEmpty {
+                    Button("Find Names") { run() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(isWorking)
+                } else {
+                    Button("Apply") { apply() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(chosen.isEmpty)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+    }
+
+    /// Vrai quand la déduction passera par le service externe : le modèle du système est
+    /// indisponible et l'utilisateur a branché un service distant.
+    private var usesExternalService: Bool {
+        !LocalIntelligence.availability.isAvailable
+            && model.settings.externalIntelligence.isEnabled
+    }
+
+    private func speakerName(_ speakerId: Int64) -> String {
+        document.speakers.first { $0.id == speakerId }?.resolvedName ?? ""
+    }
+
+    private func run() {
+        isWorking = true
+        failure = nil
+        let candidates = participants
+            .components(separatedBy: CharacterSet(charactersIn: ",;"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        Task {
+            do {
+                let found = try await model.identifySpeakerNames(document, candidates: candidates)
+                proposals = found
+                // Un locuteur déjà nommé à la main, ou reconnu par sa voix, n'est pas coché :
+                // une déduction ne doit pas défaire un travail fait.
+                chosen = Set(
+                    found.filter { proposal in
+                        let speaker = document.speakers.first { $0.id == proposal.speakerId }
+                        return speaker.map { !$0.isNamed && $0.personId == nil } ?? false
+                    }.map(\.speakerId))
+            } catch {
+                failure = error.localizedDescription
+            }
+            didRun = true
+            isWorking = false
+        }
+    }
+
+    private func apply() {
+        var names: [Int64: String] = [:]
+        for proposal in proposals where chosen.contains(proposal.speakerId) {
+            names[proposal.speakerId] = edited[proposal.speakerId] ?? proposal.name
+        }
+        document.applySpeakerNames(names, undoManager: undoManager)
         dismiss()
     }
 }

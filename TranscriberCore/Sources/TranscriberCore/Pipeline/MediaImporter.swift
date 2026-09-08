@@ -17,6 +17,16 @@ public struct MediaImporter: Sendable {
         self.workspace = workspace
     }
 
+    /// Date du fichier, quand le conteneur n'en déclare aucune.
+    ///
+    /// La date de création est préférée à celle de modification : copier un fichier remet
+    /// souvent la seconde à aujourd'hui, ce qui ferait passer un entretien ancien pour un
+    /// enregistrement du jour.
+    static func fileDate(of url: URL) -> Date? {
+        let values = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        return values?.creationDate ?? values?.contentModificationDate
+    }
+
     /// Développe une sélection : les dossiers sont parcourus récursivement.
     public static func expand(_ urls: [URL]) -> [URL] {
         var files: [URL] = []
@@ -76,6 +86,7 @@ public struct MediaImporter: Sendable {
                     duration: info.duration,
                     mediaKind: kind,
                     fileFormat: info.fileFormat,
+                    recordedAt: info.creationDate ?? Self.fileDate(of: url),
                     status: .pending,
                     stage: .imported,
                     folderId: folderId)

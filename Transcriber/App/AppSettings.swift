@@ -77,6 +77,13 @@ final class AppSettings {
         } else {
             self.postProcessingScripts = []
         }
+        if let data = defaults.data(forKey: Keys.noteExport),
+            let value = try? decoder.decode(NoteExporter.Settings.self, from: data)
+        {
+            self.noteExport = value
+        } else {
+            self.noteExport = .default
+        }
         if let data = defaults.data(forKey: Keys.externalIntelligence),
             var value = try? decoder.decode(ExternalIntelligence.Configuration.self, from: data)
         {
@@ -118,6 +125,7 @@ final class AppSettings {
         static let pedalEnabled = "pedalEnabled"
         static let pedalMapping = "pedalMapping"
         static let postProcessingScripts = "postProcessingScripts"
+        static let noteExport = "noteExport"
         static let externalIntelligence = "externalIntelligence"
         static let purgeAudioAfterDays = "purgeAudioAfterDays"
         static let allowStreamImport = "allowStreamImport"
@@ -169,6 +177,10 @@ final class AppSettings {
             defaults.set(
                 try? JSONEncoder().encode(postProcessingScripts), forKey: Keys.postProcessingScripts)
         }
+    }
+
+    var noteExport: NoteExporter.Settings {
+        didSet { defaults.set(try? JSONEncoder().encode(noteExport), forKey: Keys.noteExport) }
     }
 
     var externalIntelligence: ExternalIntelligence.Configuration {
@@ -225,9 +237,11 @@ final class AppSettings {
             postProcessing: TextPostProcessor.Options(
                 lexicon: lexicon, removeFillers: removeFillers),
             identifySpeakers: identifySpeakers,
+            voiceSimilarityThreshold: Float(similarityThreshold),
             removeSilences: removeSilences,
             enhancement: audioEnhancement,
             postProcessingScripts: postProcessingScripts,
+            noteExport: noteExport,
             language: resolvedLanguage,
             languageRepair: LanguageRepair.Options(isEnabled: repairLanguageDrift))
     }

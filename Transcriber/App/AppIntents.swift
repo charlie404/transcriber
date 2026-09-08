@@ -140,11 +140,21 @@ final class IntentBridge {
             throw IntentError.message(
                 String(localized: "Unsupported format: \(url.lastPathComponent)"))
         }
+        // L'empreinte du fichier était sautée sur ce chemin : une action Raccourcis ou le
+        // service du Finder créaient un second exemplaire d'un fichier déjà transcrit, que
+        // rien ensuite ne rapprochait de l'original. La détection vit dans MediaImporter.
         var recording = Recording(
             sourcePath: url.path,
+            checksum: try? AudioNormalizer.quickChecksum(of: url),
             title: url.deletingPathExtension().lastPathComponent,
             mediaKind: MediaFormats.kind(for: url) ?? .audio,
             fileFormat: url.pathExtension.lowercased())
+        if let checksum = recording.checksum,
+            let existing = try store.recordingByChecksum(checksum)
+        {
+            model.selection = existing.id
+            return existing
+        }
         recording = try store.insert(recording)
         model.enqueue(recording)
         model.selection = recording.id

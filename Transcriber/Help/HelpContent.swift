@@ -275,6 +275,16 @@ enum HelpContent {
                     localized: "help.record.tip.device",
                     defaultValue: "If you unplug a headset mid-recording, capture resumes on the new device by itself. The recording is not cut.",
                     comment: "Help article \"Recording\", tip about changing audio device during a recording.")),
+            .paragraph(
+                String(
+                    localized: "help.record.recovery",
+                    defaultValue: "Your Mac stays awake while recording and while a transcript is being made, so a long job does not stop when the screen goes dark. Closing the lid still puts the Mac to sleep.",
+                    comment: "Help article \"Recording\", paragraph about the Mac staying awake.")),
+            .paragraph(
+                String(
+                    localized: "help.record.crash",
+                    defaultValue: "If Transcriber quits or crashes while recording, the audio is not lost: it is already on disk, only the file header is wrong. The next launch repairs it and offers the recording. The last few seconds may be missing.",
+                    comment: "Help article \"Recording\", paragraph about recovering an interrupted recording.")),
         ])
 
     // MARK: Au quotidien
@@ -426,6 +436,11 @@ enum HelpContent {
                     defaultValue: "A USB foot pedal can drive play, pause and rewind while you keep both hands on the keyboard.",
                     comment: "Help article \"Editing a Transcript\", bullet about USB foot pedal support."),
             ]),
+            .paragraph(
+                String(
+                    localized: "help.edit.notes",
+                    defaultValue: "The Notes tab of the inspector holds free-form notes about the recording: who called the meeting, what is left to check, a case number. They are saved as you type, they are searchable from the library, and they travel with the transcript into Markdown and JSON exports.",
+                    comment: "Help article \"Editing a Transcript\", paragraph about the free-form notes tab.")),
             .tip(
                 String(
                     localized: "help.edit.tip.uncertain",
@@ -488,6 +503,21 @@ enum HelpContent {
                     localized: "help.analysis.language",
                     defaultValue: "The result comes out in the language of the transcript, and an answer in the language of your question, never in the language of the interface.",
                     comment: "Help article \"Summaries and Reports\", paragraph about which language the output uses.")),
+            .paragraph(
+                String(
+                    localized: "help.analysis.persisted",
+                    defaultValue: "A summary is kept with the recording: it comes back when you reopen the file, it can be edited in place, and it travels with the transcript into exports. Asking for a new one when you edited the old one asks for confirmation first.",
+                    comment: "Help article \"Summaries and Reports\", paragraph about the summary being stored and editable.")),
+            .paragraph(
+                String(
+                    localized: "help.analysis.moments",
+                    defaultValue: "The model receives the transcript with its timings, so it can point at a moment. When it does, the moment becomes a link: click it and playback jumps there. A moment that matches nothing in the recording stays plain text rather than sending you nowhere.",
+                    comment: "Help article \"Summaries and Reports\", paragraph about clickable cited moments.")),
+            .paragraph(
+                String(
+                    localized: "help.analysis.speakerNames",
+                    defaultValue: "Speakers ▸ Name from Context reads the names people say to each other and proposes one per speaker. A name that never appears in the transcript is refused, and nothing is written until you tick it.",
+                    comment: "Help article \"Summaries and Reports\", paragraph about naming speakers from what is said.")),
             .caution(
                 String(
                     localized: "help.analysis.external",
@@ -529,8 +559,13 @@ enum HelpContent {
             .paragraph(
                 String(
                     localized: "help.export.templates",
-                    defaultValue: "A template lets you set the exact shape of a text export once and reuse it. File ▸ Batch Export Selection exports every file currently listed in one go.",
+                    defaultValue: "A template lets you set the exact shape of a text export once and reuse it. File ▸ Export Selection exports the recordings you selected; with nothing selected, it exports what the list currently shows.",
                     comment: "Help article \"Exporting\", paragraph about templates and batch export.")),
+            .paragraph(
+                String(
+                    localized: "help.export.automatic",
+                    defaultValue: "Settings ▸ Automation ▸ Automatic Export writes every finished transcript to a folder you choose, for example a notes vault. The file name follows a template, and the same file is rewritten rather than duplicated when you rename a recording. It is off until you turn it on.",
+                    comment: "Help article \"Exporting\", paragraph about automatic export to a folder.")),
         ])
 
     static let organising = Article(
@@ -642,9 +677,14 @@ enum HelpContent {
                     comment: "Help article \"Privacy and Your Data\", bullet about the absence of telemetry."),
                 String(
                     localized: "help.privacy.network",
-                    defaultValue: "The network is used only to download a model you asked for, and by the external analysis service if you turn it on yourself.",
-                    comment: "Help article \"Privacy and Your Data\", bullet about the only two network uses."),
+                    defaultValue: "The network is used in four cases, all of them things you ask for: downloading a model, installing the yt-dlp downloader, fetching a media file whose address you paste, and the external analysis service if you turn it on yourself.",
+                    comment: "Help article \"Privacy and Your Data\", bullet listing the four network uses."),
             ]),
+            .paragraph(
+                String(
+                    localized: "help.privacy.disclosure",
+                    defaultValue: "Settings ▸ Privacy lists every connection the app can open, the address it reaches, what triggers it and the setting that turns it off. The command “transcriber network” prints the same list.",
+                    comment: "Help article \"Privacy and Your Data\", paragraph about the outgoing connections table.")),
             .paragraph(
                 String(
                     localized: "help.privacy.workspace",

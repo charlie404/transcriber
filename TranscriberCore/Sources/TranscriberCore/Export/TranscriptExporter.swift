@@ -1,7 +1,7 @@
 import Foundation
 
 /// Formats d'export (section 4.9 du cahier des charges).
-public enum ExportFormat: String, Sendable, CaseIterable, Identifiable {
+public enum ExportFormat: String, Codable, Sendable, CaseIterable, Identifiable {
     case txt
     case markdown
     case json
@@ -280,6 +280,21 @@ public enum TranscriptExporter {
                         "export.meta.speakers", bundle: .module, value: "Speakers: %@", comment: ""),
                     document.speakers.map(\.resolvedName).joined(separator: ", ")) + "\n"
         }
+        // Le résumé vient en tête : c'est ce qu'on lit d'abord dans un compte rendu, et il
+        // manquait aux exports alors que les notes y étaient déjà.
+        if let summary = document.summary, !summary.isEmpty {
+            out += "\n## "
+                + NSLocalizedString(
+                    "export.meta.summary", bundle: .module, value: "Summary", comment: "")
+                + "\n\n" + summary + "\n"
+        }
+        // Les notes précèdent la transcription : elles portent le contexte qui manque au
+        // texte lui-même, et c'est ce qu'on relit en premier.
+        if let notes = document.recording.notes, !notes.isEmpty {
+            out += "\n## "
+                + NSLocalizedString("export.meta.notes", bundle: .module, value: "Notes", comment: "")
+                + "\n\n" + notes + "\n"
+        }
         out += "\n---\n\n"
 
         var lastSpeakerId: Int64??
@@ -329,6 +344,8 @@ public enum TranscriptExporter {
             let words: [Word]
         }
         let title: String
+        let summary: String?
+        let notes: String?
         let sourcePath: String
         let duration: Double
         let language: String?
@@ -342,6 +359,8 @@ public enum TranscriptExporter {
     static func renderJSON(_ document: TranscriptDocument) throws -> Data {
         let export = JSONExport(
             title: document.recording.title,
+            summary: document.summary,
+            notes: document.recording.notes,
             sourcePath: document.recording.sourcePath,
             duration: document.duration,
             language: document.recording.language,

@@ -63,6 +63,19 @@
 "export.meta.duration" = "長さ：%@";
 "export.meta.language" = "言語：%@";
 "export.meta.speakers" = "話者：%@";
+"export.meta.notes" = "メモ";
+"export.meta.summary" = "要約";
+"recovery.notAWaveFile" = "このファイルはTranscriberで作成された録音ではありません。";
+"recovery.unreadableHeader" = "この録音のヘッダを読み取れません。";
+"export.note.noFolder" = "自動書き出し用のフォルダを選択してください。";
+"export.note.folderMissing" = "書き出し先フォルダが見つかりません：%@";
+"network.trigger.models" = "設定 ▸ モデルでモデルのダウンロードを開始したとき。";
+"network.trigger.downloader" = "アプリからyt-dlpダウンローダーをインストールまたはアップデートしたとき。";
+"network.trigger.media" = "アドレスを指定してメディアファイルを読み込んだとき。yt-dlpがそのサイトに接続します。";
+"network.trigger.analysis" = "外部分析サービスをオンにした状態で、要約、議事録、質問を実行したとき。";
+"network.setting.models" = "設定 ▸ プライバシー ▸ モデルのダウンロードを許可";
+"network.setting.download" = "設定 ▸ 自動化 ▸ URLからの読み込みを許可";
+"network.setting.analysis" = "設定 ▸ 分析 ▸ 外部サービス";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@：";

@@ -3,8 +3,10 @@
 Application macOS de transcription audio et vidéo avec diarisation, **100 % locale**.
 
 Aucune donnée ne quitte la machine : la transcription, l'identification des locuteurs et la
-recherche s'exécutent sur le Neural Engine et le CPU du Mac. Le réseau n'est utilisé que pour
-le téléchargement explicite des modèles, une fois.
+recherche s'exécutent sur le Neural Engine et le CPU du Mac. Le réseau ne sert qu'à quatre
+choses, toutes demandées, et **Réglages ▸ Confidentialité** les liste avec leur adresse, ce
+qui les déclenche et le réglage qui les coupe. La commande `transcriber network` imprime la
+même liste.
 
 ---
 
@@ -42,6 +44,13 @@ elle-même), service Finder
 « Transcrire avec Transcriber », actions Raccourcis. Formats audio et vidéo courants, y
 compris les conteneurs qu'AVFoundation ne lit pas (MKV, WebM, AVI, WMV, FLV, OGG/Opus).
 
+**Reprise d'un enregistrement perdu.** Un plantage, une coupure ou un ⌘Q pendant une capture
+laissaient jusqu'ici un fichier ouvert, invisible de la bibliothèque : l'audio était pourtant
+entier sur le disque, seul l'en-tête du fichier annonçait une longueur nulle. L'application
+répare cet en-tête au lancement suivant et propose l'enregistrement retrouvé. Quitter pendant
+une capture la referme désormais proprement, et le Mac ne s'endort plus au milieu d'un
+traitement ou d'un enregistrement.
+
 **Enregistrement.** Micro avec choix du périphérique, audio système via ScreenCaptureKit,
 et les deux à la fois : le micro va sur le canal gauche, le système sur le droit, et chaque
 voie est diarisée séparément pour que l'écho ne fusionne pas deux personnes. Vumètres,
@@ -76,15 +85,24 @@ exacts, sans quitter la machine.
 
 **Analyse locale.** Résumé, compte rendu (décisions, actions, questions), titre et mots
 clés, questions libres sur une transcription, traduction : tout passe par le modèle de
-langue du système. Un service externe (Ollama, Claude, OpenAI) peut être branché, mais il
+langue du système. Le résumé est persisté, se modifie dans l'application et suit le document
+dans les exports Markdown et JSON. Le modèle reçoit une transcription horodatée : quand il situe un passage,
+l'instant devient cliquable et la lecture s'y place. Il sait aussi proposer le nom des
+locuteurs à partir de ce qui se dit (« bonjour Marie »), sous réserve que le nom figure
+vraiment dans le texte, et les propositions se cochent avant d'être appliquées. Un service externe (Ollama, Claude, OpenAI) peut être branché, mais il
 est désactivé par défaut et l'interface indique clairement quand les données sortiraient.
 
 **Bibliothèque.** Dossiers imbriqués renommables au double-clic, étiquettes transversales,
-filtre d'état. La sélection multiple (Maj ou Commande) déplace, étiquette, transcrit ou
+filtre d'état, notes libres par enregistrement, cherchables et versées dans les exports Markdown et JSON. La
+date affichée est celle de la prise de son, lue dans le fichier ou donnée par la capture,
+et non celle de l'import ; le tri se règle sur l'une ou l'autre. La sélection multiple (Maj ou Commande) déplace, étiquette, transcrit ou
 supprime un lot d'un coup, à la souris comme à la touche ⌫ ou ⌦.
 
 **Exports.** TXT, Markdown, JSON, SRT, VTT, CSV, TSV, RTTM, DOCX, PDF, Final Cut Pro XML,
-marqueurs Premiere, gabarits personnalisables, export par lot.
+marqueurs Premiere, gabarits personnalisables, export par lot. Un export automatique, éteint
+par défaut, écrit chaque transcription terminée dans un dossier choisi, par exemple un coffre
+de notes ; le nom du fichier suit un gabarit et le même fichier est réécrit plutôt que
+dupliqué au renommage.
 
 **Aide intégrée.** Une fenêtre d'aide (menu **Aide ▸ Aide Transcriber**, ⌘?, ou le bouton en bas
 de la barre latérale) réunit quatorze articles répartis en trois chapitres : premiers pas, usage
@@ -137,7 +155,10 @@ transcriber downloader install                           # pose yt-dlp dans l'es
 transcriber search "chalutier" --json
 transcriber semantic index && transcriber semantic search "financement des tramways"
 transcriber compare 12 --with parakeet-tdt-ctc-110m      # A/B entre deux modèles
-transcriber summarize 12 && transcriber digest 12        # modèle local
+transcriber summarize 12 && transcriber digest 12        # modèle local, résumé écrit en base
+transcriber identify 12 --apply                          # noms des locuteurs lus dans le texte
+transcriber notes 12 --set "Rappeler le témoin"          # notes libres, cherchables
+transcriber network                                      # sorties réseau possibles
 transcriber enhance 12 --normalize --denoise
 transcriber chapters 12
 transcriber export 12 --format docx -o entretien.docx
@@ -151,9 +172,9 @@ transcriber mcp                                          # serveur MCP sur stdio
 ### Serveur MCP
 
 `transcriber mcp` expose la bibliothèque à un agent local en JSON-RPC 2.0 sur l'entrée et la
-sortie standard, avec neuf outils : lister les enregistrements, lire une transcription,
+sortie standard, avec onze outils : lister les enregistrements, lire une transcription,
 chercher, lister et renommer les locuteurs, les fusionner, réassigner un segment, lister les
-personnes, exporter. Aucune socket réseau n'est ouverte : seul un processus lancé par vous
+personnes, exporter, lire le résumé et écrire les notes. Aucune socket réseau n'est ouverte : seul un processus lancé par vous
 peut dialoguer avec lui.
 
 Ordre de résolution de la configuration : option de la ligne de commande, puis variable

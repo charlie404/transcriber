@@ -21,6 +21,15 @@ struct Configuration: Sendable {
     var removeFillers = false
     var removeSilences = false
     var identifySpeakers = true
+    /// Ressemblance minimale pour rattacher un locuteur à une personne connue.
+    var voiceThreshold: Double?
+    /// `identify` : écrire les noms proposés, au lieu de seulement les afficher.
+    var applyNames = false
+    /// `notes` : texte à écrire, et effacement explicite.
+    var noteText: String?
+    var clearNotes = false
+    /// `identify` : liste de participants qui fait autorité sur les noms acceptés.
+    var candidates: String?
     var format: ExportFormat = .txt
     var output: String?
     var json = false
@@ -76,6 +85,11 @@ struct Configuration: Sendable {
         if let value = environment["TRANSCRIBER_SPEAKERS"], let number = Int(value) {
             config.speakers = number
         }
+        if let value = environment["TRANSCRIBER_VOICE_THRESHOLD"], let number = Double(value),
+            (0...1).contains(number)
+        {
+            config.voiceThreshold = number
+        }
 
         // 1 · Options de ligne de commande
         var positional: [String] = []
@@ -118,6 +132,7 @@ struct Configuration: Sendable {
             case "--language": config.language = try next()
             case "--speakers": config.speakers = try integer(min: 1)
             case "--threshold": config.clusteringThreshold = try number(min: 0, max: 1)
+            case "--voice-threshold": config.voiceThreshold = try number(min: 0, max: 1)
             case "--min-duration-on": config.minDurationOn = try number(min: 0)
             case "--min-duration-off": config.minDurationOff = try number(min: 0)
             case "--format":
@@ -146,6 +161,10 @@ struct Configuration: Sendable {
             case "--sources": config.recordSources = try next()
             case "--seconds": config.recordSeconds = try number(min: 0.001)
             case "--no-voice-library": config.identifySpeakers = false
+            case "--apply": config.applyNames = true
+            case "--set": config.noteText = try next()
+            case "--clear": config.clearNotes = true
+            case "--candidates": config.candidates = try next()
             case "--offline": config.offline = true
             case "--json": config.json = true
             case "--quiet", "-q": config.quiet = true
@@ -185,6 +204,7 @@ struct Configuration: Sendable {
                 minDurationOff: minDurationOff),
             postProcessing: TextPostProcessor.Options(removeFillers: removeFillers),
             identifySpeakers: identifySpeakers,
+            voiceSimilarityThreshold: Float(voiceThreshold ?? 0.6),
             removeSilences: removeSilences,
             language: language,
             languageRepair: {
@@ -240,6 +260,13 @@ let usage = """
       transcriber compare <id> --with <model>      Compare two models on the same audio
       transcriber summarize <id>                   Summary from the local model
       transcriber digest <id>                      Decisions, actions and questions
+      transcriber identify <id> [--apply]          Speaker names read from the transcript
+      transcriber notes <id> [--set <text>|--clear]  Free-form notes attached to a recording
+
+      transcriber network                          List every connection the app can open
+
+    Voice library:
+      --voice-threshold <0-1>                      Minimum similarity to reuse a known person
       transcriber folders | tags                   Organization
       transcriber purge --older-than <days>        Delete old audio files
       transcriber mcp                              MCP server on standard input/output
@@ -323,6 +350,9 @@ struct CLI {
             case "compare": try await compare(positional, config, store)
             case "summarize": try await summarize(positional, config, store)
             case "digest": try await digest(positional, config, store)
+            case "identify": try await identify(positional, config, store)
+            case "notes": try notes(positional, config, store)
+            case "network": network(config)
             case "folders": try folders(config, store)
             case "tags": try tags(config, store)
             case "purge": try purge(config, store, workspace)
@@ -813,7 +843,88 @@ struct CLI {
     {
         let document = try requireDocument(arguments, store)
         let summary = try await LocalIntelligence().summarize(document)
+        // Le résumé est écrit en base comme le fait l'application : sans cela, la ligne de
+        // commande et l'interface ne montrent plus le même document, et l'export ne porte
+        // pas le résumé qui vient d'être calculé.
+        if let id = document.recording.id {
+            try? store.saveSummary(recordingId: id, text: summary)
+        }
         config.json ? printJSON(["summary": summary]) : print(summary)
+    }
+
+    /// Every network connection the app can open, and what turns it off.
+    static func network(_ config: Configuration) {
+        if config.json {
+            printJSON(
+                NetworkDisclosure.all.map {
+                    ["key": $0.key, "hosts": $0.hosts, "trigger": $0.trigger, "setting": $0.setting]
+                })
+            return
+        }
+        for surface in NetworkDisclosure.all {
+            print("\(surface.key)\t\(surface.hosts.joined(separator: ", "))")
+            print("  when: \(surface.trigger)")
+            print("  off:  \(surface.setting)")
+        }
+    }
+
+    /// Free-form notes attached to a recording. Prints them when no change is asked for.
+    static func notes(_ arguments: [String], _ config: Configuration, _ store: LibraryStore) throws
+    {
+        guard let first = arguments.first, let id = Int64(first) else {
+            throw TranscriberError.invalidOperation("usage: transcriber notes <id> [--set <text>|--clear]")
+        }
+        guard let recording = try store.recording(id: id) else {
+            throw TranscriberError.notFound("recording \(id)")
+        }
+        if config.clearNotes {
+            try store.updateNotes(recordingId: id, notes: nil)
+        } else if let text = config.noteText {
+            try store.updateNotes(recordingId: id, notes: text)
+        }
+        let current = config.clearNotes ? nil : (config.noteText ?? recording.notes)
+        if config.json {
+            printJSON(["id": id, "notes": current ?? ""] as [String: Any])
+        } else if let current, !current.isEmpty {
+            print(current)
+        }
+    }
+
+    /// Speaker names inferred from what is said. Prints the proposals, and writes them only
+    /// when `--apply` is given: a small on-device model gets names wrong, and a command that
+    /// silently rewrote the library would be worse than no command.
+    static func identify(_ arguments: [String], _ config: Configuration, _ store: LibraryStore)
+        async throws
+    {
+        let document = try requireDocument(arguments, store)
+        let candidates = (config.candidates ?? "")
+            .components(separatedBy: CharacterSet(charactersIn: ",;"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let proposals = try await LocalIntelligence().identifySpeakerNames(
+            document, candidates: candidates)
+
+        if config.applyNames, !proposals.isEmpty {
+            var names: [Int64: String] = [:]
+            for proposal in proposals { names[proposal.speakerId] = proposal.name }
+            _ = try SpeakerOperations(store: store, errorAudience: .machine).renameSpeakers(names)
+        }
+
+        if config.json {
+            printJSON([
+                "applied": config.applyNames,
+                "speakers": proposals.map {
+                    ["speakerId": $0.speakerId, "label": $0.label, "name": $0.name]
+                },
+            ] as [String: Any])
+            return
+        }
+        if proposals.isEmpty {
+            print("No speaker name could be read from the transcript.")
+            return
+        }
+        for proposal in proposals { print("\(proposal.label)\t\(proposal.name)") }
+        if !config.applyNames { print("\nRun again with --apply to write these names.") }
     }
 
     static func digest(_ arguments: [String], _ config: Configuration, _ store: LibraryStore)

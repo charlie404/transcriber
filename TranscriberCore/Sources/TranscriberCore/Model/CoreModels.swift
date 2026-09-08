@@ -82,6 +82,9 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
     public var mediaKind: MediaKind
     public var fileFormat: String
     public var importedAt: Date
+    /// Moment de la prise de son, lu dans le conteneur ou donné par la capture. Distinct de
+    /// `importedAt` : un entretien de mars classé en septembre reste un entretien de mars.
+    public var recordedAt: Date?
     public var language: String?
     public var asrModel: String?
     public var diarizationModel: String?
@@ -95,6 +98,9 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
     public var forcedSpeakerCount: Int?
     public var clusteringThreshold: Double?
     public var notes: String?
+    /// Fichier écrit par l'export automatique, pour le réécrire au lieu d'en semer un second
+    /// à chaque renommage.
+    public var exportedNotePath: String?
     public var channelMode: ChannelMode
     /// Piste audio retenue dans un conteneur qui en porte plusieurs (version originale et
     /// doublage, par exemple). Zero designe la premiere piste.
@@ -110,6 +116,7 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         mediaKind: MediaKind = .audio,
         fileFormat: String = "",
         importedAt: Date = Date(),
+        recordedAt: Date? = nil,
         language: String? = nil,
         asrModel: String? = nil,
         diarizationModel: String? = nil,
@@ -121,6 +128,7 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         forcedSpeakerCount: Int? = nil,
         clusteringThreshold: Double? = nil,
         notes: String? = nil,
+        exportedNotePath: String? = nil,
         channelMode: ChannelMode = .mixed,
         audioTrackIndex: Int = 0
     ) {
@@ -133,6 +141,7 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         self.mediaKind = mediaKind
         self.fileFormat = fileFormat
         self.importedAt = importedAt
+        self.recordedAt = recordedAt
         self.language = language
         self.asrModel = asrModel
         self.diarizationModel = diarizationModel
@@ -144,6 +153,7 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
         self.forcedSpeakerCount = forcedSpeakerCount
         self.clusteringThreshold = clusteringThreshold
         self.notes = notes
+        self.exportedNotePath = exportedNotePath
         self.channelMode = channelMode
         self.audioTrackIndex = audioTrackIndex
     }
@@ -151,6 +161,10 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable, FetchableRec
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }
+
+    /// Date à afficher et sur laquelle trier : celle de l'enregistrement quand on la
+    /// connaît, sinon celle de l'import.
+    public var effectiveDate: Date { recordedAt ?? importedAt }
 
     public var sourceURL: URL { URL(fileURLWithPath: sourcePath) }
     public var normalizedAudioURL: URL? { normalizedAudioPath.map { URL(fileURLWithPath: $0) } }
@@ -493,6 +507,29 @@ public struct Annotation: Codable, Identifiable, Hashable, Sendable, FetchableRe
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
+    }
+}
+
+/// Résumé d'un enregistrement, persisté et modifiable.
+///
+/// `isEdited` distingue le texte rendu par le modèle de celui que l'utilisateur a retouché :
+/// régénérer par-dessus un résumé retravaillé demande une confirmation, sinon un clic
+/// distrait efface un travail.
+public struct RecordingSummary: Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "recordingSummary"
+
+    public var recordingId: Int64
+    public var text: String
+    public var isEdited: Bool
+    public var updatedAt: Date
+
+    public init(
+        recordingId: Int64, text: String, isEdited: Bool = false, updatedAt: Date = Date()
+    ) {
+        self.recordingId = recordingId
+        self.text = text
+        self.isEdited = isEdited
+        self.updatedAt = updatedAt
     }
 }
 

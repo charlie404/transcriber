@@ -5,13 +5,14 @@ import TranscriberCore
 struct InspectorView: View {
 
     enum Tab: String, CaseIterable, Identifiable {
-        case speakers, annotations, review, intelligence
+        case speakers, annotations, notes, review, intelligence
         var id: String { rawValue }
 
         var label: String {
             switch self {
             case .speakers: return String(localized: "Speakers")
             case .annotations: return String(localized: "Markers")
+            case .notes: return String(localized: "Notes")
             case .review: return String(localized: "Review")
             case .intelligence: return String(localized: "Analysis")
             }
@@ -21,6 +22,7 @@ struct InspectorView: View {
             switch self {
             case .speakers: return "person.2"
             case .annotations: return "bookmark"
+            case .notes: return "note.text"
             case .review: return "checkmark.circle"
             case .intelligence: return "sparkles"
             }
@@ -49,10 +51,12 @@ struct InspectorView: View {
                 SpeakerPanelView(document: document, playback: playback)
             case .annotations:
                 AnnotationsPanel(document: document, playback: playback)
+            case .notes:
+                NotesPanel(document: document)
             case .review:
                 ReviewPanel(document: document, playback: playback)
             case .intelligence:
-                IntelligencePanel(document: document)
+                IntelligencePanel(document: document, playback: playback)
             }
         }
     }
@@ -279,9 +283,12 @@ struct ReviewPanel: View {
 struct IntelligencePanel: View {
 
     @Bindable var document: DocumentModel
+    @Bindable var playback: PlaybackController
     @Environment(AppModel.self) private var model
 
     @State private var summary = ""
+    @State private var isEditingSummary = false
+    @State private var confirmRegenerate = false
     @State private var digest = LocalIntelligence.MeetingDigest()
     @State private var question = ""
     @State private var answer = ""
@@ -301,7 +308,14 @@ struct IntelligencePanel: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button("Summarize") { run { summary = try await model.summarize(document) } }
+                    Button(summary.isEmpty ? "Summarize" : "Regenerate") {
+                        // Un résumé retravaillé à la main ne s'écrase pas sur un clic.
+                        if document.summary?.isEdited == true {
+                            confirmRegenerate = true
+                        } else {
+                            summarize()
+                        }
+                    }
                     Button("Meeting Notes") { run { digest = try await model.digest(document) } }
                     if isWorking { ProgressView().controlSize(.small) }
                 }
@@ -314,10 +328,39 @@ struct IntelligencePanel: View {
 
                 if !summary.isEmpty {
                     GroupBox("Summary") {
-                        Text(summary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                            .padding(4)
+                        VStack(alignment: .leading, spacing: 8) {
+                            if isEditingSummary {
+                                TextEditor(text: $summary)
+                                    .font(.body)
+                                    .frame(minHeight: 140)
+                                    .scrollContentBackground(.hidden)
+                            } else {
+                                Text(playableText(summary))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .textSelection(.enabled)
+                            }
+                            HStack {
+                                Text("\(wordCount) words")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                                Spacer()
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(summary, forType: .string)
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Copy the summary")
+                                Button(isEditingSummary ? "Done" : "Edit") {
+                                    if isEditingSummary { document.storeEditedSummary(summary) }
+                                    isEditingSummary.toggle()
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                        .padding(4)
                     }
                 }
 
@@ -333,7 +376,7 @@ struct IntelligencePanel: View {
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { ask() }
                         if !answer.isEmpty {
-                            Text(answer)
+                            Text(playableText(answer))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .textSelection(.enabled)
                         }
@@ -344,10 +387,67 @@ struct IntelligencePanel: View {
             }
             .padding(12)
         }
+        // Le lien d'un instant cité ne doit pas partir vers macOS, qui ne connaît pas ce
+        // schéma : il pilote le lecteur et s'arrête là.
+        .environment(
+            \.openURL,
+            OpenURLAction { url in
+                guard let seconds = CitedMoments.time(fromLink: url) else { return .systemAction }
+                playback.seek(to: seconds)
+                playback.play()
+                return .handled
+            }
+        )
+        // Le résumé persisté se recharge avec le fichier : il ne dépend plus de la vie de
+        // cette vue.
+        .task(id: document.recordingId) {
+            summary = document.summary?.text ?? ""
+            isEditingSummary = false
+        }
+        .confirmationDialog(
+            "Replace the summary you edited?", isPresented: $confirmRegenerate,
+            titleVisibility: .visible
+        ) {
+            Button("Replace", role: .destructive) { summarize() }
+            Button("Keep Mine", role: .cancel) {}
+        } message: {
+            Text("The text you wrote will be lost.")
+        }
     }
 
     private var canRun: Bool {
         availability.isAvailable || model.settings.externalIntelligence.isEnabled
+    }
+
+    /// Compte de mots par segmentation linguistique : le japonais et le chinois n'ont pas
+    /// d'espaces, un découpage sur les blancs y rendrait toujours un.
+    private var wordCount: Int {
+        var count = 0
+        summary.enumerateSubstrings(in: summary.startIndex..., options: .byWords) { _, _, _, _ in
+            count += 1
+        }
+        return count
+    }
+
+    /// Transforme en liens les instants que le modèle a cités, quand ils existent vraiment
+    /// dans le fichier.
+    ///
+    /// Un seul `Text` porte tout : un bouton par puce ferait remonter autant de sous-arbres
+    /// AppKit, ce qui est le poste le plus cher de ce volet.
+    private func playableText(_ raw: String) -> AttributedString {
+        guard let value = document.document else { return AttributedString(raw) }
+        // Le découpage vit dans le cœur, où il est testé : perdre un morceau de la réponse
+        // ressemblerait à un modèle avare, et rien à l'écran ne distinguerait les deux.
+        return CitedMoments.attributed(raw, document: value)
+    }
+
+    private func summarize() {
+        run {
+            let text = try await model.summarize(document)
+            summary = text
+            document.storeSummary(text)
+            isEditingSummary = false
+        }
     }
 
     @ViewBuilder
@@ -356,9 +456,13 @@ struct IntelligencePanel: View {
             GroupBox(title) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(items, id: \.self) { item in
-                        Label(item, systemImage: "circle.fill")
-                            .labelStyle(BulletLabelStyle())
-                            .textSelection(.enabled)
+                        Label {
+                            Text(playableText(item))
+                        } icon: {
+                            Image(systemName: "circle.fill")
+                        }
+                        .labelStyle(BulletLabelStyle())
+                        .textSelection(.enabled)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -392,5 +496,53 @@ struct BulletLabelStyle: LabelStyle {
             Circle().frame(width: 4, height: 4).foregroundStyle(.secondary)
             configuration.title
         }
+    }
+}
+
+/// Notes libres attachées à un enregistrement.
+///
+/// Elles servent au contexte que la transcription ne porte pas : qui a organisé la réunion,
+/// ce qu'il reste à vérifier, le numéro d'un dossier. Elles sont cherchables depuis la
+/// recherche de la bibliothèque et suivent le fichier dans les exports.
+struct NotesPanel: View {
+
+    @Bindable var document: DocumentModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Notes").font(.headline)
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(document.notesDraft, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .disabled(document.notesDraft.isEmpty)
+                .help("Copy the notes")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            Divider()
+
+            TextEditor(text: $document.notesDraft)
+                .font(.system(.body, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .onChange(of: document.notesDraft) { _, _ in document.scheduleNotesSave() }
+
+            Divider()
+            Text("Saved automatically. Searchable from the library.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+        }
+        // Quitter l'onglet ne doit pas attendre l'anti-rebond : l'utilisateur croirait
+        // avoir perdu sa saisie.
+        .onDisappear { document.flushNotes() }
     }
 }

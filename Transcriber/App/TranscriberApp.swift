@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 import TranscriberCore
 
 @main
@@ -96,7 +97,7 @@ struct TranscriberCommands: Commands {
             Button("Import Folder…") { model.importTarget = .folders }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
             Divider()
-            Menu("Batch Export Selection") {
+            Menu("Export Selection") {
                 ForEach(ExportFormat.allCases.filter { !$0.isBinary }) { format in
                     Button(format.displayName) { model.exportVisibleRecordings(format: format) }
                 }
@@ -162,16 +163,54 @@ struct TranscriberCommands: Commands {
 
 
 /// Enregistre le fournisseur de services macOS au lancement (IMP-10, IMP-11).
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
 
     private let serviceProvider = TranscriberService()
 
     func registerServices() {
         NSApp.servicesProvider = serviceProvider
         NSUpdateDynamicServices()
+        // Sans délégué, une notification cliquée ne fait rien, et aucune bannière ne
+        // s'affiche tant que l'application est au premier plan : la fin d'un traitement
+        // passait donc inaperçue au moment précis où l'utilisateur attend devant l'écran.
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        let info = response.notification.request.content.userInfo
+        guard let id = info["recordingId"] as? Int64 ?? (info["recordingId"] as? NSNumber)?.int64Value
+        else { return }
+        await MainActor.run {
+            NSApp.activate(ignoringOtherApps: true)
+            IntentBridge.shared.model?.revealRecording(id: id)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    /// Une capture en cours est refermée avant de quitter, sans quoi l'enregistrement se
+    /// perdrait : le fichier reste ouvert, sans ligne en base pour le signaler.
+    ///
+    /// `terminateLater` est la seule réponse possible, l'arrêt de la capture étant
+    /// asynchrone (vidage de la file de blocs, fermeture du fichier).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let model = IntentBridge.shared.model, model.isRecordingAnywhere else {
+            return .terminateNow
+        }
+        Task { @MainActor in
+            await model.finishRecordingBeforeQuitting()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }

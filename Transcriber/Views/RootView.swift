@@ -48,6 +48,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $model.presentResumePrompt) { ResumePromptView() }
+        .sheet(isPresented: $model.presentRecordingRecovery) { RecordingRecoveryView() }
         .sheet(isPresented: $model.presentStreamImport) { StreamImportSheet() }
     }
 
@@ -276,13 +277,13 @@ struct ResumePromptView: View {
 
             HStack {
                 Button("Ignore") {
-                    model.interruptedRecordings = []
+                    model.finishResumePrompt()
                     dismiss()
                 }
                 Spacer()
                 Button("Resume") {
                     model.enqueueAll(model.interruptedRecordings)
-                    model.interruptedRecordings = []
+                    model.finishResumePrompt()
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -433,5 +434,63 @@ struct StreamImportSheet: View {
         task?.cancel()
         task = nil
         progress = nil
+    }
+}
+
+/// Enregistrements retrouvés après un plantage, une coupure ou un ⌘Q pendant une capture.
+///
+/// L'audio est intact sur le disque : seul l'en-tête du fichier était faux, et il vient
+/// d'être réparé. Les toutes dernières secondes peuvent manquer, ce que le texte annonce
+/// plutôt que de promettre une restitution parfaite.
+struct RecordingRecoveryView: View {
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Recording Recovered", systemImage: "waveform.badge.exclamationmark")
+                .font(.title3.bold())
+            Text(
+                "Transcriber closed while recording. The audio was found on disk and repaired; the last few seconds may be missing."
+            )
+            .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(model.pendingRecoveries) { pending in
+                HStack {
+                    Image(systemName: pending.marker.hasSystemAudio ? "speaker.wave.2" : "mic")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pending.audioURL.deletingPathExtension().lastPathComponent)
+                        Text(pending.marker.startedAt, style: .date)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(durationLabel(pending.duration))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+
+            HStack {
+                Button("Delete", role: .destructive) {
+                    for pending in model.pendingRecoveries { model.discardRecovery(pending) }
+                    dismiss()
+                }
+                Spacer()
+                Button("Add to Library") {
+                    for pending in model.pendingRecoveries { model.restoreRecording(pending) }
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+
+    private func durationLabel(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

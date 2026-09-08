@@ -11,6 +11,12 @@ public struct ProcessingOptions: Sendable, Hashable, Codable {
     public var resume: Bool
     /// Rattache automatiquement les locuteurs aux personnes connues (VOX-02).
     public var identifySpeakers: Bool
+    /// Ressemblance minimale pour rattacher un locuteur à une personne connue.
+    ///
+    /// Le réglage existait à l'écran mais s'arrêtait à l'application : le traitement
+    /// reconstruisait la bibliothèque de voix avec la valeur par défaut, et déplacer le
+    /// curseur ne changeait donc rien à l'endroit où il compte le plus.
+    public var voiceSimilarityThreshold: Float
     /// Retire les silences avant la transcription (PRE-02). Les horodatages restent
     /// exprimés sur la timeline d'origine.
     public var removeSilences: Bool
@@ -18,6 +24,8 @@ public struct ProcessingOptions: Sendable, Hashable, Codable {
     public var enhancement: AudioEnhancement.Options
     /// Scripts déclenchés en fin de traitement (AUT-05).
     public var postProcessingScripts: [PostProcessingScript]
+    /// Export automatique vers un dossier de notes, éteint par défaut.
+    public var noteExport: NoteExporter.Settings
     /// Langue imposée par l'utilisateur (code ISO). nil laisse le moteur décider.
     ///
     /// C'est une consigne, distincte de `Recording.language` qui est un résultat.
@@ -34,9 +42,11 @@ public struct ProcessingOptions: Sendable, Hashable, Codable {
         postProcessing: TextPostProcessor.Options = .default,
         resume: Bool = true,
         identifySpeakers: Bool = true,
+        voiceSimilarityThreshold: Float = 0.6,
         removeSilences: Bool = false,
         enhancement: AudioEnhancement.Options = .default,
         postProcessingScripts: [PostProcessingScript] = [],
+        noteExport: NoteExporter.Settings = .default,
         language: String? = nil,
         languageRepair: LanguageRepair.Options = .default
     ) {
@@ -46,9 +56,11 @@ public struct ProcessingOptions: Sendable, Hashable, Codable {
         self.postProcessing = postProcessing
         self.resume = resume
         self.identifySpeakers = identifySpeakers
+        self.voiceSimilarityThreshold = voiceSimilarityThreshold
         self.removeSilences = removeSilences
         self.enhancement = enhancement
         self.postProcessingScripts = postProcessingScripts
+        self.noteExport = noteExport
         self.language = language
         self.languageRepair = languageRepair
     }
@@ -86,12 +98,20 @@ public struct PipelineProgress: Sendable, Hashable {
     public let overall: Double
     /// Temps restant estimé, en secondes (UI-04).
     public let estimatedRemaining: Double?
+    /// Anomalie survenue sans remettre en cause la transcription, par exemple un export
+    /// automatique qui n'a pas pu écrire. Distincte de `Recording.errorMessage`, qui dit
+    /// que le traitement lui-même a échoué.
+    public let warning: String?
 
-    public init(step: Step, stepFraction: Double, estimatedRemaining: Double? = nil) {
+    public init(
+        step: Step, stepFraction: Double, estimatedRemaining: Double? = nil,
+        warning: String? = nil
+    ) {
         self.step = step
         self.stepFraction = min(max(stepFraction, 0), 1)
         self.overall = min(1, step.startOffset + step.weight * min(max(stepFraction, 0), 1))
         self.estimatedRemaining = estimatedRemaining
+        self.warning = warning
     }
 }
 
@@ -131,6 +151,11 @@ public actor TranscriptionPipeline {
                         "pipeline.recordingNotFound", bundle: .module, value: "recording %lld",
                         comment: ""), recordingId))
         }
+
+        // Le Mac doit rester éveillé le temps du traitement : la veille suit l'extinction
+        // de l'écran, et une file lancée le soir se retrouvait interrompue au matin.
+        let activity = ActivityGuard.hold(.processing)
+        defer { activity.release() }
 
         let startedAt = Date()
         recording.status = .processing
@@ -239,7 +264,8 @@ public actor TranscriptionPipeline {
             // --- Bibliothèque de voix ---------------------------------------------------
             progress(PipelineProgress(step: .finishing, stepFraction: 0.3))
             if options.identifySpeakers {
-                let library = VoiceLibrary(store: store)
+                let library = VoiceLibrary(
+                    store: store, similarityThreshold: options.voiceSimilarityThreshold)
                 _ = try? library.identifySpeakers(recordingId: recordingId)
             }
 
@@ -248,6 +274,32 @@ public actor TranscriptionPipeline {
             try store.updateProcessingState(
                 recordingId: recordingId, status: .done, stage: .completed)
             try? store.clearCheckpoints(recordingId: recordingId)
+
+            // Export automatique vers le dossier de notes, avant les scripts pour qu'un
+            // script puisse travailler sur le fichier produit. Un échec d'écriture est
+            // signalé sur l'enregistrement plutôt que perdu dans le journal : sans cela,
+            // un coffre déplacé ou un disque plein resterait invisible jusqu'au moment où
+            // l'utilisateur cherche une note qui n'a jamais été écrite.
+            if options.noteExport.isEnabled,
+                let document = try? store.loadDocument(recordingId: recordingId)
+            {
+                do {
+                    let written = try NoteExporter().write(
+                        document, settings: options.noteExport,
+                        previousPath: recording.exportedNotePath)
+                    try? store.updateExportedNotePath(recordingId: recordingId, path: written.path)
+                } catch {
+                    // L'échec est rapporté à l'appelant par la progression, jamais écrit
+                    // dans `errorMessage` : cette colonne dit que la transcription a
+                    // échoué, et la remplir ici ferait passer un fichier transcrit avec
+                    // succès pour un fichier en erreur dans toute la bibliothèque.
+                    logger.warning("export de note : \(error.localizedDescription)")
+                    progress(
+                        PipelineProgress(
+                            step: .finishing, stepFraction: 0.9,
+                            warning: error.localizedDescription))
+                }
+            }
 
             // AUT-05 : les scripts de l'utilisateur s'exécutent en dernier, et leur échec
             // ne remet jamais en cause la transcription qui vient d'aboutir.
@@ -292,6 +344,8 @@ public actor TranscriptionPipeline {
                     value: "The normalized audio was deleted. Import the file again.", comment: ""))
         }
         let audioURL = URL(fileURLWithPath: audioPath)
+        let activity = ActivityGuard.hold(.processing)
+        defer { activity.release() }
         recording.status = .processing
         try store.updateProcessingState(recordingId: recordingId, status: .processing)
 
@@ -320,7 +374,9 @@ public actor TranscriptionPipeline {
                 recordingId: recordingId, merged: merged, diarization: diarized,
                 language: recording.language, recording: &recording)
             if options.identifySpeakers {
-                _ = try? VoiceLibrary(store: store).identifySpeakers(recordingId: recordingId)
+                _ = try? VoiceLibrary(
+                    store: store, similarityThreshold: options.voiceSimilarityThreshold
+                ).identifySpeakers(recordingId: recordingId)
             }
             recording.status = .done
             recording.stage = .completed

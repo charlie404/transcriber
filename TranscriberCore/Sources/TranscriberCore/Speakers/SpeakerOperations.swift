@@ -19,6 +19,19 @@ public struct SpeakerOperations: Sendable {
         case mergeSegments(
             restoredSegments: [Segment], restoredWords: [Int64: [Word]], createdSegmentId: Int64)
         case editText(segmentId: Int64, previousText: String, previousWords: [Word])
+        /// Plusieurs renommages faits d'un coup, défaits d'un coup.
+        case renameMany(previous: [Int64: RenamedSpeaker])
+    }
+
+    /// État d'un locuteur avant un renommage groupé.
+    public struct RenamedSpeaker: Sendable, Hashable {
+        public var name: String
+        public var isNamed: Bool
+
+        public init(name: String, isNamed: Bool) {
+            self.name = name
+            self.isNamed = isNamed
+        }
     }
 
     /// Destinataire des détails d'erreur. L'interface s'adresse à l'utilisateur et suit
@@ -72,6 +85,30 @@ public struct SpeakerOperations: Sendable {
             if let personId { speaker.personId = personId }
             try speaker.update(db)
             return token
+        }
+    }
+
+    /// Renomme plusieurs locuteurs en une seule transaction.
+    ///
+    /// Une écriture par locuteur publierait autant de notifications d'observation, donc
+    /// autant de réconciliations du volet de détail : c'est le poste le plus cher de cette
+    /// vue, et nommer six locuteurs le paierait six fois. Une transaction unique ne le paie
+    /// qu'une fois, et l'annulation redevient un seul ⌘Z.
+    @discardableResult
+    public func renameSpeakers(_ names: [Int64: String]) throws -> UndoToken {
+        try store.database.write { db in
+            var previous: [Int64: RenamedSpeaker] = [:]
+            for (speakerId, name) in names {
+                guard var speaker = try Speaker.fetchOne(db, key: speakerId) else { continue }
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
+                previous[speakerId] = RenamedSpeaker(
+                    name: speaker.displayName, isNamed: speaker.isNamed)
+                speaker.displayName = trimmed
+                speaker.isNamed = true
+                try speaker.update(db)
+            }
+            return UndoToken.renameMany(previous: previous)
         }
     }
 
@@ -481,6 +518,15 @@ public struct SpeakerOperations: Sendable {
                     speaker.isNamed = wasNamed
                     speaker.personId = previousPersonId
                     try speaker.update(db)
+                }
+
+            case .renameMany(let previous):
+                for (speakerId, state) in previous {
+                    if var speaker = try Speaker.fetchOne(db, key: speakerId) {
+                        speaker.displayName = state.name
+                        speaker.isNamed = state.isNamed
+                        try speaker.update(db)
+                    }
                 }
 
             case .restoreSpeakers(

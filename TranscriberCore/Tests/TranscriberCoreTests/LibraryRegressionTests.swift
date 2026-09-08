@@ -126,4 +126,106 @@ final class LibraryRegressionTests: XCTestCase {
     func testSelectsNothingWhenTheDeletionTouchesNoVisibleRow() {
         XCTAssertNil(RecordingSelection.successor(after: [9], in: [1, 2]))
     }
+
+    // MARK: - Résumé persisté et notes libres
+
+    private func makeStoreWithRecording() throws -> (LibraryStore, Int64) {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recording = try store.insert(
+            Recording(sourcePath: "/tmp/entretien.wav", title: "Entretien", duration: 60))
+        return (store, try XCTUnwrap(recording.id))
+    }
+
+    func testSummarySurvivesSelectionChangeBecauseItLivesInTheDatabase() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.saveSummary(recordingId: id, text: "Les parties ont convenu d'un délai.")
+
+        let reloaded = try store.summary(recordingId: id)
+        XCTAssertEqual(reloaded?.text, "Les parties ont convenu d'un délai.")
+        XCTAssertEqual(reloaded?.isEdited, false)
+    }
+
+    func testEditedSummaryIsMarkedSoRegeneratingCanWarn() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.saveSummary(recordingId: id, text: "Texte du modèle")
+        try store.saveSummary(recordingId: id, text: "Texte retravaillé", isEdited: true)
+
+        let reloaded = try store.summary(recordingId: id)
+        XCTAssertEqual(reloaded?.text, "Texte retravaillé")
+        XCTAssertEqual(reloaded?.isEdited, true)
+    }
+
+    func testDeletingARecordingTakesItsSummaryAlong() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.saveSummary(recordingId: id, text: "À jeter avec le reste")
+
+        let workspace = Workspace(
+            root: FileManager.default.temporaryDirectory
+                .appendingPathComponent("summary-\(UUID().uuidString)", isDirectory: true))
+        try workspace.prepare()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        try store.deleteRecording(id: id, workspace: workspace)
+
+        XCTAssertNil(try store.summary(recordingId: id))
+    }
+
+    func testWritingNotesLeavesTheProcessingStateAlone() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.updateProcessingState(recordingId: id, status: .processing, stage: .diarized)
+        try store.updateNotes(recordingId: id, notes: "Rappeler le témoin")
+
+        let row = try XCTUnwrap(store.recording(id: id))
+        XCTAssertEqual(row.notes, "Rappeler le témoin")
+        XCTAssertEqual(
+            row.status, .processing,
+            "les notes se saisissent pendant le traitement : les écrire ne doit rien remettre en cause")
+        XCTAssertEqual(row.stage, .diarized)
+    }
+
+    func testSearchFindsARecordingByItsNotes() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.updateNotes(recordingId: id, notes: "Vérifier le chiffre du chalutier")
+
+        let hits = try store.searchNotes("chalutier")
+        XCTAssertEqual(hits.map(\.recordingId), [id])
+        XCTAssertTrue(hits.first?.snippet.contains("⟦") ?? false)
+    }
+
+    func testSearchIgnoresRecordingsWhoseOnlyMatchIsTheirTitle() throws {
+        let (store, _) = try makeStoreWithRecording()
+
+        XCTAssertTrue(
+            try store.searchNotes("Entretien").isEmpty,
+            "un titre est déjà visible dans la bibliothèque, il n'a pas à ressortir en note")
+    }
+
+    /// Le filtre doit vivre dans la requête, pas après elle : appliqué en Swift, la limite
+    /// était consommée par des enregistrements trouvés sur leur seul titre, et une note qui
+    /// contenait vraiment le mot cherché n'arrivait jamais jusqu'à l'utilisateur.
+    func testFindsANoteEvenWhenManyTitlesMatchTheSameWord() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        for index in 0..<20 {
+            _ = try store.insert(
+                Recording(sourcePath: "/tmp/\(index).wav", title: "Comité du \(index) mars"))
+        }
+        let target = try store.insert(
+            Recording(sourcePath: "/tmp/cible.wav", title: "Entretien"))
+        try store.updateNotes(
+            recordingId: try XCTUnwrap(target.id), notes: "comité de suivi à relancer")
+
+        let hits = try store.searchNotes("comité", limit: 5)
+
+        XCTAssertEqual(
+            hits.map(\.recordingId), [target.id],
+            "vingt titres ne doivent pas consommer la limite au détriment de la seule note")
+    }
+
+    func testClearingNotesRemovesThemFromSearch() throws {
+        let (store, id) = try makeStoreWithRecording()
+        try store.updateNotes(recordingId: id, notes: "Contacter la préfecture")
+        XCTAssertFalse(try store.searchNotes("préfecture").isEmpty)
+
+        try store.updateNotes(recordingId: id, notes: nil)
+        XCTAssertTrue(try store.searchNotes("préfecture").isEmpty)
+    }
 }
