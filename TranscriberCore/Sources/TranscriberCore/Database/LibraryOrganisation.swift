@@ -262,7 +262,13 @@ extension LibraryStore {
             clauses.append(contentsOf: restriction.clauses)
             arguments.append(contentsOf: restriction.arguments)
 
-            let whereClause = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
+            // Sans jeton indexable ni filtre, il ne reste plus aucune clause : la requête
+            // parcourait `segment` et déversait la bibliothèque entière, passage par passage,
+            // sous un champ resté vide. Un filtre seul reste une recherche légitime
+            // (« tous les passages incertains »), l'absence de tout critère n'en est pas une.
+            guard !clauses.isEmpty else { return [] }
+
+            let whereClause = "WHERE " + clauses.joined(separator: " AND ")
             let snippet =
                 usesFullText
                 ? "snippet(segment_ft, 0, '⟦', '⟧', '…', 12)" : "substr(segment.text, 1, 220)"

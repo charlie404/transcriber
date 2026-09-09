@@ -110,6 +110,38 @@ final class SearchRegressionTests: XCTestCase {
         XCTAssertTrue(restriction.clauses.contains("speaker.displayName = ?"))
         XCTAssertTrue(restriction.clauses.contains("recording.language = ?"))
     }
+
+    /// Un écran de recherche sans critère ne montre rien.
+    ///
+    /// Sans jeton indexable, la recherche filtrée retombe sur un parcours de `segment` :
+    /// utile quand un filtre restreint le corpus (« tous les passages incertains »), faux
+    /// quand aucun filtre n'est posé, car elle déversait alors toute la bibliothèque
+    /// segment par segment. Une lettre seule et la ponctuation ne produisent pas plus de
+    /// jeton qu'un champ vide : les trois doivent se taire pareillement.
+    func testUnconstrainedSearchReturnsNothing() throws {
+        let store = try makeStore()
+        _ = try seed(store)
+
+        for query in ["", "   ", "a", "??"] {
+            var filters = SearchFilters()
+            filters.query = query
+            XCTAssertTrue(
+                try store.search(filters: filters).isEmpty,
+                "« \(query) » sans filtre ne doit rapporter aucun passage.")
+        }
+    }
+
+    /// Contrepartie du test précédent : un filtre seul reste une recherche légitime.
+    func testEmptyQueryWithAFilterStillBrowses() throws {
+        let store = try makeStore()
+        let seeded = try seed(store)
+
+        var filters = SearchFilters()
+        filters.folderId = seeded.folderId
+        let hits = try store.search(filters: filters)
+        XCTAssertEqual(hits.count, 1, "Le parcours par filtre ne doit pas disparaître.")
+        XCTAssertEqual(hits.first?.recordingId, seeded.inside)
+    }
 }
 
 /// Non-régression de la piste audio : le choix fait dans « Piste et canaux » doit survivre

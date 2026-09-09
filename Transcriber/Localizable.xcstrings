@@ -17562,6 +17562,59 @@
         }
       }
     },
+    "Press Return to search.": {
+      "comment": "Search screen: empty state shown when a query has been typed but not yet submitted.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke den Zeilenschalter, um zu suchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa Retorno para buscar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur Retour pour lancer la recherche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi A capo per cercare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return キーを押すと検索します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk op Return om te zoeken."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione Retorno para buscar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 Return 键开始搜索。"
+          }
+        }
+      }
+    },
     "Preprocessing": {
       "comment": "Settings > Audio, section header for the audio treatments applied before transcription.",
       "localizations": {

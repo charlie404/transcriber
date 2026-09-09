@@ -23,6 +23,8 @@ struct SearchView: View {
     @State private var noteResults: [NoteHit] = []
     @State private var options: (languages: [String], speakers: [String]) = ([], [])
     @State private var isIndexing = false
+    /// Requête déjà passée au moteur, pour distinguer « rien trouvé » de « pas encore cherché ».
+    @State private var searched: String?
     @State private var message: String?
     @State private var showFilters = false
 
@@ -56,6 +58,18 @@ struct SearchView: View {
                 TextField("Word, phrase, or idea", text: $filters.query)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(run)
+                    // La recherche plein texte est locale et bornée : la relancer à chaque
+                    // frappe coûte moins qu'un écran qui attend une validation sans le dire.
+                    // La recherche par le sens calcule un vecteur et relit tout l'index à
+                    // chaque appel : elle attend la validation, et l'écran l'annonce.
+                    .onChange(of: filters.query) { _, _ in
+                        if mode == .keywords {
+                            run()
+                        } else {
+                            semanticResults = []
+                            message = nil
+                        }
+                    }
 
                 Button {
                     showFilters.toggle()
@@ -194,14 +208,25 @@ struct SearchView: View {
         }
     }
 
+    /// Le cadre extensible n'est pas décoratif : `ContentUnavailableView` s'en tient à sa
+    /// hauteur idéale, le `VStack` racine se replie alors sur son contenu et le volet de
+    /// détail centre le tout. Les contrôles descendaient ainsi au milieu de la page dès que
+    /// la liste était vide, alors qu'ils tiennent le haut dès qu'une `List` remplit l'espace.
     private var emptyState: some View {
-        ContentUnavailableView(
-            filters.query.isEmpty ? "Search" : "No Results",
+        let trimmed = filters.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Annoncer « aucun résultat » avant d'avoir cherché ferait conclure que le passage
+        // n'existe pas, alors que la requête n'est même pas partie.
+        let pending = !trimmed.isEmpty && trimmed != searched
+        return ContentUnavailableView(
+            trimmed.isEmpty || pending ? "Search" : "No Results",
             systemImage: "magnifyingglass",
             description: Text(
-                filters.query.isEmpty
+                trimmed.isEmpty
                     ? "Search for a word or an idea across all your transcripts."
-                    : "No passage matches “\(filters.query)”."))
+                    : pending
+                        ? "Press Return to search."
+                        : "No passage matches “\(filters.query)”."))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// `start` est nul pour une note : elle ne se situe nulle part dans l'audio, afficher
@@ -253,6 +278,7 @@ struct SearchView: View {
     private func run() {
         message = nil
         model.searchText = filters.query
+        searched = filters.query.trimmingCharacters(in: .whitespacesAndNewlines)
         switch mode {
         case .keywords:
             results = model.search(filters: filters)

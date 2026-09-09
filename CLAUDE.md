@@ -315,6 +315,25 @@ ordonne donc sur `MAX(chatMessage.id)`, strictement croissant par construction. 
 pour classer par récence, préférer une clé qui ne peut pas produire d'égalité à celle d'une
 horloge tronquée.
 
+**Une recherche sans critère n'est pas une recherche.** Sans jeton indexable, la recherche
+filtrée retombe sur un parcours de `segment` : utile quand un filtre restreint le corpus
+(« tous les passages incertains »), faux quand aucun critère n'est posé, où elle déversait la
+bibliothèque entière sous un champ resté vide. Un champ vide, une lettre seule et la ponctuation
+produisent le même néant : les trois se taisent désormais. Ce déversement en masquait un second,
+que sa disparition a révélé : la frappe ne déclenchait aucune recherche, seule la validation le
+faisait, et la liste pleine de résultats faux tenait lieu de preuve que le moteur répondait. La
+recherche plein texte part donc à la frappe ; celle par le sens, qui calcule un vecteur et relit
+tout l'index, attend la validation et le dit, plutôt que d'annoncer « aucun résultat » avant
+d'avoir cherché.
+
+Piège de mise en page rencontré au passage : `ContentUnavailableView` s'en tient à sa hauteur
+idéale. Le `VStack` racine se repliait alors sur son contenu et le volet de détail centrait le
+tout : la barre de contrôles descendait au milieu de la page dès que la liste se vidait, alors
+qu'elle tenait le haut quand une `List` remplissait l'espace. Le défaut ne se voyait donc que
+dans le mode où la liste était vide, ce qui faisait chercher la cause du côté de ce mode. D'où
+le cadre `maxHeight: .infinity` sur l'état vide, et la règle : comparer le même écran dans son
+état sain et dans son état fautif désigne la cause, une seule capture ne montre que le symptôme.
+
 **Un onglet de plus peut tronquer la barre, et ça ne se voit pas dans sa propre langue.** Le
 sixième panneau de l'inspecteur faisait déborder le contrôle segmenté : « Discussion » sortait du
 cadre en français, et l'allemand aurait débordé bien avant. Les libellés sont donc devenus des
@@ -384,7 +403,7 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 333 cas.
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 335 cas.
 `CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
 vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
 `ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,
