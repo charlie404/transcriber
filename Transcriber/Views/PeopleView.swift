@@ -111,11 +111,29 @@ struct PeopleView: View {
         }
     }
 
-    @ViewBuilder
+    /// Même montage que la bibliothèque : l'état vide reste monté et la fiche se superpose.
+    /// Remplacer le sous-arbre de ce volet ferait retomber la liste des personnes sur son
+    /// `minWidth`. Mesuré ici : 400 points à l'ouverture, 220 dès le premier clic.
     private var detail: some View {
-        if let selection = singleSelection,
-            let summary = people.first(where: { $0.person.id == selection })
-        {
+        ContentUnavailableView(
+            "No Profile Selected", systemImage: "person.crop.circle",
+            description: Text("Choose a person to see their appearances.")
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(selectedSummary == nil ? 1 : 0)
+        .accessibilityHidden(selectedSummary != nil)
+        .overlay { selectedProfile }
+    }
+
+    /// Fiche désignée, `nil` dès que la sélection n'en compte pas exactement une.
+    private var selectedSummary: VoiceLibrary.PersonSummary? {
+        guard let selection = singleSelection else { return nil }
+        return people.first(where: { $0.person.id == selection })
+    }
+
+    @ViewBuilder
+    private var selectedProfile: some View {
+        if let summary = selectedSummary {
             VStack(alignment: .leading, spacing: 12) {
                 Text(summary.person.name).font(.title2.bold())
                 HStack(spacing: 14) {
@@ -155,10 +173,6 @@ struct PeopleView: View {
                 }
             }
             .padding(16)
-        } else {
-            ContentUnavailableView(
-                "No Profile Selected", systemImage: "person.crop.circle",
-                description: Text("Choose a person to see their appearances."))
         }
     }
 

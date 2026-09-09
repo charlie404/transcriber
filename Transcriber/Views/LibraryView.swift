@@ -221,8 +221,32 @@ struct LibraryView: View {
         .frame(maxHeight: .infinity)
     }
 
-    @ViewBuilder
+    /// L'état vide reste monté et la sélection se **superpose**, elle ne le remplace pas.
+    ///
+    /// Remplacer le sous-arbre du second volet d'un `HSplitView` logé dans la colonne de
+    /// détail d'un `NavigationSplitView` fait rejouer la répartition du diviseur, et la
+    /// colonne de gauche retombe alors sur son `minWidth`. Mesuré sur l'application : 520
+    /// points au lancement, 240 dès le premier clic, et ni la désélection, ni le masquage
+    /// de l'inspecteur, ni un glissement du diviseur ne la rétablissent.
     private var detail: some View {
+        ContentUnavailableView(
+            "No File Selected", systemImage: "waveform",
+            description: Text("Choose a recording to open it.")
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(hasDetailSelection ? 0 : 1)
+        .accessibilityHidden(hasDetailSelection)
+        .overlay { selectedDetail }
+    }
+
+    private var hasDetailSelection: Bool {
+        if model.selectedRecordingIds.count > 1 { return true }
+        if let id = model.selection { return model.recording(id: id) != nil }
+        return false
+    }
+
+    @ViewBuilder
+    private var selectedDetail: some View {
         if model.selectedRecordingIds.count > 1 {
             MultipleSelectionView(
                 recordings: model.selectedRecordings,
@@ -230,10 +254,6 @@ struct LibraryView: View {
                 onDelete: { askDeletion(of: Array(model.selectedRecordingIds)) })
         } else if let id = model.selection, model.recording(id: id) != nil {
             RecordingDetailView(recordingId: id)
-        } else {
-            ContentUnavailableView(
-                "No File Selected", systemImage: "waveform",
-                description: Text("Choose a recording to open it."))
         }
     }
 

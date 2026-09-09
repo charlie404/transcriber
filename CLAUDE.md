@@ -334,6 +334,26 @@ dans le mode où la liste était vide, ce qui faisait chercher la cause du côt�
 le cadre `maxHeight: .infinity` sur l'état vide, et la règle : comparer le même écran dans son
 état sain et dans son état fautif désigne la cause, une seule capture ne montre que le symptôme.
 
+**Remplacer le sous-arbre d'un volet fait retomber la colonne voisine sur son `minWidth`.**
+Un `HSplitView` logé dans la colonne de détail d'un `NavigationSplitView` rejoue la répartition
+de son diviseur dès que le sous-arbre de l'un de ses volets est **remplacé**, et la colonne de
+gauche atterrit alors sur son plancher. Mesuré sur la bibliothèque : 520 points au lancement,
+240 dès le premier clic sur un enregistrement, moins d'une demi-seconde après ; sur la vue des
+personnes, 400 puis 220. Rien ne la rétablit, ni la désélection, ni le masquage de l'inspecteur,
+ni un glissement du diviseur, que la sélection suivante défait à son tour. D'où la règle : le
+volet garde un socle monté et l'état sélectionné se **superpose** (`opacity` sur le socle,
+`.overlay` pour le contenu), au lieu de trois branches d'un `ViewBuilder` qui se remplacent.
+
+Corollaire de méthode : les trois causes qui viennent à l'esprit en lisant le code sont fausses.
+Le `ViewThatFits` du filtre, qui passe du contrôle segmenté au menu, est la **conséquence** la
+plus visible et non la cause ; l'inspecteur n'y est pour rien ; et envelopper la branche dans une
+sous-vue ne corrige rien, car ce qui compte est que le sous-arbre soit remplacé, pas l'endroit où
+le `if` est écrit. Ce qui a tranché est une application témoin de cent lignes et une ablation à
+un facteur : retirer le `ViewThatFits`, puis l'inspecteur, laisse le défaut ; retirer le
+`NavigationSplitView`, ou cesser de remplacer le sous-arbre, le supprime. Les deux conditions
+sont nécessaires ensemble, et le témoin ne vaut que s'il porte la même imbrication : sans le
+`NavigationSplitView` autour, il ne reproduit rien.
+
 **Un onglet de plus peut tronquer la barre, et ça ne se voit pas dans sa propre langue.** Le
 sixième panneau de l'inspecteur faisait déborder le contrôle segmenté : « Discussion » sortait du
 cadre en français, et l'allemand aurait débordé bien avant. Les libellés sont donc devenus des
