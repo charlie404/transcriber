@@ -5,8 +5,14 @@ import TranscriberCore
 struct PeopleView: View {
 
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
 
     @State private var people: [VoiceLibrary.PersonSummary] = []
+    /// Fiche en cours de renommage, et nom saisi.
+    @State private var renaming: VoiceLibrary.PersonSummary?
+    @State private var newName = ""
+    @State private var failure: String?
+    @State private var undoTarget = ProfileUndoTarget()
     @State private var selection: Set<Int64> = []
     @State private var appearances: [SearchHit] = []
     @State private var showPurgeConfirmation = false
@@ -67,8 +73,54 @@ struct PeopleView: View {
                 "Their voiceprints are deleted. The transcripts and the names already assigned in your files are kept."
             )
         }
+        // Un nom mal tapé à l'enrôlement ne se corrigeait qu'en supprimant la fiche et ses
+        // empreintes.
+        .alert(
+            "Rename the Profile",
+            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+            presenting: renaming
+        ) { summary in
+            TextField("Name", text: $newName)
+            Button("Rename") { rename(summary) }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        } message: { _ in
+            Text(
+                "Speakers who still carry the old name in your transcripts take the new one. A name you gave a speaker separately is kept."
+            )
+        }
+        .alert(
+            "The profile could not be renamed",
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+        ) {
+            Button("OK") { failure = nil }
+        } message: {
+            Text(failure ?? "")
+        }
         .task { reload() }
         .onChange(of: selection) { _, _ in loadAppearances() }
+    }
+
+    private func startRenaming(_ summary: VoiceLibrary.PersonSummary) {
+        newName = summary.person.name
+        renaming = summary
+    }
+
+    /// Renomme la fiche et les locuteurs qui portent encore son nom, en une opération que
+    /// ⌘Z défait.
+    private func rename(_ summary: VoiceLibrary.PersonSummary) {
+        defer { renaming = nil }
+        guard let id = summary.person.id, let operations = model.speakerOperations else { return }
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != summary.person.name else { return }
+        do {
+            let token = try operations.renamePerson(personId: id, to: name)
+            undoTarget.register(
+                token, name: String(localized: "Rename Profile"), operations: operations,
+                undoManager: undoManager, onChange: reload)
+        } catch {
+            failure = error.localizedDescription
+        }
+        reload()
     }
 
     private var list: some View {
@@ -89,6 +141,8 @@ struct PeopleView: View {
                     let targets = RecordingSelection.targets(
                         clicked: summary.person.id ?? -1, selection: selection,
                         visibleOrder: people.compactMap(\.person.id))
+                    Button("Rename…") { startRenaming(summary) }
+                    Divider()
                     Button("Delete Profile", role: .destructive) {
                         deletionTargets = targets
                     }
@@ -103,10 +157,12 @@ struct PeopleView: View {
         }
         .overlay {
             if people.isEmpty {
+                // Nommer un locuteur ne mémorise aucune voix : l'ancien texte poussait à ce
+                // geste, et la bibliothèque de voix paraissait en panne.
                 ContentUnavailableView(
                     "No People", systemImage: "person.2",
                     description: Text(
-                        "Name a speaker in a transcript to remember their voice."))
+                        "In a transcript, right-click a speaker and choose “Identify as a Known Person…” to remember their voice and recognize them in your next files."))
             }
         }
     }
@@ -135,7 +191,11 @@ struct PeopleView: View {
     private var selectedProfile: some View {
         if let summary = selectedSummary {
             VStack(alignment: .leading, spacing: 12) {
-                Text(summary.person.name).font(.title2.bold())
+                HStack {
+                    Text(summary.person.name).font(.title2.bold())
+                    Spacer()
+                    Button("Rename…") { startRenaming(summary) }
+                }
                 HStack(spacing: 14) {
                     Label("Files: \(summary.recordingCount)", systemImage: "waveform")
                     Label(
@@ -207,5 +267,28 @@ struct PeopleView: View {
         try? model.voiceLibrary?.purgeAll()
         reload()
         appearances = []
+    }
+}
+
+/// Cible d'annulation des opérations sur les fiches, qui n'appartiennent à aucun document.
+@MainActor
+final class ProfileUndoTarget {
+
+    /// Inscrit le jeton ; son annulation inscrit le jeton inverse, qui donne ⇧⌘Z.
+    func register(
+        _ token: SpeakerOperations.UndoToken, name: String, operations: SpeakerOperations,
+        undoManager: UndoManager?, onChange: @escaping @MainActor () -> Void
+    ) {
+        guard !token.isEmpty, let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated {
+                guard let inverse = try? operations.revert(token) else { return }
+                target.register(
+                    inverse, name: name, operations: operations, undoManager: undoManager,
+                    onChange: onChange)
+                onChange()
+            }
+        }
+        undoManager.setActionName(name)
     }
 }

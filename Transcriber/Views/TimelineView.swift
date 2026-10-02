@@ -82,19 +82,30 @@ private struct TimelineBackdrop: View, Equatable {
         }
     }
 
+    /// Une colonne d'un point par pic retenu, au plus haut des échantillons qu'elle couvre.
+    ///
+    /// Les 4 000 pics étaient tracés tels quels, en traits d'un demi-point espacés d'un
+    /// dixième de point : leur lissage se superposait en une tache grise sans bord, et l'onde
+    /// ne paraissait nette nulle part. Une colonne par point garde la silhouette et des bords
+    /// francs.
     private func drawWaveform(context: GraphicsContext, size: CGSize) {
-        guard !peaks.isEmpty else { return }
+        guard !peaks.isEmpty, size.width > 0 else { return }
         let waveHeight = size.height * 0.55
         let midY = waveHeight / 2
+        let columns = max(1, Int(size.width.rounded(.down)))
+        let perColumn = Double(peaks.count) / Double(columns)
         var path = Path()
-        let step = size.width / CGFloat(peaks.count)
-        for (index, peak) in peaks.enumerated() {
-            let x = CGFloat(index) * step
-            let amplitude = CGFloat(peak) * midY * 0.92
+        for column in 0..<columns {
+            let lower = Int((Double(column) * perColumn).rounded(.down))
+            let upper = min(peaks.count, max(lower + 1, Int((Double(column + 1) * perColumn).rounded(.down))))
+            guard lower < upper else { continue }
+            let peak = peaks[lower..<upper].max() ?? 0
+            let amplitude = max(0.5, CGFloat(peak) * midY * 0.92)
+            let x = CGFloat(column) + 0.5
             path.move(to: CGPoint(x: x, y: midY - amplitude))
             path.addLine(to: CGPoint(x: x, y: midY + amplitude))
         }
-        context.stroke(path, with: .color(.secondary.opacity(0.55)), lineWidth: max(0.5, step * 0.8))
+        context.stroke(path, with: .color(.primary.opacity(0.42)), lineWidth: 1)
     }
 
     private func drawSpeakerBands(context: GraphicsContext, size: CGSize) {
@@ -110,9 +121,10 @@ private struct TimelineBackdrop: View, Equatable {
             let color = SpeakerPalette.color(
                 for: segment.speakerId.flatMap { colorIndexBySpeaker[$0] } ?? 0)
             let rect = CGRect(x: x, y: bandTop, width: width, height: bandHeight)
+            // Bande pâle : attribution peu sûre, tant que le passage n'a pas été relu.
             context.fill(
                 Path(roundedRect: rect, cornerRadius: 1.5),
-                with: .color(color.opacity(segment.speakerQuality < 0.5 ? 0.45 : 0.85)))
+                with: .color(color.opacity(segment.speakerQuality < 0.5 && !segment.isReviewed ? 0.45 : 0.85)))
         }
     }
 }

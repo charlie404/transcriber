@@ -16,6 +16,21 @@ struct SpeakerPanelView: View {
     @State private var draftName = ""
     @State private var showEnroll: Speaker?
     @State private var showNameFromContext = false
+    @State private var mergeChoice: MergeChoice?
+    @State private var enrollOffer: EnrollOffer?
+
+    /// Fusion de locuteurs qui portent des noms différents : l'utilisateur choisit lequel garder.
+    private struct MergeChoice: Identifiable {
+        let id = UUID()
+        let speakerIds: [Int64]
+        let candidates: [Speaker]
+    }
+
+    /// Proposition de mémoriser la voix d'un locuteur qu'on vient de nommer.
+    private struct EnrollOffer: Equatable {
+        let speakerId: Int64
+        let name: String
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -42,10 +57,35 @@ struct SpeakerPanelView: View {
             actions
         }
         .sheet(item: $showEnroll) { speaker in
-            EnrollSheet(document: document, speaker: speaker)
+            EnrollSheet(document: document, speaker: speaker, undoManager: undoManager)
         }
         .sheet(isPresented: $showNameFromContext) {
-            NameFromContextSheet(document: document)
+            NameFromContextSheet(document: document, undoManager: undoManager)
+        }
+        .confirmationDialog(
+            "Which name should the merged speaker keep?",
+            isPresented: Binding(get: { mergeChoice != nil }, set: { if !$0 { mergeChoice = nil } }),
+            titleVisibility: .visible,
+            presenting: mergeChoice
+        ) { choice in
+            ForEach(choice.candidates) { candidate in
+                Button(candidate.resolvedName) {
+                    guard let survivor = candidate.id else { return }
+                    document.merge(
+                        speakerIds: choice.speakerIds, into: survivor, undoManager: undoManager)
+                    selection = [survivor]
+                    mergeChoice = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { mergeChoice = nil }
+        } message: { _ in
+            Text(
+                "The speakers you are merging carry different names. The merged speaker keeps the one you choose and its link to a person; Edit ▸ Undo brings the others back."
+            )
+        }
+        .onChange(of: document.recordingId) { _, _ in
+            selection = []
+            enrollOffer = nil
         }
     }
 
@@ -63,7 +103,13 @@ struct SpeakerPanelView: View {
 
     @ViewBuilder
     private var actions: some View {
+        let locked = document.isLocked
+        let route = model.detailAnalysisRoute
         VStack(spacing: 8) {
+            if let offer = enrollOffer {
+                enrollOfferBanner(offer)
+            }
+
             HStack(spacing: 8) {
                 Button {
                     mergeSelection()
@@ -71,7 +117,7 @@ struct SpeakerPanelView: View {
                     Label("Merge", systemImage: "arrow.triangle.merge")
                         .frame(maxWidth: .infinity)
                 }
-                .disabled(selection.count < 2)
+                .disabled(selection.count < 2 || locked)
                 .help("Combine several speakers that were wrongly detected as separate")
 
                 Button {
@@ -80,7 +126,7 @@ struct SpeakerPanelView: View {
                     Label("Split", systemImage: "arrow.triangle.branch")
                         .frame(maxWidth: .infinity)
                 }
-                .disabled(selection.count != 1 || document.selectedSegmentIds.isEmpty)
+                .disabled(selection.count != 1 || document.selectedSegmentIds.isEmpty || locked)
                 .help("Move the selected segments to a new speaker")
             }
 
@@ -90,8 +136,10 @@ struct SpeakerPanelView: View {
                 Label("Name from Context", systemImage: "wand.and.stars")
                     .frame(maxWidth: .infinity)
             }
-            .disabled(document.speakers.isEmpty)
-            .help("Find speaker names in what is said, on this Mac")
+            .disabled(document.speakers.isEmpty || locked || !route.engine.canRun)
+            // L'infobulle disait « sur ce Mac » sans condition, alors que le moteur choisi peut
+            // envoyer la transcription ailleurs.
+            .help(String(localized: "Find speaker names in what is said.") + " " + route.privacy.statement)
 
             if !document.selectedSegmentIds.isEmpty {
                 // « Auswahl aufheben » et « Zuweisen » ne tiennent pas sur une rangee dans
@@ -117,6 +165,32 @@ struct SpeakerPanelView: View {
         .padding(12)
     }
 
+    /// Nommer un locuteur ne mémorise aucune voix : seule l'identification le fait. Le texte
+    /// de l'écran Personnes poussait au premier geste, et personne n'était reconnu ensuite.
+    private func enrollOfferBanner(_ offer: EnrollOffer) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Recognize “\(offer.name)” in your next files?")
+                .font(.callout.weight(.medium))
+            Text("Transcriber remembers this speaker’s voiceprint, on this Mac only.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Remember Voice") {
+                    document.enroll(
+                        speakerId: offer.speakerId, personName: offer.name, undoManager: undoManager)
+                    enrollOffer = nil
+                }
+                .disabled(document.isLocked)
+                Button("Not Now") { enrollOffer = nil }
+            }
+            .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+    }
+
     private var selectionCounter: some View {
         Text("Segments selected: \(document.selectedSegmentIds.count)")
             .font(.caption)
@@ -125,7 +199,7 @@ struct SpeakerPanelView: View {
 
     private var assignButton: some View {
         Button("Assign") { assignSelection() }
-            .disabled(selection.count != 1)
+            .disabled(selection.count != 1 || document.isLocked)
     }
 
     private var clearSelectionButton: some View {
@@ -135,9 +209,14 @@ struct SpeakerPanelView: View {
     @ViewBuilder
     private func menu(for speaker: Speaker) -> some View {
         Button("Rename") { startRename(speaker) }
+            .disabled(document.isLocked)
         Button("Identify as a Known Person…") { showEnroll = speaker }
+            .disabled(document.isLocked)
         if speaker.personId != nil {
-            Button("Detach from Profile") { document.detach(speakerId: speaker.id ?? -1) }
+            Button("Detach from Profile") {
+                document.detach(speakerId: speaker.id ?? -1, undoManager: undoManager)
+            }
+            .disabled(document.isLocked)
         }
         Divider()
         Button("Play an Excerpt") {
@@ -155,22 +234,41 @@ struct SpeakerPanelView: View {
     // MARK: - Actions
 
     private func startRename(_ speaker: Speaker) {
+        guard !document.isLocked else { return }
         renaming = speaker.id
         draftName = speaker.resolvedName
     }
 
     private func commitRename(_ speaker: Speaker) {
         defer { renaming = nil }
-        guard let id = speaker.id, !draftName.isEmpty, draftName != speaker.resolvedName else { return }
-        document.rename(speakerId: id, to: draftName, undoManager: undoManager)
+        let name = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = speaker.id, !name.isEmpty, name != speaker.resolvedName else { return }
+        document.rename(speakerId: id, to: name, undoManager: undoManager)
+        // Un locuteur qui a sa propre empreinte et aucune fiche peut être reconnu dans les
+        // fichiers suivants, à condition de le dire : on le propose, sans l'imposer.
+        if speaker.hasVoicePrint, speaker.personId == nil {
+            enrollOffer = EnrollOffer(speakerId: id, name: name)
+        }
     }
 
+    /// Le survivant était le premier de la liste, même anonyme : fusionner « Locuteur 1 » et
+    /// « Marie » pouvait donner « Locuteur 1 » et couper le lien vers la fiche de Marie.
     private func mergeSelection() {
-        let ids = Array(selection)
-        guard let survivor = document.speakers.first(where: { ids.contains($0.id ?? -1) })?.id
-        else { return }
-        document.merge(speakerIds: ids, into: survivor, undoManager: undoManager)
-        selection = [survivor]
+        let chosen = document.speakers.filter { selection.contains($0.id ?? -1) }
+        let ids = chosen.compactMap(\.id)
+        guard ids.count >= 2 else { return }
+        if let survivor = SpeakerOperations.preferredSurvivor(among: chosen) {
+            document.merge(speakerIds: ids, into: survivor, undoManager: undoManager)
+            selection = [survivor]
+            return
+        }
+        // Deux identités s'opposent : le cœur ne choisit pas à la place de l'utilisateur.
+        var seen = Set<String>()
+        let candidates = chosen.filter { speaker in
+            guard speaker.isNamed || speaker.personId != nil else { return false }
+            return seen.insert(speaker.resolvedName.lowercased()).inserted
+        }
+        mergeChoice = MergeChoice(speakerIds: ids, candidates: candidates)
     }
 
     private func splitSelection() {
@@ -218,6 +316,7 @@ struct SpeakerRow: View {
                             Image(systemName: "person.crop.circle.badge.checkmark")
                                 .foregroundStyle(.secondary)
                                 .help("Recognized from the voice library")
+                                .accessibilityLabel("Recognized from the voice library")
                         }
                     }
                     .onTapGesture(count: 2, perform: onStartRename)
@@ -260,6 +359,9 @@ struct EnrollSheet: View {
 
     @Bindable var document: DocumentModel
     let speaker: Speaker
+    /// Historique de la fenêtre du document : une feuille a sa propre fenêtre, et ⌘Z dans la
+    /// fenêtre principale doit défaire ce qu'elle a fait.
+    let undoManager: UndoManager?
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String = ""
@@ -269,8 +371,17 @@ struct EnrollSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Identify “\(speaker.resolvedName)”").font(.headline)
+            // Un locuteur né d'une scission, ou dont la voix mêlait deux personnes, n'a pas
+            // d'empreinte : le rattachement se fait, mais promettre une reconnaissance dans
+            // les fichiers suivants serait faux.
             Text(
-                "The voiceprint will be stored locally to recognize this person in your future files."
+                speaker.hasVoicePrint
+                    ? String(
+                        localized:
+                            "The voiceprint will be stored locally to recognize this person in your future files.")
+                    : String(
+                        localized:
+                            "This speaker has no voiceprint of its own: it comes from a split, or its voice was mixed with someone else’s. Only the name and the link to the person are kept, and this person will not be recognized in your next files.")
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -348,7 +459,7 @@ struct EnrollSheet: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, let id = speaker.id else { return }
-        document.enroll(speakerId: id, personName: trimmed)
+        document.enroll(speakerId: id, personName: trimmed, undoManager: undoManager)
         dismiss()
     }
 }
@@ -362,43 +473,45 @@ struct EnrollSheet: View {
 struct NameFromContextSheet: View {
 
     @Bindable var document: DocumentModel
+    /// Historique de la fenêtre du document, pour annuler les noms appliqués.
+    let undoManager: UndoManager?
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.undoManager) private var undoManager
 
     @State private var participants = ""
     @State private var proposals: [SpeakerNameInference.Proposal] = []
     @State private var chosen: Set<Int64> = []
     @State private var edited: [Int64: String] = [:]
-    @State private var isWorking = false
+    @State private var notices: [String] = []
+    @State private var task: Task<Void, Never>?
     @State private var didRun = false
     @State private var failure: String?
 
     var body: some View {
+        let route = model.detailAnalysisRoute
         VStack(alignment: .leading, spacing: 14) {
             Text("Name Speakers from Context").font(.headline)
-            // Le texte doit dire ce qui se passe vraiment : si l'utilisateur a branché un
-            // service externe, c'est lui qui lira la transcription quand le modèle du
-            // système n'est pas disponible. Promettre « rien ne sort » serait faux.
-            Text(
-                usesExternalService
-                    ? String(
-                        localized:
-                            "The transcript is read by the external analysis service you turned on, so it leaves your Mac. Nothing is applied until you accept it.")
-                    : String(
-                        localized:
-                            "The names people say in the recording are read on this Mac. Nothing is sent anywhere, and nothing is applied until you accept it.")
-            )
-            .font(.callout)
-            .foregroundStyle(usesExternalService ? .orange : .secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            // La phrase vient du cœur, calculée par le même choix que l'appel : quand le
+            // service activé l'emportait sur le modèle du système, cette feuille écrivait
+            // « Rien n'est envoyé nulle part » pendant que la transcription partait.
+            if let reason = route.engine.unavailabilityReason {
+                AnalysisUnavailableNotice(reason: reason)
+            } else {
+                Text(
+                    route.privacy.statement + " "
+                        + String(localized: "Nothing is applied until you accept it.")
+                )
+                .font(.callout)
+                .foregroundStyle(route.privacy.leavesTheMac ? .orange : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
 
             TextField("Participants (optional, comma separated)", text: $participants)
                 .textFieldStyle(.roundedBorder)
                 .help("When you list the people present, only these names are proposed")
 
-            if isWorking {
+            if task != nil {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Reading the transcript…").foregroundStyle(.secondary)
@@ -427,6 +540,7 @@ struct NameFromContextSheet: View {
                             }
                             .toggleStyle(.checkbox)
                             Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                             TextField(
                                 "Name",
                                 text: Binding(
@@ -440,29 +554,33 @@ struct NameFromContextSheet: View {
                 .frame(minHeight: 120, maxHeight: 220)
             }
 
+            if didRun {
+                AnalysisNotices(notices: notices)
+            }
+
             HStack {
-                Button("Cancel") { dismiss() }
+                // Fermer la feuille arrête aussi la demande : un service externe continuait de
+                // recevoir la transcription après « Annuler ».
+                Button("Cancel") {
+                    task?.cancel()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Spacer()
                 if proposals.isEmpty {
                     Button("Find Names") { run() }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(isWorking)
+                        .disabled(task != nil || !route.engine.canRun)
                 } else {
                     Button("Apply") { apply() }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(chosen.isEmpty)
+                        .disabled(chosen.isEmpty || document.isLocked)
                 }
             }
         }
         .padding(20)
         .frame(width: 460)
-    }
-
-    /// Vrai quand la déduction passera par le service externe : le modèle du système est
-    /// indisponible et l'utilisateur a branché un service distant.
-    private var usesExternalService: Bool {
-        !LocalIntelligence.availability.isAvailable
-            && model.settings.externalIntelligence.isEnabled
+        .onDisappear { task?.cancel() }
     }
 
     private func speakerName(_ speakerId: Int64) -> String {
@@ -470,28 +588,35 @@ struct NameFromContextSheet: View {
     }
 
     private func run() {
-        isWorking = true
+        guard let value = document.document else { return }
         failure = nil
+        let runner = model.detailAnalysisRunner
         let candidates = participants
             .components(separatedBy: CharacterSet(charactersIn: ",;"))
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        Task {
+        task = Task {
             do {
-                let found = try await model.identifySpeakerNames(document, candidates: candidates)
-                proposals = found
+                let result = try await runner.identifySpeakerNames(value, candidates: candidates)
+                try Task.checkCancellation()
+                proposals = result.value
+                notices = DocumentModel.notices(of: result)
                 // Un locuteur déjà nommé à la main, ou reconnu par sa voix, n'est pas coché :
                 // une déduction ne doit pas défaire un travail fait.
                 chosen = Set(
-                    found.filter { proposal in
+                    result.value.filter { proposal in
                         let speaker = document.speakers.first { $0.id == proposal.speakerId }
                         return speaker.map { !$0.isNamed && $0.personId == nil } ?? false
                     }.map(\.speakerId))
+                didRun = true
+            } catch is CancellationError {
             } catch {
-                failure = error.localizedDescription
+                if !Task.isCancelled {
+                    failure = error.localizedDescription
+                    didRun = true
+                }
             }
-            didRun = true
-            isWorking = false
+            task = nil
         }
     }
 

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TranscriberCore
 
@@ -12,8 +13,8 @@ struct TranscriptEditorView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.undoManager) private var undoManager
 
-    @State private var editingSegmentId: Int64?
-    @State private var editingText: String = ""
+    /// Dernier passage désigné par un clic de sélection, point de départ d'un ⇧-clic.
+    @State private var selectionAnchor: Int64?
 
     var body: some View {
         // L'instant courant est resolu ici en identifiants de segment et de mot. Le passer tel
@@ -38,13 +39,14 @@ struct TranscriptEditorView: View {
                             showTimecodes: appModel.settings.showTimecodes,
                             showConfidence: appModel.settings.showConfidence,
                             isSelected: document.selectedSegmentIds.contains(segment.id ?? -1),
-                            isEditing: editingSegmentId == segment.id,
-                            editingText: $editingText,
+                            isEditing: document.editingSegmentId == segment.id,
+                            isLocked: document.isLocked,
+                            editingText: $document.editingText,
                             onSeek: { playback.seek(to: $0) },
-                            onSelect: { toggleSelection(segment) },
-                            onBeginEditing: { beginEditing(segment) },
-                            onCommitEditing: { commitEditing(segment) },
-                            onCancelEditing: { cancelEditing() },
+                            onSelect: { select(segment, gesture: $0) },
+                            onBeginEditing: { document.beginEditing(segment, undoManager: undoManager) },
+                            onCommitEditing: { document.commitPendingEdit(undoManager: undoManager) },
+                            onCancelEditing: { document.cancelEditing() },
                             onSplitHere: { splitHere(segment) },
                             onAssign: { assign(segment, to: $0) },
                             speakers: document.speakers)
@@ -70,44 +72,39 @@ struct TranscriptEditorView: View {
                             undoManager: undoManager)
                         document.selectedSegmentIds = []
                     }
+                    .disabled(document.isLocked)
                 }
             }
         }
     }
 
-    private func toggleSelection(_ segment: Segment) {
+    /// Sélection par le menu contextuel, par ⌘-clic ou par ⇧-clic.
+    private func select(_ segment: Segment, gesture: SegmentView.SelectionGesture) {
         guard let id = segment.id else { return }
-        if document.selectedSegmentIds.contains(id) {
-            document.selectedSegmentIds.remove(id)
-        } else {
-            document.selectedSegmentIds.insert(id)
+        switch gesture {
+        case .toggle:
+            document.selectedSegmentIds = SegmentSelection.toggled(document.selectedSegmentIds, id)
+        case .extend:
+            document.selectedSegmentIds = SegmentSelection.extended(
+                document.selectedSegmentIds, anchor: selectionAnchor, through: id,
+                order: document.segments.compactMap(\.id))
         }
+        selectionAnchor = id
     }
 
-    private func beginEditing(_ segment: Segment) {
-        editingSegmentId = segment.id
-        editingText = segment.text
-    }
-
-    private func commitEditing(_ segment: Segment) {
-        guard let id = segment.id else { return }
-        if editingText != segment.text {
-            document.updateText(segmentId: id, text: editingText, undoManager: undoManager)
-        }
-        editingSegmentId = nil
-    }
-
-    /// Abandonne l'edition sans rien ecrire : « Annuler » enregistrait la saisie comme
-    /// « Enregistrer », et corrompait donc la transcription par le bouton cense l'en proteger.
-    private func cancelEditing() {
-        editingSegmentId = nil
-        editingText = ""
-    }
-
+    /// Le cœur refuse un instant qui n'est pas strictement dans le segment. Le geste naturel,
+    /// cliquer le premier mot puis « Scinder », place la tête au début du segment : l'échec
+    /// était muet, il dit désormais quoi faire.
     private func splitHere(_ segment: Segment) {
         guard let id = segment.id else { return }
-        document.splitSegment(
-            segmentId: id, at: playback.currentTime, undoManager: undoManager)
+        let time = playback.currentTime
+        guard time > segment.start, time < segment.end else {
+            document.lastError = String(
+                localized:
+                    "Place the playhead inside this passage, after its first word, then split again. Clicking a word moves the playhead to it.")
+            return
+        }
+        document.splitSegment(segmentId: id, at: time, undoManager: undoManager)
     }
 
     private func assign(_ segment: Segment, to speakerId: Int64?) {
@@ -124,6 +121,13 @@ struct TranscriptEditorView: View {
 /// constant (Swift teste d'abord l'identite du tampon).
 struct SegmentView: View, Equatable {
 
+    enum SelectionGesture {
+        /// ⌘-clic ou menu contextuel : ajoute ou retire ce passage.
+        case toggle
+        /// ⇧-clic : ajoute tout ce qui sépare ce passage du précédent clic.
+        case extend
+    }
+
     let segment: Segment
     let speaker: Speaker?
     let words: [Word]
@@ -135,9 +139,11 @@ struct SegmentView: View, Equatable {
     let showConfidence: Bool
     let isSelected: Bool
     let isEditing: Bool
+    /// Traitement en cours : le texte ne se modifie pas.
+    let isLocked: Bool
     @Binding var editingText: String
     let onSeek: (Double) -> Void
-    let onSelect: () -> Void
+    let onSelect: (SelectionGesture) -> Void
     let onBeginEditing: () -> Void
     let onCommitEditing: () -> Void
     let onCancelEditing: () -> Void
@@ -145,13 +151,15 @@ struct SegmentView: View, Equatable {
     let onAssign: (Int64?) -> Void
     let speakers: [Speaker]
 
+    @FocusState private var editorFocused: Bool
+
     private var color: Color {
         SpeakerPalette.color(for: speaker?.colorIndex ?? 0)
     }
 
     nonisolated static func == (lhs: SegmentView, rhs: SegmentView) -> Bool {
-        // Le tour de parole en cours d'edition depend du texte saisi, qui vit dans un etat de
-        // la vue parente et n'apparait pas ici : on le laisse toujours se redessiner.
+        // Le tour de parole en cours d'edition depend du texte saisi, qui vit dans le document
+        // et n'apparait pas ici : on le laisse toujours se redessiner.
         if lhs.isEditing || rhs.isEditing { return false }
         return lhs.segment == rhs.segment
             && lhs.words == rhs.words
@@ -159,6 +167,7 @@ struct SegmentView: View, Equatable {
             && lhs.isActive == rhs.isActive
             && lhs.activeWordId == rhs.activeWordId
             && lhs.isSelected == rhs.isSelected
+            && lhs.isLocked == rhs.isLocked
             && lhs.showTimecodes == rhs.showTimecodes
             && lhs.showConfidence == rhs.showConfidence
             && lhs.speaker?.id == rhs.speaker?.id
@@ -190,10 +199,13 @@ struct SegmentView: View, Equatable {
                         .buttonStyle(.plain)
                     }
 
-                    if segment.speakerQuality < 0.5 {
+                    // Un passage relu (corrigé, réattribué ou marqué comme tel) n'est plus à
+                    // revoir : l'icône restait sur un segment déjà traité.
+                    if segment.speakerQuality < 0.5, !segment.isReviewed {
                         Image(systemName: "questionmark.circle")
                             .foregroundStyle(.orange)
                             .help("Low-confidence assignment, review this first")
+                            .accessibilityLabel("Low-confidence assignment, review this first")
                     }
 
                     Spacer()
@@ -205,7 +217,12 @@ struct SegmentView: View, Equatable {
                         .frame(minHeight: 60)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6).strokeBorder(color.opacity(0.5)))
-                        .onSubmit { onCommitEditing() }
+                        .focused($editorFocused)
+                        .onAppear { editorFocused = true }
+                        // Cliquer ailleurs valide la saisie, comme un renommage dans le Finder.
+                        .onChange(of: editorFocused) { wasFocused, focused in
+                            if wasFocused, !focused { onCommitEditing() }
+                        }
                     HStack {
                         Spacer()
                         Button("Cancel") { onCancelEditing() }
@@ -224,7 +241,16 @@ struct SegmentView: View, Equatable {
                 .fill(isSelected ? color.opacity(0.12) : (isActive ? Color.primary.opacity(0.04) : .clear))
         )
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { onBeginEditing() }
+        .onTapGesture(count: 2) { if !isLocked { onBeginEditing() } }
+        .onTapGesture { _ = selectWithModifiers() }
+        // Atteignable au clavier (Tab, quand la navigation au clavier est active), et Retour
+        // ouvre l'édition : le double-clic était le seul chemin.
+        .focusable(!isEditing, interactions: .activate)
+        .onKeyPress(.return) {
+            guard !isEditing, !isLocked else { return .ignored }
+            onBeginEditing()
+            return .handled
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             String(
@@ -233,9 +259,11 @@ struct SegmentView: View, Equatable {
         .accessibilityValue(segment.text)
         .accessibilityHint("Double-click to edit the text")
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
+        .accessibilityAction(named: Text("Edit Text")) { if !isLocked { onBeginEditing() } }
         .contextMenu {
             Button("Edit Text") { onBeginEditing() }
-            Button("Select/Deselect") { onSelect() }
+                .disabled(isLocked)
+            Button("Select/Deselect") { onSelect(.toggle) }
             Divider()
             Menu("Assign To") {
                 ForEach(speakers) { candidate in
@@ -244,7 +272,9 @@ struct SegmentView: View, Equatable {
                 Divider()
                 Button("No Speaker") { onAssign(nil) }
             }
+            .disabled(isLocked)
             Button("Split at Playhead") { onSplitHere() }
+                .disabled(isLocked)
             Divider()
             Button("Copy Text") {
                 NSPasteboard.general.clearContents()
@@ -253,26 +283,46 @@ struct SegmentView: View, Equatable {
         }
     }
 
+    /// ⌘-clic ajoute ou retire le passage, ⇧-clic étend la sélection ; un clic simple ne
+    /// sélectionne rien, il positionne la lecture quand il tombe sur un mot.
+    @discardableResult
+    private func selectWithModifiers() -> Bool {
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.command) {
+            onSelect(.toggle)
+            return true
+        }
+        if flags.contains(.shift) {
+            onSelect(.extend)
+            return true
+        }
+        return false
+    }
+
     /// Rendu mot à mot : surlignage du mot lu, clic pour s'y positionner (EDI-02, EDI-03).
     @ViewBuilder
     private var wordsView: some View {
         if words.isEmpty {
             Text(segment.text)
+                .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
-                .onTapGesture { onSeek(segment.start) }
+                .onTapGesture { if !selectWithModifiers() { onSeek(segment.start) } }
         } else {
-            FlowLayout(spacing: 4, lineSpacing: 3) {
+            // L'écart entre deux mots vaut une espace du corps de texte (3,5 points environ) :
+            // il en faisait plus du double, et le texte paraissait justifié. Un point sépare
+            // encore les fonds de deux mots surlignés voisins.
+            FlowLayout(spacing: 1, lineSpacing: 3) {
                 ForEach(words) { word in
                     let isCurrent = word.id != nil && word.id == activeWordId
                     Text(word.text)
                         .accessibilityHidden(true)
-                        .padding(.horizontal, 2)
+                        .padding(.horizontal, 1.5)
                         .background(
                             isCurrent
                                 ? color.opacity(0.28) : (lowConfidence(word) ? Color.orange.opacity(0.16) : .clear),
                             in: RoundedRectangle(cornerRadius: 3)
                         )
-                        .onTapGesture { onSeek(word.start) }
+                        .onTapGesture { if !selectWithModifiers() { onSeek(word.start) } }
                         .help(
                             showConfidence
                                 ? String(
@@ -289,7 +339,7 @@ struct SegmentView: View, Equatable {
     }
 }
 
-/// Disposition en flux pour aligner les mots comme un paragraphe.
+/// Disposition en flux pour aligner les mots comme un paragraphe, à gauche.
 struct FlowLayout: Layout {
 
     var spacing: CGFloat = 4

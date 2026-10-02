@@ -108,11 +108,17 @@ enum HelpWindow {
 }
 
 /// Menus et raccourcis clavier (EDI-04).
+///
+/// Les commandes d'un document s'adressent au volet de la fenêtre au premier plan, qui publie
+/// son contrôleur (`focusedSceneValue`) : elles lisaient la sélection de la bibliothèque, si
+/// bien que ⌘R dans la fenêtre d'un enregistrement retraitait celui sélectionné ailleurs.
+/// Sans volet de document à l'écran, elles sont grisées au lieu de rester sans effet.
 struct TranscriberCommands: Commands {
 
     let model: AppModel
 
     @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.detailController) private var detail: DetailController?
 
     var body: some Commands {
         // L'entrée « Aide Transcriber » que macOS place ici par défaut cherche un livret
@@ -132,30 +138,45 @@ struct TranscriberCommands: Commands {
                 ForEach(ExportFormat.allCases.filter { !$0.isBinary }) { format in
                     Button(format.displayName) { model.exportVisibleRecordings(format: format) }
                 }
+                Divider()
+                Section("Templates") {
+                    ForEach(model.exportTemplatesForMenus) { template in
+                        Button(template.name) { model.exportVisibleRecordings(template: template) }
+                    }
+                }
             }
         }
 
+        // ⌘← et ⌘→ placent le curseur en début et en fin de ligne dans tout champ de texte,
+        // et un menu reçoit les raccourcis avec ⌘ avant le champ : corriger un segment faisait
+        // reculer la lecture au lieu de déplacer le curseur. ⌥⌘← et ⌥⌘→ ne servent à aucun
+        // champ de texte (StandardKeyBinding.dict).
         CommandMenu("Playback") {
-            Button("Play/Pause") { model.playbackCommand = .toggle }
+            Button("Play/Pause") { detail?.togglePlayback() }
                 .keyboardShortcut(.space, modifiers: [])
-            Button("Skip Back 3 Seconds") { model.playbackCommand = .skip(-3) }
-                .keyboardShortcut(.leftArrow, modifiers: [.command])
-            Button("Skip Forward 3 Seconds") { model.playbackCommand = .skip(3) }
-                .keyboardShortcut(.rightArrow, modifiers: [.command])
+                .disabled(detail?.hasTranscript != true)
+            Button("Skip Back 3 Seconds") { detail?.skip(by: -3) }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(detail?.hasTranscript != true)
+            Button("Skip Forward 3 Seconds") { detail?.skip(by: 3) }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(detail?.hasTranscript != true)
             Divider()
-            Button("Speed Up") { model.playbackCommand = .rate(true) }
+            Button("Speed Up") { detail?.changeRate(faster: true) }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
-            Button("Slow Down") { model.playbackCommand = .rate(false) }
+                .disabled(detail?.hasTranscript != true)
+            Button("Slow Down") { detail?.changeRate(faster: false) }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
+                .disabled(detail?.hasTranscript != true)
         }
 
         CommandGroup(after: .textEditing) {
-            Button("Find and Replace…") { model.editorCommand = .findReplace }
+            Button("Find and Replace…") { detail?.showFindReplace = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(model.selection == nil)
-            Button("Add Bookmark") { model.editorCommand = .addBookmark }
+                .disabled(detail?.hasTranscript != true || detail?.isProcessing == true)
+            Button("Add Bookmark") { detail?.addBookmark() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
-                .disabled(model.selection == nil)
+                .disabled(detail?.hasTranscript != true)
         }
 
         // Clé distincte du filtre d'état « Processing » de la bibliothèque : ici le mot
@@ -166,21 +187,21 @@ struct TranscriberCommands: Commands {
                     localized: "menu.processing", defaultValue: "Processing",
                     comment: "Title of the menu bar menu holding the processing commands (Start Transcription, Reprocess, Cancel All). It names a menu of actions, not a state: it is a noun heading, never \"being processed\"."))
         ) {
-            Button("Start Transcription") {
-                if let recording = model.recording(id: model.selection) { model.enqueue(recording) }
+            // Retraiter passe par la même confirmation que le bouton du volet quand le
+            // document porte des corrections. Les menus ne lisent que des états qui changent
+            // aux transitions (`isProcessing`), jamais l'avancement : ils seraient réévalués
+            // à chaque battement d'un traitement.
+            Button(detail?.replacesTranscript == true ? "Reprocess" : "Start Transcription") {
+                detail?.requestTranscription()
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(model.selection == nil)
+            .disabled(detail == nil || detail?.isProcessing == true)
 
-            Button("Re-run Diarization Only") {
-                if let id = model.selection {
-                    model.rediarize(recordingId: id, options: model.settings.processingOptions.diarization)
-                }
-            }
-            .disabled(model.selection == nil)
+            Button("Re-run Diarization Only") { detail?.requestRediarization() }
+                .disabled(detail?.hasTranscript != true || detail?.isProcessing == true)
 
-            Button("Compare Two Models…") { model.editorCommand = .compareModels }
-                .disabled(model.selection == nil)
+            Button("Compare Two Models…") { detail?.showComparison = true }
+                .disabled(detail == nil)
             Divider()
             Button("Record from Microphone") { model.sidebarSelection = .recorder }
                 .keyboardShortcut("n", modifiers: [.command, .shift])

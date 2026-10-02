@@ -6,6 +6,9 @@ struct FindReplaceSheet: View {
 
     @Bindable var document: DocumentModel
     @Bindable var playback: PlaybackController
+    /// Historique de la fenêtre du document : le remplacement s'y inscrit, pour qu'un ⌘Z le
+    /// défasse encore une fois la feuille fermée.
+    let undoManager: UndoManager?
     @Environment(\.dismiss) private var dismiss
 
     @State private var pattern = ""
@@ -13,7 +16,7 @@ struct FindReplaceSheet: View {
     @State private var options = DocumentSearch.Options()
     @State private var matches: [DocumentSearch.Match] = []
     @State private var message: StatusMessage?
-    @State private var lastUndo: [Int64: String]?
+    @State private var canUndoReplacement = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -68,15 +71,18 @@ struct FindReplaceSheet: View {
             }
 
             HStack {
-                if lastUndo != nil {
+                if canUndoReplacement {
                     Button("Undo Replacement") { undo() }
                 }
                 Spacer()
                 Button("Close") { dismiss() }
-                Button("Find") { find() }
+                    .keyboardShortcut(.cancelAction)
+                // Retour cherche, il ne remplace pas : « Tout remplacer » était le bouton par
+                // défaut, et une expression trop large réécrivait tout le fichier sur un Retour.
                 Button("Replace All") { replaceAll() }
+                    .disabled(pattern.isEmpty || document.isLocked)
+                Button("Find") { find() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(pattern.isEmpty)
             }
         }
         .padding(20)
@@ -101,22 +107,23 @@ struct FindReplaceSheet: View {
     }
 
     private func replaceAll() {
-        guard let value = document.document else { return }
         do {
-            let result = try document.search.replaceAll(
-                pattern, with: replacement, in: value, options: options)
-            lastUndo = result.undo
-            message = .info(String(localized: "Replacements made: \(result.count)"))
+            let count = try document.replaceAll(
+                pattern, with: replacement, options: options, undoManager: undoManager)
+            canUndoReplacement = count > 0 && undoManager?.canUndo == true
+            message = .info(String(localized: "Replacements made: \(count)"))
             matches = []
         } catch {
             message = .failure(error)
         }
     }
 
+    /// Passe par l'historique de la fenêtre, comme ⌘Z : défaire le remplacement à côté de
+    /// l'historique laisserait dans celui-ci une entrée périmée.
     private func undo() {
-        guard let lastUndo else { return }
-        try? document.search.undoReplacement(lastUndo)
-        self.lastUndo = nil
+        guard let undoManager, undoManager.canUndo else { return }
+        undoManager.undo()
+        canUndoReplacement = false
         message = .info(String(localized: "Replacement undone."))
     }
 }
@@ -255,6 +262,7 @@ struct ModelComparisonSheet: View {
 struct TrackSelectionSheet: View {
 
     let recording: Recording
+    let controller: DetailController
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
@@ -262,6 +270,7 @@ struct TrackSelectionSheet: View {
     @State private var selection: Int = 0
     @State private var isLoading = true
     @State private var channelMode: ChannelMode = .mixed
+    @State private var warning: ReprocessWarning?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -296,17 +305,14 @@ struct TrackSelectionSheet: View {
             HStack {
                 Button("Cancel") { dismiss() }
                 Spacer()
-                Button("Apply and Transcribe") {
-                    model.updateChannelMode(
-                        recording.id, mode: channelMode, audioTrackIndex: selection)
-                    if let updated = model.recording(id: recording.id) { model.enqueue(updated) }
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
+                Button("Apply and Transcribe") { requestApply() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(controller.isProcessing)
             }
         }
         .padding(20)
         .frame(width: 460)
+        .reprocessConfirmation($warning) { _ in apply() }
         .task {
             channelMode = recording.channelMode
             selection = recording.audioTrackIndex
@@ -315,5 +321,24 @@ struct TrackSelectionSheet: View {
             }
             isLoading = false
         }
+    }
+
+    /// Une nouvelle piste refait toute la transcription : les corrections partent avec elle,
+    /// ce que la confirmation dit avant que rien ne change.
+    private func requestApply() {
+        guard let id = recording.id else { return }
+        controller.document?.commitPendingEdit(undoManager: controller.undoManager)
+        let edits = model.manualEditSummary(of: id)
+        if edits.isEmpty {
+            apply()
+        } else {
+            warning = ReprocessWarning(kind: .applyTrack, edits: edits)
+        }
+    }
+
+    private func apply() {
+        model.updateChannelMode(recording.id, mode: channelMode, audioTrackIndex: selection)
+        if let updated = model.recording(id: recording.id) { model.enqueue(updated) }
+        dismiss()
     }
 }

@@ -80,6 +80,7 @@ struct AnnotationsPanel: View {
 
     @Bindable var document: DocumentModel
     @Bindable var playback: PlaybackController
+    @Environment(\.undoManager) private var undoManager
     @State private var editing: Annotation?
     @State private var draft = ""
 
@@ -109,12 +110,14 @@ struct AnnotationsPanel: View {
             Divider()
             HStack(spacing: 8) {
                 Button {
-                    document.addAnnotation(kind: .bookmark, at: playback.currentTime)
+                    document.addAnnotation(
+                        kind: .bookmark, at: playback.currentTime, undoManager: undoManager)
                 } label: {
                     Label("Bookmark", systemImage: "bookmark")
                 }
                 Button {
-                    let created = document.addAnnotation(kind: .comment, at: playback.currentTime)
+                    let created = document.addAnnotation(
+                        kind: .comment, at: playback.currentTime, undoManager: undoManager)
                     editing = created
                     draft = ""
                 } label: {
@@ -122,14 +125,16 @@ struct AnnotationsPanel: View {
                 }
                 Spacer()
                 Menu {
-                    Button("Generate Chapters") { document.generateChapters() }
-                    Button("Clear Chapters") { document.clearChapters() }
+                    Button("Generate Chapters") { document.generateChapters(undoManager: undoManager) }
+                    Button("Clear Chapters") { document.clearChapters(undoManager: undoManager) }
+                        .disabled(document.chapters.isEmpty)
                 } label: {
                     Image(systemName: "list.bullet.indent")
                 }
                 .menuStyle(.borderlessButton)
                 .frame(width: 28)
                 .help("Split into chapters")
+                .accessibilityLabel("Split into chapters")
             }
             .padding(10)
         }
@@ -142,12 +147,12 @@ struct AnnotationsPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
                 HStack {
                     Button("Delete", role: .destructive) {
-                        document.deleteAnnotation(annotation)
+                        document.deleteAnnotation(annotation, undoManager: undoManager)
                         editing = nil
                     }
                     Spacer()
                     Button("Save") {
-                        document.updateAnnotation(annotation, text: draft)
+                        document.updateAnnotation(annotation, text: draft, undoManager: undoManager)
                         editing = nil
                     }
                     .keyboardShortcut(.defaultAction)
@@ -192,84 +197,164 @@ struct AnnotationsPanel: View {
                 draft = annotation.text
                 editing = annotation
             }
-            Button("Delete", role: .destructive) { document.deleteAnnotation(annotation) }
+            Button("Delete", role: .destructive) {
+                document.deleteAnnotation(annotation, undoManager: undoManager)
+            }
         }
     }
 }
 
 /// EDI-10 · Parcours des passages à revoir en priorité.
+///
+/// La liste se vide à mesure qu'on avance : un passage corrigé, réattribué ou marqué comme
+/// relu en sort. Elle ne bougeait jamais, et sur un long fichier on ne savait plus ce qu'il
+/// restait à voir.
 struct ReviewPanel: View {
 
     @Bindable var document: DocumentModel
     @Bindable var playback: PlaybackController
+    @Environment(\.undoManager) private var undoManager
     @State private var index = 0
 
-    private var items: [ReviewQueue.Item] {
-        guard let value = document.document else { return [] }
-        return ReviewQueue(document: value).items
-    }
-
     var body: some View {
+        let queue = document.document.map { ReviewQueue(document: $0) }
+        let items = queue?.items ?? []
+        let reviewed = reviewedPassages(queue)
+        // Le rang survit au changement de document et à la sortie d'un passage : borné ici,
+        // il ne peut plus afficher « 7 sur 3 ».
+        let current = items.isEmpty ? 0 : min(max(0, index), items.count - 1)
+
         VStack(spacing: 0) {
-            if items.isEmpty {
+            if items.isEmpty, reviewed.isEmpty {
+                // Sans hauteur infinie, l'état vide se replie sur sa taille idéale et la barre
+                // d'onglets descend au milieu du panneau.
                 ContentUnavailableView(
                     "Nothing to Review", systemImage: "checkmark.seal",
                     description: Text("No uncertain passages were flagged."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(Array(items.enumerated()), id: \.element.id) { offset, item in
-                    Button {
-                        index = offset
-                        playback.seek(to: item.start)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Label(item.reason.label, systemImage: symbol(for: item.reason))
-                                    .font(.caption)
-                                    .foregroundStyle(color(for: item.reason))
-                                Spacer()
-                                Text(TranscriptExporter.timecode(item.start, includeMilliseconds: false))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                            Text(item.text).lineLimit(2).font(.callout)
-                        }
-                        .contentShape(Rectangle())
-                        .padding(.vertical, 2)
+                List {
+                    if items.isEmpty {
+                        Text("All the flagged passages have been reviewed.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .listRowBackground(
-                        offset == index ? Color.accentColor.opacity(0.12) : Color.clear)
+                    ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
+                        Button {
+                            index = offset
+                            playback.seek(to: item.start)
+                        } label: {
+                            itemRow(item.text, reason: item.reason, start: item.start)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(
+                            offset == current ? Color.accentColor.opacity(0.12) : Color.clear)
+                        .contextMenu {
+                            Button("Mark as Reviewed") { mark([item.segmentId], reviewed: true) }
+                                .disabled(document.isLocked)
+                        }
+                    }
+                    if !reviewed.isEmpty {
+                        Section("Reviewed") {
+                            ForEach(reviewed) { entry in
+                                Button {
+                                    playback.seek(to: entry.segment.start)
+                                } label: {
+                                    itemRow(entry.segment.text, reason: entry.reason, start: entry.segment.start)
+                                        .opacity(0.6)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Back to Review") { mark([entry.id], reviewed: false) }
+                                    .disabled(document.isLocked)
+                                }
+                            }
+                        }
+                    }
                 }
                 .listStyle(.inset)
+            }
 
+            if !items.isEmpty {
                 Divider()
-                HStack {
-                    Text("\(index + 1) of \(items.count)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(current + 1) of \(items.count)")
+                        if !reviewed.isEmpty {
+                            Text("Reviewed: \(reviewed.count)")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     Spacer()
+                    Button("Mark as Reviewed") { mark([items[current].segmentId], reviewed: true) }
+                        .disabled(document.isLocked)
+                        .help("Take this passage out of the list. Edit ▸ Undo puts it back.")
                     Button {
-                        step(-1)
+                        step(-1, items: items, from: current)
                     } label: {
                         Image(systemName: "chevron.up")
                     }
-                    .disabled(index == 0)
+                    .disabled(current == 0)
+                    .help("Previous Passage")
+                    .accessibilityLabel("Previous Passage")
                     Button {
-                        step(1)
+                        step(1, items: items, from: current)
                     } label: {
                         Image(systemName: "chevron.down")
                     }
-                    .disabled(index >= items.count - 1)
+                    .disabled(current >= items.count - 1)
+                    .help("Next Passage")
+                    .accessibilityLabel("Next Passage")
                 }
                 .padding(10)
             }
         }
+        .onChange(of: document.recordingId) { _, _ in index = 0 }
     }
 
-    private func step(_ delta: Int) {
-        let items = self.items
+    private func itemRow(_ text: String, reason: ReviewQueue.Item.Reason, start: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Label(reason.label, systemImage: symbol(for: reason))
+                    .font(.caption)
+                    .foregroundStyle(color(for: reason))
+                Spacer()
+                Text(TranscriptExporter.timecode(start, includeMilliseconds: false))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Text(text).lineLimit(2).font(.callout)
+        }
+        .contentShape(Rectangle())
+        .padding(.vertical, 2)
+    }
+
+    /// Passage signalé que l'utilisateur a déjà relu.
+    private struct ReviewedPassage: Identifiable {
+        let id: Int64
+        let segment: Segment
+        let reason: ReviewQueue.Item.Reason
+    }
+
+    /// Passages signalés déjà relus, dans l'ordre du document : ils restent visibles, et
+    /// « Remettre à relire » les rend à la liste.
+    private func reviewedPassages(_ queue: ReviewQueue?) -> [ReviewedPassage] {
+        guard let queue, queue.reviewedCount > 0 else { return [] }
+        return queue.document.segments.compactMap { segment in
+            guard segment.isReviewed, let id = segment.id, let reason = queue.reason(for: segment)
+            else { return nil }
+            return ReviewedPassage(id: id, segment: segment, reason: reason)
+        }
+    }
+
+    private func mark(_ segmentIds: [Int64], reviewed: Bool) {
+        document.markReviewed(segmentIds: segmentIds, reviewed: reviewed, undoManager: undoManager)
+    }
+
+    private func step(_ delta: Int, items: [ReviewQueue.Item], from current: Int) {
         guard !items.isEmpty else { return }
-        index = min(max(0, index + delta), items.count - 1)
+        index = min(max(0, current + delta), items.count - 1)
         playback.seek(to: items[index].start)
     }
 
@@ -292,454 +377,11 @@ struct ReviewPanel: View {
     }
 }
 
-/// Section 4.10 · Résumé, compte rendu et questions, avec le modèle du système.
-struct IntelligencePanel: View {
-
-    @Bindable var document: DocumentModel
-    @Bindable var playback: PlaybackController
-    @Environment(AppModel.self) private var model
-
-    @State private var summary = ""
-    @State private var isEditingSummary = false
-    @State private var confirmRegenerate = false
-    @State private var digest = LocalIntelligence.MeetingDigest()
-    @State private var isWorking = false
-    @State private var message: String?
-
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let reason = model.analysisEngine.unavailabilityReason {
-                    Label(reason, systemImage: "info.circle")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack(spacing: 8) {
-                    Button(summary.isEmpty ? "Summarize" : "Regenerate") {
-                        // Un résumé retravaillé à la main ne s'écrase pas sur un clic.
-                        if document.summary?.isEdited == true {
-                            confirmRegenerate = true
-                        } else {
-                            summarize()
-                        }
-                    }
-                    Button("Meeting Notes") { run { digest = try await model.digest(document) } }
-                    if isWorking { ProgressView().controlSize(.small) }
-                }
-                .disabled(isWorking || !canRun)
-
-                if let message {
-                    Text(message).font(.caption).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if !summary.isEmpty {
-                    GroupBox("Summary") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            if isEditingSummary {
-                                TextEditor(text: $summary)
-                                    .font(.body)
-                                    .frame(minHeight: 140)
-                                    .scrollContentBackground(.hidden)
-                            } else {
-                                Text(playableText(summary))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .textSelection(.enabled)
-                            }
-                            HStack {
-                                Text("\(wordCount) words")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                                Spacer()
-                                Button {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(summary, forType: .string)
-                                } label: {
-                                    Image(systemName: "doc.on.doc")
-                                }
-                                .buttonStyle(.borderless)
-                                .help("Copy the summary")
-                                Button(isEditingSummary ? "Done" : "Edit") {
-                                    if isEditingSummary { document.storeEditedSummary(summary) }
-                                    isEditingSummary.toggle()
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
-                        .padding(4)
-                    }
-                }
-
-                if !digest.isEmpty {
-                    section(String(localized: "Decisions"), digest.decisions)
-                    section(String(localized: "Action Items"), digest.actions)
-                    section(String(localized: "Open Questions"), digest.questions)
-                }
-
-            }
-            .padding(12)
-        }
-        // Le lien d'un instant cité ne doit pas partir vers macOS, qui ne connaît pas ce
-        // schéma : il pilote le lecteur et s'arrête là.
-        .environment(
-            \.openURL,
-            OpenURLAction { url in
-                guard let seconds = CitedMoments.time(fromLink: url) else { return .systemAction }
-                playback.seek(to: seconds)
-                playback.play()
-                return .handled
-            }
-        )
-        // Le résumé persisté se recharge avec le fichier : il ne dépend plus de la vie de
-        // cette vue.
-        .task(id: document.recordingId) {
-            summary = document.summary?.text ?? ""
-            isEditingSummary = false
-        }
-        .confirmationDialog(
-            "Replace the summary you edited?", isPresented: $confirmRegenerate,
-            titleVisibility: .visible
-        ) {
-            Button("Replace", role: .destructive) { summarize() }
-            Button("Keep Mine", role: .cancel) {}
-        } message: {
-            Text("The text you wrote will be lost.")
-        }
-    }
-
-    private var canRun: Bool { model.analysisEngine.canRun }
-
-    /// Compte de mots par segmentation linguistique : le japonais et le chinois n'ont pas
-    /// d'espaces, un découpage sur les blancs y rendrait toujours un.
-    private var wordCount: Int {
-        var count = 0
-        summary.enumerateSubstrings(in: summary.startIndex..., options: .byWords) { _, _, _, _ in
-            count += 1
-        }
-        return count
-    }
-
-    /// Transforme en liens les instants que le modèle a cités, quand ils existent vraiment
-    /// dans le fichier.
-    ///
-    /// Un seul `Text` porte tout : un bouton par puce ferait remonter autant de sous-arbres
-    /// AppKit, ce qui est le poste le plus cher de ce volet.
-    private func playableText(_ raw: String) -> AttributedString {
-        guard let value = document.document else { return AttributedString(raw) }
-        // Le découpage vit dans le cœur, où il est testé : perdre un morceau de la réponse
-        // ressemblerait à un modèle avare, et rien à l'écran ne distinguerait les deux.
-        return CitedMoments.attributed(raw, document: value)
-    }
-
-    private func summarize() {
-        run {
-            let text = try await model.summarize(document)
-            summary = text
-            document.storeSummary(text)
-            isEditingSummary = false
-        }
-    }
-
-    @ViewBuilder
-    private func section(_ title: String, _ items: [String]) -> some View {
-        if !items.isEmpty {
-            GroupBox(title) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(items, id: \.self) { item in
-                        Label {
-                            Text(playableText(item))
-                        } icon: {
-                            Image(systemName: "circle.fill")
-                        }
-                        .labelStyle(BulletLabelStyle())
-                        .textSelection(.enabled)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(4)
-            }
-        }
-    }
-
-    private func run(_ operation: @escaping () async throws -> Void) {
-        isWorking = true
-        message = nil
-        Task {
-            do {
-                try await operation()
-            } catch {
-                message = error.localizedDescription
-            }
-            isWorking = false
-        }
-    }
-}
-
-struct BulletLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Circle().frame(width: 4, height: 4).foregroundStyle(.secondary)
-            configuration.title
-        }
-    }
-}
-
 /// Notes libres attachées à un enregistrement.
 ///
 /// Elles servent au contexte que la transcription ne porte pas : qui a organisé la réunion,
 /// ce qu'il reste à vérifier, le numéro d'un dossier. Elles sont cherchables depuis la
 /// recherche de la bibliothèque et suivent le fichier dans les exports.
-/// LLM-07 · Conversation tenue sur une transcription, gardée d'une session à l'autre.
-///
-/// Une question isolée obligeait à tout redire à chaque tour, et sa réponse disparaissait au
-/// changement de sélection. Le fil, lui, est écrit en base : il porte les tours précédents dans
-/// l'invite, ce qui permet à « et lui, il en dit quoi ? » d'avoir un sens, et il se retrouve
-/// des semaines plus tard.
-struct ChatPanel: View {
-
-    @Bindable var document: DocumentModel
-    @Bindable var playback: PlaybackController
-    @Environment(AppModel.self) private var model
-
-    @State private var draft = ""
-    @State private var isWorking = false
-    @State private var message: String?
-    @State private var renaming: Conversation?
-    @State private var newTitle = ""
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            transcript
-            Divider()
-            composer
-        }
-        .environment(
-            \.openURL,
-            OpenURLAction { url in
-                guard let seconds = CitedMoments.time(fromLink: url) else { return .systemAction }
-                playback.seek(to: seconds)
-                playback.play()
-                return .handled
-            }
-        )
-        .alert("Rename the Conversation", isPresented: .constant(renaming != nil)) {
-            TextField("Title", text: $newTitle)
-            Button("Rename") {
-                if let conversation = renaming, let id = conversation.id {
-                    document.renameConversation(id, to: newTitle)
-                }
-                renaming = nil
-            }
-            Button("Cancel", role: .cancel) { renaming = nil }
-        }
-    }
-
-    /// Choix du fil, création, renommage, suppression.
-    private var header: some View {
-        HStack(spacing: 8) {
-            Menu {
-                Button("New Conversation") { document.startNewConversation() }
-                if !document.conversations.isEmpty {
-                    Divider()
-                    ForEach(document.conversations) { conversation in
-                        Button {
-                            if let id = conversation.id { document.openConversation(id) }
-                        } label: {
-                            Label(
-                                conversation.title.isEmpty
-                                    ? String(localized: "Untitled") : conversation.title,
-                                systemImage: conversation.id == document.openConversationId
-                                    ? "checkmark" : "bubble.left")
-                        }
-                    }
-                }
-            } label: {
-                Label(openTitle, systemImage: "bubble.left.and.bubble.right")
-                    .lineLimit(1)
-            }
-            .menuStyle(.borderlessButton)
-
-            Spacer()
-
-            Button {
-                document.startNewConversation()
-            } label: {
-                Image(systemName: "square.and.pencil")
-            }
-            .buttonStyle(.borderless)
-            .help("New conversation")
-
-            if let open = document.conversations.first(where: { $0.id == document.openConversationId }) {
-                Button {
-                    newTitle = open.title
-                    renaming = open
-                } label: {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(.borderless)
-                .help("Rename this conversation")
-
-                Button {
-                    if let id = open.id { document.deleteConversation(id) }
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .help("Delete this conversation")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-
-    private var openTitle: String {
-        guard let open = document.conversations.first(where: { $0.id == document.openConversationId })
-        else { return String(localized: "New Conversation") }
-        return open.title.isEmpty ? String(localized: "Untitled") : open.title
-    }
-
-    /// Les tours, du plus ancien au plus récent.
-    private var transcript: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if document.chatMessages.isEmpty {
-                        emptyState
-                    }
-                    ForEach(document.chatMessages) { message in
-                        ChatBubble(message: message, document: document)
-                            .id(message.id)
-                    }
-                    if isWorking {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Thinking…").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .id(Self.thinkingAnchor)
-                    }
-                    if let message {
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            // Le dernier tour reste visible : dans un échange, ce qui vient d'être dit est ce
-            // qu'on lit, et remonter à la main après chaque réponse serait le geste de trop.
-            .onChange(of: document.chatMessages.count) { _, _ in
-                guard let last = document.chatMessages.last?.id else { return }
-                withAnimation { proxy.scrollTo(last, anchor: .bottom) }
-            }
-            .onChange(of: isWorking) { _, working in
-                guard working else { return }
-                withAnimation { proxy.scrollTo(Self.thinkingAnchor, anchor: .bottom) }
-            }
-        }
-    }
-
-    private static let thinkingAnchor = Int64(-1)
-
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Ask anything about this recording.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Text("The answer follows the language of your question, and cites moments you can click.")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.bottom, 4)
-    }
-
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask a question", text: $draft, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(1...5)
-                .onSubmit(send)
-                .disabled(isWorking || !model.analysisEngine.canRun)
-            Button {
-                send()
-            } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.title2)
-            }
-            .buttonStyle(.borderless)
-            .disabled(
-                isWorking || !model.analysisEngine.canRun
-                    || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-        .padding(12)
-    }
-
-    private func send() {
-        let asked = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !asked.isEmpty, !isWorking else { return }
-        if let reason = model.analysisEngine.unavailabilityReason {
-            message = reason
-            return
-        }
-        // L'historique passé au modèle est celui d'avant cette question : la question elle-même
-        // est déjà dans l'invite, l'y répéter ferait croire au modèle qu'on la lui a posée deux
-        // fois.
-        let history = document.appendQuestion(asked)
-        draft = ""
-        message = nil
-        isWorking = true
-        Task {
-            do {
-                let answer = try await model.answer(
-                    question: asked, in: document, history: history)
-                document.appendAnswer(answer)
-            } catch {
-                message = error.localizedDescription
-            }
-            isWorking = false
-        }
-    }
-}
-
-/// Un tour, aligné selon qui parle.
-private struct ChatBubble: View {
-
-    let message: ChatMessage
-    let document: DocumentModel
-
-    var body: some View {
-        HStack {
-            if message.role == .user { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(playable)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                message.role == .user
-                    ? AnyShapeStyle(Color.accentColor.opacity(0.18))
-                    : AnyShapeStyle(.quaternary),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            if message.role == .assistant { Spacer(minLength: 40) }
-        }
-    }
-
-    /// Les instants cités restent cliquables dans un fil comme ailleurs.
-    private var playable: AttributedString {
-        guard let value = document.document else { return AttributedString(message.text) }
-        return CitedMoments.attributed(message.text, document: value)
-    }
-}
-
 struct NotesPanel: View {
 
     @Bindable var document: DocumentModel
@@ -758,6 +400,7 @@ struct NotesPanel: View {
                 .buttonStyle(.borderless)
                 .disabled(document.notesDraft.isEmpty)
                 .help("Copy the notes")
+                .accessibilityLabel("Copy the notes")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
