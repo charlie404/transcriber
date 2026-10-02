@@ -8,6 +8,9 @@ struct TranscriberApp: App {
 
     @State private var model: AppModel
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    /// Sparkle planifie ses vérifications depuis ce contrôleur : il doit exister dès le
+    /// lancement et vivre autant que l'application.
+    private let updater = UpdaterController.shared
 
     init() {
         let model = AppModel()
@@ -22,6 +25,7 @@ struct TranscriberApp: App {
         WindowGroup(id: MainWindow.id) {
             MainWindowRoot()
                 .environment(model)
+                .welcomeAtFirstLaunch()
                 .preferredColorScheme(model.settings.theme.colorScheme)
                 // `alignment: .leading` porte la correction, et rien d'autre. Un cadre
                 // souple CENTRE son enfant dès que celui-ci dépasse la place offerte : une
@@ -50,6 +54,7 @@ struct TranscriberApp: App {
         .commands {
             TranscriberCommands(model: model)
             ShellCommands(model: model)
+            SupportCommands(model: model)
         }
 
         // UI-08 · Une fenêtre dédiée par enregistrement, pour travailler sur deux
@@ -99,6 +104,9 @@ struct TranscriberApp: App {
                 .preferredColorScheme(model.settings.theme.colorScheme)
         }
         .defaultSize(width: 900, height: 640)
+
+        // Accueil du premier lancement et mentions de licences.
+        SupportScenes(model: model)
     }
 }
 

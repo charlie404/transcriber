@@ -5,25 +5,37 @@ import TranscriberCore
 struct SettingsView: View {
 
     @Environment(AppModel.self) private var model
+    /// Onglet affiché. Mémorisé pour qu'un bouton « Ouvrir les réglages… » mène à l'onglet
+    /// qui règle le problème signalé (`SettingsPane.open`) : `SettingsLink` seul rouvre le
+    /// dernier onglet consulté, que l'utilisateur devait ensuite chercher.
+    @AppStorage(SettingsPane.storageKey) private var pane = SettingsPane.general
 
     var body: some View {
-        TabView {
+        TabView(selection: $pane) {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsPane.general)
             DiarizationSettingsView()
                 .tabItem { Label("Diarization", systemImage: "person.2.wave.2") }
+                .tag(SettingsPane.diarization)
             AudioSettingsView()
                 .tabItem { Label("Audio", systemImage: "waveform") }
+                .tag(SettingsPane.audio)
             ModelsSettingsView()
                 .tabItem { Label("Models", systemImage: "cpu") }
+                .tag(SettingsPane.models)
             TextSettingsView()
                 .tabItem { Label("Text", systemImage: "textformat") }
+                .tag(SettingsPane.text)
             IntelligenceSettingsView()
                 .tabItem { Label("Analysis", systemImage: "sparkles") }
+                .tag(SettingsPane.analysis)
             AutomationSettingsView()
                 .tabItem { Label("Automation", systemImage: "gearshape.2") }
+                .tag(SettingsPane.automation)
             PrivacySettingsView()
                 .tabItem { Label("Privacy", systemImage: "lock.shield") }
+                .tag(SettingsPane.privacy)
         }
         // Huit onglets avec leur libellé : la largeur se juge dans la langue la plus longue
         // des neuf, pas dans celle où l'on développe.
@@ -31,6 +43,19 @@ struct SettingsView: View {
         // Pendant un déplacement de l'espace de travail, un modèle téléchargé, une voix
         // renommée ou une durée de conservation appliquée viseraient l'ancien dossier.
         .disabled(model.isMovingWorkspace)
+    }
+}
+
+/// Onglets des réglages.
+enum SettingsPane: String {
+    case general, diarization, audio, models, text, analysis, automation, privacy
+
+    static let storageKey = "settings.selectedPane"
+
+    /// À appeler juste avant d'ouvrir les réglages (`SettingsLink`, `openSettings`) pour
+    /// qu'ils s'ouvrent sur cet onglet.
+    static func select(_ pane: SettingsPane) {
+        UserDefaults.standard.set(pane.rawValue, forKey: storageKey)
     }
 }
 
@@ -205,6 +230,8 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
+
+            UpdatesSettingsSection()
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -1398,19 +1425,7 @@ struct AutomationSettingsView: View {
                     .help("Available: {{date}}, {{title}}, {{id}}")
             }
 
-            Section("MCP Server") {
-                Text(
-                    "The “transcriber mcp” command exposes the library to a local agent, over JSON-RPC on standard input and output. No network socket is opened."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                Button("Copy the Command") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(
-                        "transcriber mcp --workspace \(model.workspace.root.path)", forType: .string)
-                }
-            }
+            CommandLineSettingsSections()
 
             Section("Online Import") {
                 Toggle("Allow Import from a URL", isOn: $settings.allowStreamImport)
