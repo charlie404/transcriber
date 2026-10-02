@@ -160,7 +160,7 @@ Dans `info.properties` de la cible :
 ```
 
 `SUPublicEDKey` s'ajoute à côté, avec la chaîne base64 qu'affiche `generate_keys`. Cette clé
-n'existe pas encore (voir « Clés EdDSA ») ; sans elle, `generate_appcast` ne signe rien. La 1.0
+n'existe pas encore (RELEASING.md, « Clés EdDSA de Sparkle ») ; sans elle, `generate_appcast` ne signe rien. La 1.0
 doit déjà la porter : sans clé, Sparkle démarre quand même (flux en HTTPS, application signée),
 mais ne vérifie les mises à jour que par la signature Apple et consigne que ce mode est
 déprécié (`checkIfConfiguredProperly…` dans `SPUUpdater.m`) ; et `generate_appcast` ne
@@ -186,7 +186,7 @@ Profiling »).
 Sparkle compare `CFBundleVersion`, alimenté par `CURRENT_PROJECT_VERSION` : cette valeur doit
 augmenter à chaque version publiée, `MARKETING_VERSION` restant le numéro affiché.
 
-Deux réglages de sécurité restent à trancher avant la 1.0. `SUVerifyUpdateBeforeExtraction`
+Deux réglages de sécurité restent absents de la 1.0, valeur par défaut de Sparkle. `SUVerifyUpdateBeforeExtraction`
 (Sparkle 2.7.3 et suivants) vérifie la signature EdDSA de l'archive avant de l'extraire.
 `SURequireSignedFeed` (2.9 et suivants, exige le précédent) fait aussi signer le flux et les
 notes de version, ce que `generate_appcast` fait alors de lui-même. La documentation les
@@ -195,7 +195,9 @@ plus possible qu'en publiant une image disque signée Developer ID ; avec le sec
 mal signé n'est réaccepté qu'après 20 jours (`SUSignedFeedFailureExpirationInterval`), et
 sans ses notes de version. La page « Publishing an update » rappelle qu'un réglage récent ne
 s'adopte que si tous les utilisateurs ont un Sparkle qui le comprend : à la 1.0, tous auront
-la version 2.10.0.
+la version 2.10.0. Les activer est donc possible dans une version ultérieure, une fois la clé
+privée sauvegardée hors du Mac (`generate_keys -x`) ; le DMG sert déjà d'archive de mise à jour,
+ce que le premier réglage exige pour un changement de clé.
 
 ### Services XPC et entitlements
 
@@ -211,63 +213,26 @@ cadriciel. Ils restent en place : `project.yml` active `ENABLE_USER_SCRIPT_SANDB
 lequel un script ne modifie le bundle qu'en déclarant chacune de ses sorties, et la
 re-signature ajouterait une étape de plus à tenir juste pour ce gain.
 
-### Code
+### Dans l'application
 
-Exemple SwiftUI de la page « Setting up Sparkle programmatically », annoté pour Swift 6 ; il
-compile sans avertissement en concurrence stricte dans le projet témoin.
+`Transcriber/App/UpdaterController.swift` garde un `SPUStandardUpdaterController` toute la vie
+de l'application (`TranscriberApp` le crée au lancement) et ne démarre l'updater que dans une
+compilation Release : `Scripts/install_app.sh` installe par défaut une compilation Debug dans
+`/Applications`, où Sparkle comparerait la version de développement au flux public et
+proposerait d'installer la version publiée par-dessus. Les essais de mise à jour se font donc
+avec `Scripts/install_app.sh Release` ou avec le DMG de `Scripts/release.sh --dry-run`.
 
-```swift
-import SwiftUI
-import Sparkle
-
-@MainActor
-final class CheckForUpdatesViewModel: ObservableObject {
-    @Published var canCheckForUpdates = false
-
-    init(updater: SPUUpdater) {
-        updater.publisher(for: \.canCheckForUpdates)
-            .assign(to: &$canCheckForUpdates)
-    }
-}
-
-struct CheckForUpdatesView: View {
-    @ObservedObject private var model: CheckForUpdatesViewModel
-    private let updater: SPUUpdater
-
-    init(updater: SPUUpdater) {
-        self.updater = updater
-        self.model = CheckForUpdatesViewModel(updater: updater)
-    }
-
-    var body: some View {
-        Button("Check for Updates…", action: updater.checkForUpdates)
-            .disabled(!model.canCheckForUpdates)
-    }
-}
-```
-
-L'application garde un `SPUStandardUpdaterController(startingUpdater: true,
-updaterDelegate: nil, userDriverDelegate: nil)` aussi longtemps qu'elle tourne, et place
-`CheckForUpdatesView(updater: updaterController.updater)` dans
-`CommandGroup(after: .appInfo)`. Les réglages de l'utilisateur passent par
-`updater.automaticallyChecksForUpdates` et `updater.automaticallyDownloadsUpdates`, que
-Sparkle conserve lui-même dans les préférences de l'application : la page « Adding a Settings
-UI » demande de ne les écrire qu'en réponse à un geste de l'utilisateur, et de ne pas les
-doubler par des préférences à soi.
-
-En Debug, mieux vaut créer le contrôleur avec `startingUpdater: false`.
-`Scripts/install_app.sh` installe par défaut une compilation Debug dans `/Applications` :
-démarré, Sparkle y poserait sa question au deuxième lancement et comparerait la version de
-développement au flux public, dont il pourrait proposer d'installer la version par-dessus.
-Les essais de mise à jour se font alors avec `Scripts/install_app.sh Release`.
+Le menu Transcriber porte « Rechercher les mises à jour… », et Réglages ▸ Général ▸ Mises à
+jour lit et écrit `automaticallyChecksForUpdates` et `automaticallyDownloadsUpdates`
+directement sur l'updater, seulement sur un geste de l'utilisateur. La page « Adding a
+Settings UI » demande de ne pas doubler ces réglages par des préférences à soi : Sparkle les
+garde lui-même.
 
 Pour installer, Sparkle fait quitter l'application, ce qui passe par
-`applicationShouldTerminate` : pendant un enregistrement, `TranscriberApp` referme d'abord la
-capture, puis quitte. Rien ne se perd, mais l'enregistrement s'arrête. Pour attendre la fin de
-la capture avant la relance, `SPUUpdaterDelegate` déclare
-`updater(_:shouldPostponeRelaunchForUpdate:untilInvokingBlock:)`. Son en-tête précise aussi,
-pour `updater(_:willInstallUpdateOnQuit:immediateInstallationBlock:)`, que depuis Sparkle 2.3
-le bloc d'installation peut être rappelé si l'application annule la fermeture.
+`applicationShouldTerminate` : pendant un enregistrement, la capture serait refermée et
+l'entretien coupé. Le délégué répond donc à
+`updater(_:shouldPostponeRelaunchForUpdate:untilInvokingBlock:)` en différant la relance
+jusqu'à la fin de la capture.
 
 Sparkle affiche ses fenêtres avec ses propres traductions. Sur une sonde localisée dans les
 neuf langues de Transcriber, Foundation retient pour Sparkle la langue de l'application dans
@@ -276,216 +241,45 @@ choix vient de `AppleLanguages`, la préférence qu'écrit le sélecteur de lang
 
 ## Signature pour la distribution
 
-Dans le projet témoin, après `xcodebuild build`, le cadriciel embarqué porte l'identité du
-projet (équipe 7WQ87W86NJ), mais `Autoupdate`, `Updater.app`, `Installer.xpc` et
-`Downloader.xpc` restent ad hoc. La page « Sandboxing » le décrit : « Code Sign on Copy »
-re-signe le cadriciel, pas ses services ni ses outils internes. `codesign --verify --deep
---strict` accepte ce bundle, et `Scripts/install_app.sh` aussi : il sert au développement,
-pas à la distribution. Apple ne notarise que du code signé avec un certificat
-Developer ID, runtime durci activé et horodatage sécurisé ; tout autre certificat, « Apple
-Distribution » compris, fait échouer la notarisation (« Resolving common notarization
-issues »). Il faut donc un certificat « Developer ID Application » de l'équipe 7WQ87W86NJ dès
-la 1.0.
-
-Deux façons d'obtenir un bundle distribuable.
-
-La première, que recommande Sparkle (« Distributing your App »), est d'archiver puis
-d'exporter. L'export re-signe tout, exécutables de Sparkle compris : dans le projet témoin, un
-export en méthode `debugging`, la seule possible sans certificat Developer ID, a signé les
-quatre exécutables internes avec l'équipe, runtime durci conservé. Apple indique que Xcode
-ajoute l'horodatage sécurisé à l'archivage et à l'export.
-
-```sh
-xcodebuild -project Transcriber.xcodeproj -scheme Transcriber -configuration Release \
-    -archivePath build/Transcriber.xcarchive archive
-xcodebuild -exportArchive -archivePath build/Transcriber.xcarchive \
-    -exportPath build/export -exportOptionsPlist ExportOptions.plist
-```
-
-Le fichier `ExportOptions.plist`, à créer, porte `method` = `developer-id`, `signingStyle` =
-`manual`, `signingCertificate` = `Developer ID Application` et `teamID` = `7WQ87W86NJ` (clés
-et valeurs listées par `xcodebuild -help`).
-
-La seconde est de signer à la main, de l'intérieur vers l'extérieur, avec les commandes de la
-page « Sandboxing » complétées de `--timestamp` : sans cette option, `man codesign` prévient
-qu'un comportement par défaut propre au système s'applique, qui peut horodater certaines
-signatures et pas d'autres.
-
-```sh
-# Nom partiel accepté tant qu'il ne désigne qu'un certificat du trousseau (man codesign).
-ID="Developer ID Application"
-# Même recherche du produit que Scripts/install_app.sh : il vit dans DerivedData.
-APP="$(xcodebuild -project Transcriber.xcodeproj -scheme Transcriber -configuration Release \
-    -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR/ {print $2; exit}')/Transcriber.app"
-F="$APP/Contents/Frameworks/Sparkle.framework"
-codesign -f -s "$ID" -o runtime --timestamp "$F/Versions/B/XPCServices/Installer.xpc"
-codesign -f -s "$ID" -o runtime --timestamp --preserve-metadata=entitlements "$F/Versions/B/XPCServices/Downloader.xpc"
-codesign -f -s "$ID" -o runtime --timestamp "$F/Versions/B/Autoupdate"
-codesign -f -s "$ID" -o runtime --timestamp "$F/Versions/B/Updater.app"
-codesign -f -s "$ID" -o runtime --timestamp "$F"
-# Les autres exécutables embarqués (ffmpeg, ffprobe, commande transcriber) se signent ici.
-# L'application vient en dernier : son sceau enregistre l'identité de chaque code imbriqué.
-codesign -f -s "$ID" -o runtime --timestamp --entitlements Transcriber/Transcriber.entitlements "$APP"
-codesign -vvv --deep --strict "$APP"
-```
-
-Cette suite a été rejouée sur le projet témoin avec l'identité « Apple Development » à la
-place de Developer ID : chaque exécutable porte ensuite l'équipe, le runtime durci et un
-horodatage, et la vérification finale passe. Apple indique que `--strict` aligne la
-vérification sur ce qu'exige la notarisation.
+Après `xcodebuild build`, le cadriciel embarqué porte l'identité du projet, mais `Autoupdate`,
+`Updater.app`, `Installer.xpc` et `Downloader.xpc` restent ad hoc : « Code Sign on Copy »
+re-signe le cadriciel, pas ses services ni ses outils internes (page « Sandboxing »). Apple ne
+notarise que du code signé Developer ID, runtime durci et horodatage compris. C'est
+`Scripts/release.sh` qui signe chaque exécutable de l'intérieur vers l'extérieur, dans l'ordre
+que donne la documentation de Sparkle, `Downloader.xpc` gardant ses entitlements, sans
+`--deep` ; RELEASING.md, « Pourquoi la signature est faite à la main », dit pourquoi le script
+n'utilise pas l'export d'Xcode.
 
 ## Publier une version
 
-Ce qui suit applique la documentation de Sparkle (« Documentation », « Publishing an
-update », « Delta Updates ») à l'hébergement retenu : le flux sur GitHub Pages, les archives
-sur les releases GitHub de `charlie404/transcriber-releases`. Les comportements de
-`generate_appcast` décrits ici ont été lus dans son code source au tag 2.10.0 et rejoués sur
-des archives factices.
+La procédure complète, clés EdDSA, dépôt public, notarisation, image disque et flux compris,
+est dans RELEASING.md, et `Scripts/release.sh` l'exécute. Ce qui suit garde ce que la
+documentation de Sparkle et la lecture du code de `generate_appcast` au tag 2.10.0 apprennent
+et que la procédure ne répète pas.
 
-### Clés EdDSA (une fois)
+Les archives vont dans les releases du dépôt public, pas dans le site : GitHub y accepte des
+fichiers de moins de 2 Gio, sans limite de taille totale ni de bande passante, alors qu'un site
+Pages publié est limité à 1 Go, avec une bande passante indicative de 100 Go par mois. Le
+fichier vide `.nojekyll` à la racine du site évite que Pages passe les fichiers par Jekyll,
+qui convertirait les `.md` en `.html` et casserait les liens vers des notes de version en
+Markdown.
 
-```sh
-Vendor/Sparkle/bin/generate_keys
-```
-
-L'outil crée une paire de clés, range la clé privée dans le trousseau de session (élément
-« Private key for signing Sparkle updates ») et affiche la clé publique à recopier dans
-`SUPublicEDKey`. Une seule clé suffit, quel que soit le nombre d'applications. Si le
-trousseau contient déjà une clé Sparkle sous le compte par défaut (`ed25519`), créée par
-exemple pour une autre application, l'outil l'affiche au lieu d'en créer une. Pour une clé
-propre à Noobgang, ajouter `--account noobgang` ici et à chaque appel de `generate_appcast`
-et de `sign_update` : l'aide de l'outil recommande un compte par organisation.
-`generate_keys -p` réaffiche la clé publique.
-
-La clé privée se sauvegarde hors du dépôt et hors de ce Mac : `generate_keys -x fichier`
-l'exporte, `generate_keys -f fichier` la réimporte sur une autre machine, et le fichier
-exporté vaut la clé elle-même. Perdue, elle ne se remplace que par rotation : Sparkle accepte
-qu'une mise à jour change le certificat de signature ou la clé EdDSA, jamais les deux à la
-fois (« Rotating signing keys »).
-
-### Hébergement (une fois)
-
-Le dépôt public `charlie404/transcriber-releases` sert le flux depuis sa branche `main` :
-Settings ▸ Pages, « Build and deployment », source « Deploy from a branch », branche `main`,
-dossier `/(root)`. C'est ce qui donne l'adresse de `SUFeedURL`. À la racine, un fichier vide
-`.nojekyll` : servi depuis une branche, Pages passe sinon les fichiers par Jekyll, qui
-convertit les `.md` en `.html` (documentation GitHub, « Creating a GitHub Pages site ») et
-casserait les liens vers des notes de version en Markdown.
-
-Les archives ne vont pas dans ce dépôt mais dans ses releases : GitHub y accepte des fichiers
-de moins de 2 Gio, sans limite de taille totale ni de bande passante, alors qu'un site Pages
-publié est limité à 1 Go, avec une bande passante indicative de 100 Go par mois.
-
-Un dossier local, conservé d'une version à l'autre et jamais versionné, garde les archives
-déjà publiées : `generate_appcast` en a besoin pour fabriquer les deltas.
-
-### À chaque version
-
-```sh
-VERSION=1.0.1                    # MARKETING_VERSION
-BUILD=2                          # CURRENT_PROJECT_VERSION, toujours croissant
-UPDATES=~/Releases/Transcriber   # dossier local des archives publiées
-PAGES=~/dev/transcriber-releases # clone du dépôt servi par Pages
-```
-
-1. Monter `MARKETING_VERSION` et `CURRENT_PROJECT_VERSION` dans `project.yml`, puis
-   `xcodegen generate`.
-2. Produire l'application signée Developer ID (section précédente) ; l'export la dépose dans
-   `build/export/`.
-3. Construire l'image disque, APFS compressée en lzfse comme le conseille la documentation,
-   avec l'application seule et un lien vers `/Applications`. Tout se passe dans `build/`, que
-   `.gitignore` exclut : l'image ne peut pas finir dans un commit.
-
-   ```sh
-   rm -rf build/dmg && mkdir -p build/dmg
-   ditto build/export/Transcriber.app build/dmg/Transcriber.app
-   ln -s /Applications build/dmg/Applications
-   hdiutil create -ov -volname Transcriber -srcfolder build/dmg -fs APFS -format ULFO "build/Transcriber-$VERSION.dmg"
-   ```
-
-   `generate_appcast` refuse une archive qui contient plus d'un bundle (« Too many
-   bundles ») : rien d'autre que l'application et le lien. Le nom de fichier, sans espace,
-   est repris tel quel dans l'adresse du flux et doit rester celui de l'asset publié.
-4. Signer l'image, la notariser, agrafer le ticket :
-
-   ```sh
-   codesign -s "Developer ID Application" --timestamp "build/Transcriber-$VERSION.dmg"
-   xcrun notarytool submit "build/Transcriber-$VERSION.dmg" --keychain-profile transcriber-notary --wait
-   xcrun stapler staple "build/Transcriber-$VERSION.dmg"
-   ```
-
-   Le profil `transcriber-notary` se crée une fois avec
-   `xcrun notarytool store-credentials transcriber-notary`, qui demande les valeurs absentes de
-   la ligne de commande : identifiant Apple, équipe 7WQ87W86NJ, mot de passe d'application
-   (`xcrun notarytool store-credentials --help`). L'ordre compte :
-   `stapler` attache le ticket à l'image elle-même, et la signature EdDSA porte sur les
-   octets de l'archive. Agrafer après `generate_appcast` rendrait fausse la signature
-   inscrite dans le flux.
-5. Déposer l'image dans `$UPDATES` (`mv "build/Transcriber-$VERSION.dmg" "$UPDATES/"`) avec ses
-   notes de version, `Transcriber-$VERSION.md` (même nom de base que l'archive ; pour des notes
-   traduites, voir « Notes de version »), puis :
-
-   ```sh
-   Vendor/Sparkle/bin/generate_appcast \
-       --download-url-prefix "https://github.com/charlie404/transcriber-releases/releases/download/v$VERSION/" \
-       --maximum-versions 1 \
-       --embed-release-notes \
-       --link https://github.com/charlie404/transcriber-releases/releases \
-       -o "$PAGES/appcast.xml" \
-       "$UPDATES"
-   ```
-
-   `--maximum-versions 1` est nécessaire avec un tag par version. Le préfixe s'applique à
-   toutes les archives présentes dans le dossier, et `generate_appcast` réécrit l'adresse de
-   chaque entrée qu'il garde et dont il trouve l'archive. Avec la valeur par défaut (trois
-   versions gardées), l'entrée 1.0 pointerait vers
-   `…/releases/download/v1.0.1/Transcriber-1.0.dmg`, qui n'existe pas puisque la 1.0 est
-   publiée sous son propre tag ; l'essai sur archives factices l'a montré. Avec une seule
-   version gardée, le flux ne contient que la dernière, dont l'archive et les deltas sont
-   publiés sous le tag courant. Les archives qui servent de source à un delta restent dans
-   `$UPDATES`, les autres partent dans `$UPDATES/old_updates/`. Si une future version relève
-   `LSMinimumSystemVersion`, le flux gardera la dernière version de chaque palier : relire
-   alors l'adresse de l'entrée ancienne, qui aura pris le préfixe du nouveau tag.
-
-   `generate_appcast` signe l'archive et les deltas avec la clé du trousseau, et déduit de
-   l'application `sparkle:minimumSystemVersion` (de `LSMinimumSystemVersion`) et
-   `sparkle:hardwareRequirements` à `arm64` : il n'examine que l'exécutable principal, sans
-   tranche Intel, et Sparkle.framework, universel, n'y change rien (constaté sur une image
-   témoin qui l'embarque).
-6. Vérifier la signature avant toute publication :
-
-   ```sh
-   SIG=$(xmllint --xpath 'string(//item[1]/enclosure/@*[local-name()="edSignature"])' "$PAGES/appcast.xml")
-   Vendor/Sparkle/bin/sign_update --verify "$UPDATES/Transcriber-$VERSION.dmg" "$SIG"
-   ```
-
-   Une signature vide veut dire que `generate_appcast` n'a pas signé : quand `SUPublicEDKey`
-   ne correspond pas à la clé du trousseau, il se contente d'un avertissement et laisse
-   l'entrée sans signature.
-7. Publier les fichiers, puis le flux, dans cet ordre, pour que le flux ne désigne jamais un
-   fichier absent :
-
-   ```sh
-   gh release create "v$VERSION" "$UPDATES/Transcriber-$VERSION.dmg" "$UPDATES"/Transcriber"$BUILD"-*.delta \
-       --repo charlie404/transcriber-releases --title "Transcriber $VERSION" \
-       --notes-file "$UPDATES/Transcriber-$VERSION.md"
-   grep -o 'url="[^"]*"' "$PAGES/appcast.xml" | cut -d'"' -f2 | while read -r u; do
-       curl -sfIL -o /dev/null "$u" && echo "ok      $u" || echo "ABSENT  $u"
-   done
-   git -C "$PAGES" add appcast.xml
-   git -C "$PAGES" commit -m "Transcriber $VERSION"
-   git -C "$PAGES" push
-   ```
-
-   Sans delta, retirer le motif `*.delta` de la première commande, sans quoi elle échoue (zsh
-   refuse un motif sans correspondance, bash le transmet tel quel à `gh`). C'est le cas de la
-   1.0, d'un delta écarté parce qu'il dépassait les 7/8 de l'archive, et de tout delta depuis
-   une version publiée sans `SUPublicEDKey` (section « Deltas »).
+Avec un tag par version, le flux ne doit garder que la dernière (`--maximum-versions 1`) : le
+préfixe d'adresse s'applique à toutes les archives présentes dans le dossier, et une entrée
+1.0 gardée à côté d'une 1.0.1 pointerait vers `…/releases/download/v1.0.1/Transcriber-1.0.dmg`,
+qui n'existe pas (constaté sur des archives factices). `generate_appcast` refuse une archive
+qui contient plus d'un bundle (« Too many bundles ») ; il déduit de l'application
+`sparkle:minimumSystemVersion` et `sparkle:hardwareRequirements` à `arm64`, en n'examinant que
+l'exécutable principal. Quand `SUPublicEDKey` ne correspond pas à la clé du trousseau, il
+laisse l'entrée sans signature avec un simple avertissement : le script vérifie la signature
+de l'entrée avant de rendre la main.
 
 ### Deltas
 
+`Scripts/release.sh` n'en produit pas : il ne dépose que la nouvelle archive dans le dossier de
+`generate_appcast`, et chaque mise à jour se télécharge en entier. Pour en produire un jour :
 `generate_appcast` fabrique un delta depuis chacune des versions précédentes présentes dans
-`$UPDATES` (cinq au plus, `--maximum-deltas`), nommé
+le dossier qu'on lui passe (cinq au plus, `--maximum-deltas`), nommé
 `Transcriber<build>-<build précédent>.delta`, et l'écrit à côté des archives. Son adresse
 dans le flux se construit à partir de celle de l'archive, donc sous le même tag. L'outil
 choisit le format seul (le format 4, que comprend Sparkle 2.7 et suivants), écarte un delta
@@ -500,7 +294,7 @@ signature dans un attribut étendu. L'exécutable de Sparkle doit garder les dro
 
 ### Notes de version
 
-Un fichier `Transcriber-$VERSION.md` posé à côté de l'archive est incorporé au flux par
+Les notes passées à `Scripts/release.sh --notes` sont incorporées au flux par
 `--embed-release-notes`, dans `<description sparkle:format="markdown">` ; le Markdown demande
 Sparkle 2.9 et macOS 12, acquis ici. Ces notes-là sont dans une seule langue.
 
@@ -517,13 +311,13 @@ neuf langues de Transcriber, région de développement `en` : avec les neuf vari
 reçoit la sienne (`zh` pour zh-Hans, `pt` pour pt-BR) et un système en russe reçoit l'anglais ;
 avec seulement `de` et `fr`, un utilisateur anglais, japonais ou chinois reçoit l'allemand. Des
 notes traduites se publient donc toutes en variantes, anglais compris
-(`Transcriber-$VERSION.en.md`), sans `Transcriber-$VERSION.md` ; à l'étape 7, `--notes-file`
-prend alors la variante anglaise.
+(`Transcriber-$VERSION.en.md`), sans `Transcriber-$VERSION.md` ; la release GitHub (étape 5 de
+RELEASING.md) prend alors la variante anglaise comme notes.
 
 Les suffixes sont les codes de `Locale.isoLanguageCodes` que parcourt `generate_appcast` :
 `pt` et `zh`, pas `pt-BR` ni `zh-Hans`. L'adresse des variantes est relative à `SUFeedURL`
-(faute de `--release-notes-url-prefix`) : elles se copient donc dans `$PAGES`, à côté de
-`appcast.xml`, d'où le `.nojekyll`. Avec `SURequireSignedFeed`, `generate_appcast` signe aussi
+(faute de `--release-notes-url-prefix`) : elles se copient donc dans le clone du dépôt public,
+à côté de `appcast.xml`, d'où le `.nojekyll`. Avec `SURequireSignedFeed`, `generate_appcast` signe aussi
 ces fichiers et peut y ajouter un avertissement : les copier après son passage.
 
 ### Tester
@@ -538,8 +332,8 @@ contrôle.
 
 ## Ce que Sparkle envoie et écrit
 
-La promesse « rien ne sort de la machine » de `CLAUDE.md` doit compter cette sortie réseau,
-et l'inventaire `Support/NetworkDisclosure.swift` la déclarer.
+La promesse « rien ne sort de la machine » de `CLAUDE.md` compte cette sortie réseau, que
+l'inventaire `Support/NetworkDisclosure.swift` déclare (entrée `updates`).
 
 Réseau : une requête GET vers `charlie404.github.io` pour lire le flux (et les notes de
 version quand elles sont reliées plutôt qu'incorporées), une fois par jour par défaut (`SUScheduledCheckInterval`, 86 400 secondes) si l'utilisateur a accepté la
@@ -554,7 +348,8 @@ Disque : Sparkle télécharge et prépare les mises à jour dans
 (`SPULocalCacheDirectory.m`, éléments supprimés au bout de dix jours), hors de l'espace de
 travail, et range son état (`SUEnableAutomaticChecks`, `SULastCheckTime`,
 `SUHasLaunchedBefore`, `SUUpdateGroupIdentifier`…) dans les préférences de l'application.
-L'invariant « rien n'est écrit hors de l'espace de travail » doit mentionner cette exception.
+L'invariant « rien n'est écrit hors de l'espace de travail » de `CLAUDE.md` cite cette
+exception.
 
 ## Mettre à jour Sparkle
 
