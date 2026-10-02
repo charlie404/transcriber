@@ -38,15 +38,6 @@ of the same NVIDIA model by FluidInference:
 https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml
 (CC BY 4.0; revision accdafd8cf8a2ff1cabe3c11e54416b405d409aa checked).
 
-"Parakeet TDT-CTC 0.6B Japanese" (parakeet-tdt_ctc-0.6b-ja) by NVIDIA,
-https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja, licensed under
-CC BY 4.0. Modified: converted to Core ML by FluidInference; the model
-outputs raw logits and the log-softmax is applied afterwards:
-https://huggingface.co/FluidInference/parakeet-0.6b-ja-coreml
-(CC BY 4.0; revision 2952296ff1da4a6d6a7aec545e226367db80c612 checked).
-Transcriber uses this model only when its identifier
-(parakeet-tdt-0.6b-ja) is given to the transcriber command line tool.
-
 The revisions above are those checked on 2 October 2026. Transcriber
 downloads the current revision of each repository at download time.
 

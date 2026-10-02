@@ -24,7 +24,7 @@ sources.
 | `GRDB.txt` | GRDB.swift | 7.11.1 | MIT | compilé |
 | `Sparkle.txt` | Sparkle | 2.10.0 | MIT, avec du code BSD-2-Clause et Zlib | `Sparkle.framework` embarqué |
 | `FFmpeg.txt` | FFmpeg (`ffmpeg`, `ffprobe`) | 9.0.2 | LGPL-2.1-or-later | programmes dans `Contents/Resources/bin` |
-| `Parakeet-models.txt` | Parakeet TDT 0.6B v3 et v2, TDT-CTC 110M, TDT-CTC 0.6B japonais | révision Hugging Face courante | CC-BY-4.0 | téléchargés à la demande |
+| `Parakeet-models.txt` | Parakeet TDT 0.6B v3 et v2, TDT-CTC 110M | révision Hugging Face courante | CC-BY-4.0 | téléchargés à la demande |
 | `pyannote-community-1.txt` | speaker-diarization-community-1 | révision Hugging Face courante | CC-BY-4.0 | téléchargé à la demande |
 | `Silero-VAD.txt` | Silero VAD | 6.2.1 | MIT | téléchargé à la demande |
 | `yt-dlp.txt` | yt-dlp | dernière version publiée | Unlicense, exécutable macOS sous GPLv3+ | téléchargé à la demande |
