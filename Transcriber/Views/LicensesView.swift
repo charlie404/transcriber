@@ -174,7 +174,10 @@ enum AboutPanel {
         link[.link] = releasesURL
         credits.append(
             NSAttributedString(string: "github.com/charlie404/transcriber-releases", attributes: link))
-        credits.append(NSAttributedString(string: "\n\n", attributes: body))
+        credits.append(
+            NSAttributedString(
+                string: "\n" + String(localized: "License texts: Help ▸ Notices and Licenses.") + "\n\n",
+                attributes: body))
 
         if let url = Bundle.main.url(forResource: "Credits", withExtension: "rtf"),
             let rich = try? NSMutableAttributedString(

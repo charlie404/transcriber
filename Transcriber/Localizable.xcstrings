@@ -63909,6 +63909,59 @@
           }
         }
       }
+    },
+    "License texts: Help ▸ Notices and Licenses.": {
+      "comment": "About panel, line under the requirements: where to read the licence texts. Help is the macOS Help menu; Notices and Licenses is the menu item, use its translation.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lizenztexte: Hilfe ▸ Hinweise und Lizenzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textos de las licencias: Ayuda ▸ Avisos y licencias."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textes des licences : Aide ▸ Mentions et licences."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testi delle licenze: Aiuto ▸ Note legali e licenze."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライセンスの全文：ヘルプ ▸ 注意事項とライセンス"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licentieteksten: Help ▸ Vermeldingen en licenties."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textos das licenças: Ajuda ▸ Avisos e Licenças."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "许可文本：帮助 ▸ 声明与许可"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
