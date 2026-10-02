@@ -4,7 +4,7 @@ import Observation
 import Sparkle
 import SwiftUI
 
-/// Mises à jour de l'application par Sparkle (D8-09).
+/// Mises à jour de l'application par Sparkle.
 ///
 /// Une 1.0 distribuée hors App Store sans canal de mise à jour reste chez chacun avec ses
 /// défauts. Le contrôleur vit autant que l'application : Sparkle planifie ses vérifications

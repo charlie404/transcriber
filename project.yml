@@ -113,7 +113,7 @@ targets:
               - public.file-url
             NSRequiredContext:
               NSTextContent: FilePath
-            # Lot A3 : le service n'est proposé que sur un média. Sans cette liste, il
+            # Le service n'est proposé que sur un média. Sans cette liste, il
             # l'était sur tout fichier et répondait « aucun fichier pris en charge » à un PDF.
             NSSendFileTypes:
               - public.audio
@@ -126,7 +126,7 @@ targets:
             LSItemContentTypes:
               - public.audio
               - public.movie
-          # Lot A3 : un dossier déposé sur l'icône du Dock est importé, comme l'aide l'annonce.
+          # Un dossier déposé sur l'icône du Dock est importé, comme l'aide l'annonce.
           # Rang None : Transcriber accepte le dépôt sans se proposer pour ouvrir les dossiers.
           - CFBundleTypeName: "Folder"
             CFBundleTypeRole: Viewer

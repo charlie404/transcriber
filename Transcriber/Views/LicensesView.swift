@@ -138,8 +138,8 @@ private struct NoticeTextView: NSViewRepresentable {
     }
 }
 
-/// Panneau « À propos » qui dit aussi la configuration requise et où trouver les mises à jour
-/// (D3-21, D8-09).
+/// Panneau « À propos » qui dit aussi la configuration requise et où trouver les mises à
+/// jour.
 ///
 /// Le panneau standard n'affichait que `Credits.rtf` : ni site, ni contact, ni ce que
 /// l'application demande au Mac. Le texte ajouté passe avant les mentions, dans la langue de

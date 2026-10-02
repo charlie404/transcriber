@@ -3,7 +3,7 @@ import Observation
 import TranscriberCore
 
 /// État de l'accueil du premier lancement : modèles requis, téléchargement, reprise des copies
-/// de l'ancien dossier de FluidAudio, préparation des moteurs (D3-02, G2-06).
+/// de l'ancien dossier de FluidAudio, préparation des moteurs.
 ///
 /// Il vit hors de la fenêtre : fermer l'accueil pendant un téléchargement ne l'arrête pas, et
 /// le rouvrir depuis le menu Aide montre où il en est.

@@ -64,7 +64,7 @@ final class DistributionRegressionTests: XCTestCase {
         return executable
     }
 
-    // MARK: - Commande du serveur MCP (D7-02)
+    // MARK: - Commande du serveur MCP
 
     /// La commande copiée interpolait le chemin de l'espace de travail sans citation : collée
     /// dans un terminal, « Application Support » devenait deux arguments, et la commande
@@ -103,7 +103,7 @@ final class DistributionRegressionTests: XCTestCase {
         XCTAssertEqual(CommandLineTool.shellWord(""), "''")
     }
 
-    // MARK: - Commande installée (D7-01)
+    // MARK: - Commande installée
 
     /// Le script posé dans `/usr/local/bin` doit passer chaque argument intact au binaire
     /// embarqué, y compris un chemin à espaces, et ce même quand l'application vit dans un
@@ -217,7 +217,7 @@ final class DistributionRegressionTests: XCTestCase {
             CommandLineTool.appleScriptLiteral("echo \"a\\b\""), "\"echo \\\"a\\\\b\\\"\"")
     }
 
-    // MARK: - Modèles du premier lancement (D3-02)
+    // MARK: - Modèles du premier lancement
 
     /// L'accueil doit proposer de télécharger ce qui manque, avec sa taille, et de reprendre ce
     /// qui est déjà sur le disque dans l'ancien dossier de FluidAudio plutôt que de le
@@ -406,7 +406,7 @@ final class DistributionRegressionTests: XCTestCase {
             0)
     }
 
-    // MARK: - Signalement (D9-07)
+    // MARK: - Signalement
 
     /// Le formulaire s'ouvre avec la version et la configuration ; « + », « & » et les sauts
     /// de ligne doivent arriver tels quels, sans quoi le titre et le corps se mélangent.

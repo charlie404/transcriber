@@ -41,7 +41,7 @@ enum SupportAlert {
     }
 }
 
-/// Aide ▸ Signaler un problème, et Aide ▸ Exporter un journal de diagnostic (D9-07).
+/// Aide ▸ Signaler un problème, et Aide ▸ Exporter un journal de diagnostic.
 ///
 /// Rien ne part de l'application : le formulaire s'ouvre dans le navigateur, l'utilisateur le
 /// relit et l'envoie lui-même ; le journal s'écrit là où il le choisit, et il décide de le

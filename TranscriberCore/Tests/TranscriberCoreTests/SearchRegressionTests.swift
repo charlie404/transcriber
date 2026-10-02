@@ -145,7 +145,7 @@ final class SearchRegressionTests: XCTestCase {
         XCTAssertEqual(hits.first?.recordingId, seeded.inside)
     }
 
-    // MARK: - D5-16 · Japonais et chinois
+    // MARK: - Japonais et chinois
 
     private func insertTranscript(_ store: LibraryStore, title: String, text: String) throws -> Int64 {
         let recording = try store.insert(Recording(sourcePath: "/tmp/\(title).wav", title: title))
@@ -219,7 +219,7 @@ final class SearchRegressionTests: XCTestCase {
             "le surlignage désigne le mot cherché, pas toute la phrase qui le contient")
     }
 
-    // MARK: - D5-09 · Filtres par étiquette et par période
+    // MARK: - Filtres par étiquette et par période
 
     func testPeriodFilterFollowsTheRecordingDateThenTheImportDate() throws {
         let store = try makeStore()
@@ -261,7 +261,7 @@ final class SearchRegressionTests: XCTestCase {
         XCTAssertEqual(try store.search(filters: filters).map(\.recordingId), [seeded.outside])
     }
 
-    // MARK: - D5-11 · Retrouver un enregistrement par son titre
+    // MARK: - Retrouver un enregistrement par son titre
 
     func testFindsARecordingByItsTitleEvenIfTheWordIsNeverSpoken() throws {
         let store = try makeStore()
@@ -353,7 +353,7 @@ final class SearchRegressionTests: XCTestCase {
         XCTAssertTrue(try store.searchTitles(filters: filters).isEmpty)
     }
 
-    // MARK: - D5-08 · Le filtre de dossier descend dans les sous-dossiers
+    // MARK: - Le filtre de dossier descend dans les sous-dossiers
 
     func testFolderFilterIncludesSubfolders() throws {
         let store = try makeStore()

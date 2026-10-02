@@ -111,7 +111,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(outcome.succeeded, outcome.errorOutput)
     }
 
-    // MARK: - D7-07 · environnement et échecs des scripts
+    // MARK: - Environnement et échecs des scripts
 
     func testScriptGetsItsHomeIdentityTemporaryFolderAndAUTF8Locale() async throws {
         let directory = try makeTemporaryDirectory()
@@ -223,7 +223,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(summary.contains(notice), summary)
     }
 
-    // MARK: - D4-14 et D3-15 · pédale de transcription
+    // MARK: - Pédale de transcription
 
     func testPedalListeningNeverOpensAKeyboard() {
         for criterion in FootPedalController.matchingCriteria {
@@ -343,7 +343,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(try speakerIds(of: server, recordingId: recordingId).count, 2)
     }
 
-    // MARK: - D7-03 · contrôles avant écriture
+    // MARK: - Contrôles avant écriture
 
     func testMergeSpeakersRefusesASpeakerOfAnotherRecording() throws {
         let (server, store, first, second) = try makeTwoRecordingServer()
@@ -442,7 +442,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertThrowsError(try server.call(tool: "list_speakers", arguments: ["recording_id": 999]))
     }
 
-    // MARK: - D7-16 et D11-18 · erreurs conformes au protocole
+    // MARK: - Erreurs conformes au protocole
 
     private func answer(_ server: MCPServer, _ message: String) throws -> [String: Any] {
         try XCTUnwrap(server.respond(toLine: message))
@@ -497,7 +497,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual((array["error"] as? [String: Any])?["code"] as? Int, -32600)
     }
 
-    // MARK: - D7-14 · transcription lisible par un client MCP
+    // MARK: - Transcription lisible par un client MCP
 
     func testGetTranscriptLeavesTheWordsOutUnlessAsked() throws {
         let (server, _, first, _) = try makeTwoRecordingServer()
@@ -536,7 +536,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(beyond["offset"] as? Int, 3)
     }
 
-    // MARK: - D11-15 · les notes se cherchent aussi
+    // MARK: - Les notes se cherchent aussi
 
     func testSearchFindsTheNotesOfARecording() throws {
         let (server, recordingId) = try makeServer()
@@ -783,7 +783,7 @@ final class AutomationRegressionTests: XCTestCase {
             "le fichier neuf doit être traité indépendamment du doublon qui l'accompagne")
     }
 
-    // MARK: - D7-18, D11-08, D11-09, D11-20 · réglages de la ligne de commande
+    // MARK: - Réglages de la ligne de commande
 
     /// Environnement de test : un fichier de configuration vide, et seulement les variables
     /// données.
@@ -942,7 +942,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(typo.errorOutput.contains("unknown key"), typo.errorOutput)
     }
 
-    // MARK: - D3-01 et D11-04 · un fichier déjà transcrit garde ses corrections
+    // MARK: - Un fichier déjà transcrit garde ses corrections
 
     /// Enregistrement déjà transcrit, avec un locuteur nommé à la main, rangé dans l'espace
     /// de travail qu'utilisera la ligne de commande. Le fichier n'est pas de l'audio : tant
@@ -1096,7 +1096,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(try store.loadDocument(recordingId: id)?.speakers, before.speakers)
     }
 
-    // MARK: - D11-03 · modèle qui ne connaît pas la langue imposée
+    // MARK: - Modèle qui ne connaît pas la langue imposée
 
     /// Le modèle léger, anglais seulement, rendait de l'anglais phonétique pour du français,
     /// sans erreur. La commande refuse avant tout import.
@@ -1112,7 +1112,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(refused.errorOutput.contains("does not transcribe"), refused.errorOutput)
     }
 
-    // MARK: - D11-06 · copie de la commande loin de l'application
+    // MARK: - Copie de la commande loin de l'application
 
     /// Une copie posée seule plantait (code 133, « unable to find bundle named
     /// TranscriberCore_TranscriberCore »). Elle passe la main à la commande de l'application
@@ -1148,7 +1148,7 @@ final class AutomationRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - D7-13, D11-10, D11-11 · sorties de transcribe
+    // MARK: - Sorties de transcribe
 
     func testTranscribeRefusesABinaryFormatWithoutAnOutputFile() throws {
         let workspace = try makeTemporaryDirectory()
@@ -1189,7 +1189,7 @@ final class AutomationRegressionTests: XCTestCase {
             ["Bilan (2).txt", "Bilan.txt"])
     }
 
-    // MARK: - D11-22 · identifiants inconnus et requêtes vides
+    // MARK: - Identifiants inconnus et requêtes vides
 
     func testCommandsSayWhenTheRecordingDoesNotExist() throws {
         let workspace = try makeTemporaryDirectory()
@@ -1213,7 +1213,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(short.errorOutput.contains("3 characters"), short.errorOutput)
     }
 
-    // MARK: - D11-15, D11-19, D11-25 · recherche, dossiers, langue des exports
+    // MARK: - Recherche, dossiers, langue des exports
 
     func testSearchFindsTheNotesToo() throws {
         let workspace = try makeTemporaryDirectory()
@@ -1259,7 +1259,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(run.output.contains("Recorded on"), run.output)
     }
 
-    // MARK: - D7-05 · gabarits depuis la ligne de commande
+    // MARK: - Gabarits depuis la ligne de commande
 
     func testTemplatesOfTheWorkspaceAreListedAndUsableForExport() throws {
         let workspace = try makeTemporaryDirectory()
@@ -1286,7 +1286,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(unknown.errorOutput.contains("transcriber templates"), unknown.errorOutput)
     }
 
-    // MARK: - D11-24 · aide complète
+    // MARK: - Aide complète
 
     func testHelpDocumentsEveryCommandOptionTemplateAndKey() throws {
         let help = try runCLI(["help"]).output
@@ -1351,7 +1351,7 @@ final class AutomationRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - D11-04 · arrêt d'une transcription par un signal
+    // MARK: - Arrêt d'une transcription par un signal
 
     /// Enregistrement terminé et corrigé, puis l'état qu'écrit un retraitement dès son
     /// départ : « en cours », sous le nom d'un autre modèle, avec la langue imposée.
@@ -1549,7 +1549,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(try store.recording(id: id)?.status, .failed)
     }
 
-    // MARK: - G1-01, G1-02, G1-04 · captures de la ligne de commande
+    // MARK: - Captures de la ligne de commande
 
     func testCaptureStopsOnCtrlCInsteadOfDying() async {
         let waiter = CaptureStopWaiter(signals: [SIGINT])
@@ -1674,7 +1674,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(again.errorOutput.contains("No interrupted recording"), again.errorOutput)
     }
 
-    // MARK: - D11-23 · --quiet
+    // MARK: - --quiet
 
     func testQuietSilencesTheStandardErrorOnlyWhileItLasts() throws {
         let file = try makeTemporaryDirectory().appendingPathComponent("stderr.txt")

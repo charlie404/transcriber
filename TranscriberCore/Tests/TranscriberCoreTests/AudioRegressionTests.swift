@@ -459,7 +459,7 @@ final class AudioRegressionTests: XCTestCase {
             "un entretien de mars classé en septembre reste un entretien de mars")
     }
 
-    // MARK: - Nom des enregistrements et écrasement (D2-02)
+    // MARK: - Nom des enregistrements et écrasement
 
     private func date(_ text: String) throws -> Date {
         let formatter = DateFormatter()
@@ -576,7 +576,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertEqual(ActivityGuard.activeCount, before)
     }
 
-    // MARK: - Disque plein (D2-10)
+    // MARK: - Disque plein
 
     /// 64 000 octets par seconde en deux voies : un volume qui ne tient pas une minute
     /// serait plein avant la fin de la première.
@@ -777,7 +777,7 @@ final class AudioRegressionTests: XCTestCase {
         _ = try? await explicit.stop()
     }
 
-    // MARK: - Transcription en direct (D2-04)
+    // MARK: - Transcription en direct
 
     /// Micro et système enregistrés ensemble, la configuration des réunions : le direct ne
     /// recevait rien et restait sur « En attente de parole » de bout en bout.
@@ -810,7 +810,7 @@ final class AudioRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - Texte en direct (D2-19)
+    // MARK: - Texte en direct
 
     private func chunk(seconds: Double, overlap: Double) -> LiveChunk {
         LiveChunk(
@@ -879,7 +879,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertEqual(second?.leadingOverlap ?? 0, 0.4, accuracy: 0.0001)
     }
 
-    // MARK: - Silence du son du système (G1-03)
+    // MARK: - Silence du son du système
 
     /// ScreenCaptureKit livre des zéros exacts quand rien ne joue : compter les trames ne
     /// disait pas si le son des autres participants arrivait.
@@ -906,7 +906,7 @@ final class AudioRegressionTests: XCTestCase {
         _ = try await session.stop()
     }
 
-    // MARK: - Guet de la capture (G1-03, D2-10)
+    // MARK: - Guet de la capture
 
     private func healthyReport(seconds: Double) -> CaptureDiagnostics {
         var report = CaptureDiagnostics()
@@ -981,7 +981,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertEqual(watch.review(report), [.microphoneLost])
     }
 
-    // MARK: - Relance du flux système (D2-13)
+    // MARK: - Relance du flux système
 
     private func streamError(_ code: SCStreamError.Code) -> NSError {
         NSError(domain: SCStreamErrorDomain, code: code.rawValue)
@@ -1072,7 +1072,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertNil(SystemAudioCapture.preferredDisplayIndex(among: [], main: 1))
     }
 
-    // MARK: - Démarrage automatique sur appel (D2-01, D2-06)
+    // MARK: - Démarrage automatique sur appel
 
     private let ownProcess: pid_t = 500
     private let bundle = "/Applications/Transcriber.app"
@@ -1248,7 +1248,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertEqual(events.values, [true])
     }
 
-    // MARK: Suivi des périphériques (D2-06)
+    // MARK: Suivi des périphériques
 
     private let builtInMicrophone: AudioObjectID = 10
     private let headset: AudioObjectID = 20

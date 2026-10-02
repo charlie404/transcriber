@@ -410,7 +410,7 @@ final class SpeakerRegressionTests: XCTestCase {
         })
     }
 
-    // MARK: - D4-02 · L'ordre saisi fait foi
+    // MARK: - L'ordre saisi fait foi
 
     private func timedWords(_ items: [(String, Double, Double)]) -> [Word] {
         items.enumerated().map { index, item in
@@ -510,7 +510,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(stored.map(\.start), stored.map(\.start).sorted())
     }
 
-    // MARK: - D4-11 · Un passage corrigé quitte la relecture
+    // MARK: - Un passage corrigé quitte la relecture
 
     func testCorrectedSegmentLeavesTheReviewQueue() throws {
         let (store, ops, id) = try makeSingleSegmentFixture(
@@ -558,7 +558,7 @@ final class SpeakerRegressionTests: XCTestCase {
             "l'attribution est désormais celle que l'utilisateur a choisie")
     }
 
-    // MARK: - D4-25 · Fusion de segments
+    // MARK: - Fusion de segments
 
     func testMergingSegmentsRefusesANonContiguousSelection() throws {
         let (store, ops, id) = try makeFixture()
@@ -611,7 +611,7 @@ final class SpeakerRegressionTests: XCTestCase {
             "le texte d'un segment sans mot horodaté ne doit pas disparaître")
     }
 
-    // MARK: - D7-03 · Gardes des opérations
+    // MARK: - Gardes des opérations
 
     /// Deux enregistrements : A porte deux locuteurs et trois segments, B un locuteur.
     private func makeTwoRecordings() throws
@@ -690,7 +690,7 @@ final class SpeakerRegressionTests: XCTestCase {
             try store.loadDocument(recordingId: id)?.speakers.first?.displayName, speaker.displayName)
     }
 
-    // MARK: - D4-23 · La fusion garde l'identité connue
+    // MARK: - La fusion garde l'identité connue
 
     func testMergingAnUnnamedSpeakerIntoANamedOneKeepsTheNameAndProfile() throws {
         let (store, ops, id) = try makeFixture()
@@ -714,7 +714,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(merged.personId, marie.id, "le lien vers la fiche doit survivre à la fusion")
     }
 
-    // MARK: - D4-24 · Enrôlement et empreinte vocale
+    // MARK: - Enrôlement et empreinte vocale
 
     /// Un locuteur sans empreinte se rattache à sa fiche comme un autre : sans le lien, il
     /// manquait aux apparitions de la personne, au filtre de recherche par personne et à son
@@ -844,7 +844,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertNil(document.speakers.first { $0.id == source.id }?.embedding)
     }
 
-    // MARK: - D4-03 · Une annulation périmée ne touche à rien
+    // MARK: - Une annulation périmée ne touche à rien
 
     /// Après un retraitement, les identifiants visés par la pile d'annulation n'existent
     /// plus : annuler une fusion réinsérait des locuteurs sans aucun segment.
@@ -883,7 +883,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(try store.loadDocument(recordingId: id)?.segments.map(\.text), ["tout neuf"])
     }
 
-    // MARK: - D3-01 · Un retraitement garde une copie restaurable des corrections
+    // MARK: - Un retraitement garde une copie restaurable des corrections
 
     /// Le chemin réel : deux traitements par le pipeline, des corrections entre les deux. Le
     /// second remplace la transcription, mais la version corrigée reste restaurable, avec ses
@@ -1051,7 +1051,7 @@ final class SpeakerRegressionTests: XCTestCase {
         return (store, SpeakerOperations(store: store), id, workspace)
     }
 
-    // MARK: - D4-22 · Rétablir ce qu'on vient d'annuler
+    // MARK: - Rétablir ce qu'on vient d'annuler
 
     func testUndoingThenRedoingAMergeLeavesTheMergedState() throws {
         let (store, ops, id) = try makeFixture()
@@ -1162,7 +1162,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(try store.chapterCount(recordingId: id), chapters.count)
     }
 
-    // MARK: - D4-16 · « Tout remplacer » s'annule d'un seul coup
+    // MARK: - « Tout remplacer » s'annule d'un seul coup
 
     func testReplaceAllIsUndoneInOneStepWithTheOriginalTimings() throws {
         let (store, _, id) = try makeFixture()
@@ -1182,7 +1182,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(after.words.mapValues { $0.map(\.text) }, before.words.mapValues { $0.map(\.text) })
     }
 
-    // MARK: - D4-12, D4-24 · Fiches et empreintes
+    // MARK: - Fiches et empreintes
 
     func testRenamingAProfileRenamesTheSpeakersThatCarryItsName() throws {
         let (store, ops, id) = try makeFixture()
@@ -1322,7 +1322,7 @@ final class SpeakerRegressionTests: XCTestCase {
         XCTAssertEqual(merged.first?.personId, marie.id)
     }
 
-    // MARK: - D4-11 · Marquer un passage comme relu
+    // MARK: - Marquer un passage comme relu
 
     func testMarkingAPassageAsReviewedTakesItOutOfTheQueueAndUndoPutsItBack() throws {
         let (store, ops, id) = try makeSingleSegmentFixture(

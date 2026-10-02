@@ -238,7 +238,7 @@ public actor JobQueue {
         return true
     }
 
-    // MARK: - Changement de moteurs entre deux fichiers (lot A3)
+    // MARK: - Changement de moteurs entre deux fichiers
 
     /// Pipelines remplacés pendant qu'un travail tournait avec eux, libérés à sa fin.
     private var retiredPipelines: [TranscriptionPipeline] = []

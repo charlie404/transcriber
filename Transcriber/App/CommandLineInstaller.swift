@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import TranscriberCore
 
-/// Installe la commande `transcriber` dans `/usr/local/bin` (D7-01).
+/// Installe la commande `transcriber` dans `/usr/local/bin`.
 ///
 /// La commande voyage dans le bundle (`Contents/MacOS/transcriber-cli`) ; sans cette action,
 /// la section Ligne de commande des réglages et de l'aide promettait un outil que

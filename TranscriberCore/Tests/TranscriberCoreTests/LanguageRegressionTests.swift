@@ -22,7 +22,7 @@ final class LanguageRegressionTests: XCTestCase {
         try? FileManager.default.removeItem(at: scratch)
     }
 
-    // MARK: - G3-04 · détection automatique
+    // MARK: - Détection automatique
 
     func testRecognizesTheFiveLanguagesTheSystemIgnores() {
         let samples: [(String, String)] = [
@@ -99,7 +99,7 @@ final class LanguageRegressionTests: XCTestCase {
         XCTAssertNotNil(result.outcome.abandonedReason)
     }
 
-    // MARK: - G3-02 · consigne transmise au décodeur
+    // MARK: - Consigne transmise au décodeur
 
     func testImposedFrenchStillReachesTheFileDecoder() {
         // La liste de blocage que l'indice active protège la parole spontanée de la bascule
@@ -113,7 +113,7 @@ final class LanguageRegressionTests: XCTestCase {
         XCTAssertEqual(ParakeetEngine.excerptDecoderHint(for: "fr")?.rawValue, "fr")
     }
 
-    // MARK: - G3-03 · un retraitement en automatique redétecte la langue
+    // MARK: - Un retraitement en automatique redétecte la langue
 
     func testAutomaticModeLetsTheEngineDetectTheLanguageOnEveryPass() async throws {
         let (store, workspace, id) = try makeRecording()
@@ -142,7 +142,7 @@ final class LanguageRegressionTests: XCTestCase {
         XCTAssertEqual(forced.last, "fr")
     }
 
-    // MARK: - D3-13 · la langue retenue est celle qui domine
+    // MARK: - La langue retenue est celle qui domine
 
     func testRecordedLanguageIsTheDominantOneRatherThanTheOpening() async throws {
         let (store, workspace, id) = try makeRecording(seconds: 60)
@@ -181,7 +181,7 @@ final class LanguageRegressionTests: XCTestCase {
             "les hésitations retirées doivent être celles de la langue du document")
     }
 
-    // MARK: - D3-06 · le lexique ne réécrit pas les mots courants
+    // MARK: - Le lexique ne réécrit pas les mots courants
 
     func testLexiconLeavesCommonWordsThatResembleItsNames() async {
         let options = TextPostProcessor.Options(
@@ -257,7 +257,7 @@ final class LanguageRegressionTests: XCTestCase {
         XCTAssertNil(TextPostProcessor.closestLexiconEntry(for: "lez", in: ["Léa"], isKnownWord: { _ in false }))
     }
 
-    // MARK: - D3-19 · les hésitations françaises gardent « bref »
+    // MARK: - Les hésitations françaises gardent « bref »
 
     func testFrenchFillersKeepTheAdjectiveBref() {
         let options = TextPostProcessor.Options(removeFillers: true)
@@ -270,7 +270,7 @@ final class LanguageRegressionTests: XCTestCase {
         XCTAssertFalse(TextPostProcessor.Options.frenchFillers.contains { $0.contains(" ") })
     }
 
-    // MARK: - G3-08 · marge de silence autour d'un audio court
+    // MARK: - Marge de silence autour d'un audio court
 
     func testShortAudioIsPaddedAndItsTimesBroughtBack() {
         XCTAssertTrue(ParakeetEngine.needsPadding(sampleCount: 3 * 16000))

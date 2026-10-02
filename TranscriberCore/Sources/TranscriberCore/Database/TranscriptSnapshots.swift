@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// Transcription mise de côté avant d'être remplacée par un retraitement (D3-01).
+/// Transcription mise de côté avant d'être remplacée par un retraitement.
 ///
 /// Retraiter recalculait tout et remplaçait segments, mots et locuteurs : le texte corrigé,
 /// les noms donnés, les fusions, les scissions et les rattachements aux fiches disparaissaient

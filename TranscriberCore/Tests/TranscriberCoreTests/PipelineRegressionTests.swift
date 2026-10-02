@@ -956,7 +956,7 @@ final class ProcessingRegressionTests: XCTestCase {
         XCTFail("condition jamais remplie")
     }
 
-    // MARK: D1-06, D3-04 · un retraitement suit la piste, les canaux et le traitement du son
+    // MARK: Un retraitement suit la piste, les canaux et le traitement du son
 
     func testReprocessExtractsAgainWhenChannelsChange() async throws {
         let store = try makeStore()
@@ -1109,7 +1109,7 @@ final class ProcessingRegressionTests: XCTestCase {
 
 extension ProcessingRegressionTests {
 
-    // MARK: D3-12, D4-18, D4-03 · relance de la diarisation seule
+    // MARK: Relance de la diarisation seule
 
     private func processedWithTwoSpeakers(
         _ store: LibraryStore, _ workspace: Workspace, channels: Int = 1
@@ -1240,7 +1240,7 @@ extension ProcessingRegressionTests {
         try await waitUntil { await queue.snapshot.first?.state == .done }
     }
 
-    // MARK: G3-01, D3-18 · aucune parole, un seul locuteur
+    // MARK: Aucune parole, un seul locuteur
 
     func testMemoWithoutDiarizedSpeechGetsASingleSpeaker() async throws {
         let store = try makeStore()
@@ -1285,7 +1285,7 @@ extension ProcessingRegressionTests {
         XCTAssertFalse(FluidDiarizationEngine.meansNoSpeech(TranscriberError.cancelled))
     }
 
-    // MARK: D3-08, D4-19, D4-05 · réglages du diariseur
+    // MARK: Réglages du diariseur
 
     func testMinimumTurnLengthReachesTheFloorTheDiarizerApplies() {
         let config = FluidDiarizationEngine.makeConfig(from: DiarizationOptions(minDurationOn: 0.3))
@@ -1318,7 +1318,7 @@ extension ProcessingRegressionTests {
         XCTAssertTrue(merged.contains { $0.hasOverlap }, "le passage où deux voix parlent doit être signalé")
     }
 
-    // MARK: D11-02, G3-07, G3-08 · fusion des mots
+    // MARK: Fusion des mots
 
     func testQuestionMarkStaysWithTheQuestion() {
         let words = [
@@ -1387,7 +1387,7 @@ extension ProcessingRegressionTests {
         XCTAssertEqual(merged.first?.text, "Quelques mots seulement.")
     }
 
-    // MARK: D3-07, D3-16, D3-17, D5-14 · file de traitement
+    // MARK: File de traitement
 
     func testQueueSurvivesARestartAndOffersEveryUnfinishedFile() async throws {
         let store = try makeStore()
@@ -1497,7 +1497,7 @@ extension ProcessingRegressionTests {
         XCTAssertTrue(try JobQueue.interruptedJobs(in: store).isEmpty)
     }
 
-    // MARK: D7-04, D7-06 · export automatique de la note
+    // MARK: Export automatique de la note
 
     func testExportWarningArrivesWithTheFinishedJob() async throws {
         let store = try makeStore()
@@ -1549,7 +1549,7 @@ extension ProcessingRegressionTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1)
     }
 
-    // MARK: G2-06, G2-07 · préparation des modèles et avancement
+    // MARK: Préparation des modèles et avancement
 
     func testModelPreparationIsAnnouncedInsteadOfAFrozenBar() async throws {
         let store = try makeStore()
@@ -1620,7 +1620,7 @@ final class PipelineActivityLog: @unchecked Sendable {
 
 extension ProcessingRegressionTests {
 
-    // MARK: D4-03 · report des noms, fonction pure
+    // MARK: Report des noms, fonction pure
 
     private func speaker(_ id: Int64, _ label: String, named name: String? = nil, person: Int64? = nil)
         -> TranscriberCore.Speaker
@@ -1662,7 +1662,7 @@ extension ProcessingRegressionTests {
         XCTAssertNil(carried["B"], "un locuteur anonyme n'a rien à transmettre")
     }
 
-    // MARK: D11-14, G3-09 · locuteurs brefs proposés à la fusion
+    // MARK: Locuteurs brefs proposés à la fusion
 
     func testBriefSpeakerIsSuggestedForMergingIntoTheClosestVoice() {
         var ghost = speaker(3, "S3")
@@ -1697,7 +1697,7 @@ extension ProcessingRegressionTests {
     }
 }
 
-// MARK: - G2-01, G2-02 · traitement en flux
+// MARK: - Traitement en flux
 
 /// Débruitage tel qu'il était avant d'être écrit en flux, gardé comme référence : le
 /// traitement par blocs doit rendre le même signal.
@@ -1914,7 +1914,7 @@ extension ProcessingRegressionTests {
 
 extension ProcessingRegressionTests {
 
-    // MARK: D3-09 · l'annulation atteint le diariseur
+    // MARK: L'annulation atteint le diariseur
 
     func testStoppedSourceRefusesTheNextWindow() throws {
         let url = scratch.appendingPathComponent("tonalite.wav")
@@ -2086,7 +2086,7 @@ extension ProcessingRegressionTests {
         try XCTUnwrap(store.loadDocument(recordingId: id)).speakers.filter(\.isNamed).map(\.displayName)
     }
 
-    // MARK: D1-06, D4-03 · audio d'une version antérieure, source à plusieurs pistes
+    // MARK: Audio d'une version antérieure, source à plusieurs pistes
 
     func testRediarizingLegacyMultiTrackAudioKeepsTheTextAndTheNames() async throws {
         let store = try makeStore()
@@ -2142,7 +2142,7 @@ extension ProcessingRegressionTests {
             "la piste, inchangée, passait pour changée faute de point de reprise")
     }
 
-    // MARK: D4-18 · seuls les choix propres au fichier lui sont inscrits
+    // MARK: Seuls les choix propres au fichier lui sont inscrits
 
     func testRediarizationFromTheMenuFollowsTheRecordingAndWritesNothing() async throws {
         let store = try makeStore()
@@ -2218,7 +2218,7 @@ extension ProcessingRegressionTests {
         XCTAssertEqual(received.map(\.numberOfSpeakers), [nil, nil])
     }
 
-    // MARK: D3-14 · un traitement du son interrompu ne laisse pas de fichier partiel
+    // MARK: Un traitement du son interrompu ne laisse pas de fichier partiel
 
     func testInterruptedEnhancementLeavesNoPartialFile() async throws {
         let store = try makeStore()
@@ -2248,7 +2248,7 @@ extension ProcessingRegressionTests {
         XCTAssertTrue(try XCTUnwrap(store.recording(id: id)?.normalizedAudioPath).hasSuffix("audio-16k.wav"))
     }
 
-    // MARK: G2-07, G2-01 · la détection de parole fait avancer la barre
+    // MARK: La détection de parole fait avancer la barre
 
     func testSpeechDetectionMovesTheBarBeforeTranscriptionStarts() async throws {
         let store = try makeStore()
@@ -2280,7 +2280,7 @@ extension ProcessingRegressionTests {
         XCTAssertEqual(transcribing, transcribing.sorted(), "la barre reculait au début de la transcription")
     }
 
-    // MARK: G2-06, G2-08, D3-07 · préparation, libération et reprise de la file
+    // MARK: Préparation, libération et reprise de la file
 
     func testPreparingTheEnginesLoadsBothModels() async throws {
         let store = try makeStore()

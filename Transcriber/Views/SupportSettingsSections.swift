@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import TranscriberCore
 
-/// Réglages ▸ Général ▸ Mises à jour (D8-09). L'inventaire des connexions renvoie à cette
+/// Réglages ▸ Général ▸ Mises à jour. L'inventaire des connexions renvoie à cette
 /// section sous ce nom (`NetworkDisclosure`, sortie « updates »).
 struct UpdatesSettingsSection: View {
 
@@ -65,7 +65,7 @@ struct UpdatesSettingsSection: View {
     }
 }
 
-/// Réglages ▸ Automatisation : commande `transcriber` et serveur MCP (D7-01, D7-02).
+/// Réglages ▸ Automatisation : commande `transcriber` et serveur MCP.
 ///
 /// Remplace l'ancienne section « Serveur MCP », dont le bouton copiait une commande que rien
 /// n'installait, avec un chemin d'espace de travail non cité.

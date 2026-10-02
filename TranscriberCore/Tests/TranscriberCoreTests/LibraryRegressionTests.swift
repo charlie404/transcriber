@@ -270,7 +270,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         return (id, workingCopy)
     }
 
-    // MARK: - D4-13, D5-04 · Supprimer l'audio garde l'original d'une capture
+    // MARK: - Supprimer l'audio garde l'original d'une capture
 
     func testDiscardingAudioKeepsTheOriginalOfARecordingMadeInTheApp() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -305,7 +305,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: userFile.path))
     }
 
-    // MARK: - D5-03, D8-03 · Rétention de l'audio
+    // MARK: - Rétention de l'audio
 
     func testRetentionLeavesARecordingBeingProcessedAlone() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -345,7 +345,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertNil(try store.recording(id: oldId)?.normalizedAudioPath)
     }
 
-    // MARK: - D5-07 · Supprimer un dossier
+    // MARK: - Supprimer un dossier
 
     func testDeletingAFolderKeepsItsSubfoldersAndMovesItsRecordingsUp() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -368,7 +368,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
             "un enregistrement du dossier supprimé rejoint le dossier parent, pas la racine")
     }
 
-    // MARK: - D5-20 · Nettoyage des orphelins
+    // MARK: - Nettoyage des orphelins
 
     func testOrphanCleanupKeepsTheRecordingsOfAVanishedFolder() throws {
         let database = try AppDatabase.inMemory()
@@ -398,7 +398,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertNil(segments.first?.speakerId)
     }
 
-    // MARK: - D5-17 · Suppression définitive
+    // MARK: - Suppression définitive
 
     func testDeletedTranscriptLeavesNoReadableWordInTheDatabaseFiles() throws {
         let workspace = try makeWorkspace()
@@ -488,7 +488,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(try store.search("passage3999").count, 1, "le reste de l'index répond toujours")
     }
 
-    // MARK: - D4-26, D11-16 · Chapitres
+    // MARK: - Chapitres
 
     private func insertTimeline(
         _ store: LibraryStore, duration: Double, segments: [(start: Double, end: Double, text: String)]
@@ -545,7 +545,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertLessThanOrEqual(cut, 480 * 0.6)
     }
 
-    // MARK: - D4-13 · L'original d'une capture ne part que sur demande explicite
+    // MARK: - L'original d'une capture ne part que sur demande explicite
 
     func testDiscardingAudioCanIncludeTheOriginalWhenAskedExplicitly() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -621,7 +621,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
             ).recordingIds.isEmpty)
     }
 
-    // MARK: - D5-07 · Ce qu'une suppression de dossier touche, et son annulation
+    // MARK: - Ce qu'une suppression de dossier touche, et son annulation
 
     func testFolderDeletionImpactCountsSubfoldersAndRecordings() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -671,7 +671,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(entries.map(\.depth), [0, 0, 1])
     }
 
-    // MARK: - D5-06 · Retirer une étiquette d'un seul fichier
+    // MARK: - Retirer une étiquette d'un seul fichier
 
     func testRemovingATagFromOneRecordingLeavesTheOthersTagged() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
@@ -690,7 +690,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(try store.tagMembership(of: [first]), [tag: .off, other: .on])
     }
 
-    // MARK: - D5-01 · « Transcrire » sur un lot épargne les fichiers terminés
+    // MARK: - « Transcrire » sur un lot épargne les fichiers terminés
 
     func testATranscriptionBatchSetsAsideFinishedRecordings() {
         var done = Recording(sourcePath: "/tmp/1.wav", title: "fait", status: .done)
@@ -719,7 +719,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(batch.alreadyTranscribed, [5])
     }
 
-    // MARK: - G2-05 · Observation du document
+    // MARK: - Observation du document
 
     /// La région observée est constante : un document ouvert avant la fin de son traitement
     /// doit voir arriver ses segments.
@@ -754,7 +754,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(delivered?.words.values.first?.map(\.text), ["arrivé"])
     }
 
-    // MARK: - D5-15 · Une bibliothèque qui ne s'ouvre pas dit pourquoi
+    // MARK: - Une bibliothèque qui ne s'ouvre pas dit pourquoi
 
     func testALibraryOnAMissingDiskNamesTheDisk() {
         let volume = "TranscriberAbsent-\(UUID().uuidString.prefix(6))"

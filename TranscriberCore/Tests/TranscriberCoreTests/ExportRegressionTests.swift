@@ -465,7 +465,7 @@ final class ExportRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - D7-08 · largeur des lignes de sous-titres
+    // MARK: - Largeur des lignes de sous-titres
 
     func testSrtLinesStayWithinTheChosenLengthWithTheSpeakerName() throws {
         var document = makeConversation(withWords: true)
@@ -527,7 +527,7 @@ final class ExportRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - D7-09 · style de paragraphe du PDF
+    // MARK: - Style de paragraphe du PDF
 
     func testPdfParagraphStyleKeepsItsThreeSpacings() {
         let style = PdfExporter.paragraphStyle(spacingBefore: 10, spacingAfter: 6)
@@ -545,7 +545,7 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertEqual(lineSpacing, 2)
     }
 
-    // MARK: - D7-17 · pied de page du PDF
+    // MARK: - Pied de page du PDF
 
     func testPdfFooterIsPrintedAtTheBottomOfThePage() throws {
         let data = try TranscriptExporter.render(makeConversation(), format: .pdf)
@@ -559,7 +559,7 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertLessThan(lowest, height / 8, "le pied de page doit se trouver en bas de page")
     }
 
-    // MARK: - D7-10 · date de l'enregistrement
+    // MARK: - Date de l'enregistrement
 
     func testMeetingMinutesAreDatedFromTheRecordingNotTheImport() throws {
         let document = makeConversation()
@@ -603,7 +603,7 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertNotNil(object["importedAt"])
     }
 
-    // MARK: - D11-25 · une seule langue dans l'en-tête
+    // MARK: - Une seule langue dans l'en-tête
 
     func testHeaderDateAndLanguageFollowTheExportLocale() throws {
         let document = makeConversation()
@@ -625,7 +625,7 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertTrue(DocxExporter.body(document, options: english).contains("French"))
     }
 
-    // MARK: - D7-11 · un paragraphe par tour de parole
+    // MARK: - Un paragraphe par tour de parole
 
     func testOneParagraphPerTurnJoinsConsecutiveSegmentsOfTheSameSpeaker() throws {
         let document = makeConversation()
@@ -704,7 +704,7 @@ final class ExportRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - D7-12 · export par lot et fichiers déjà présents
+    // MARK: - Export par lot et fichiers déjà présents
 
     func testBatchExportKeepsAForeignFileThatHasTheSameName() throws {
         let directory = makeDirectory()
@@ -739,7 +739,7 @@ final class ExportRegressionTests: XCTestCase {
         XCTAssertNotEqual(try String(contentsOf: urls[0], encoding: .utf8), "ancien")
     }
 
-    // MARK: - D7-15 · marqueurs importables par Premiere Pro
+    // MARK: - Marqueurs importables par Premiere Pro
 
     func testPremiereMarkersAreAFinalCut7SequenceWithOneMarkerPerSegment() throws {
         let document = makeConversation()
@@ -787,7 +787,7 @@ final class ExportRegressionTests: XCTestCase {
             try XMLDocument(xmlString: DocxExporter.body(document, options: .default)))
     }
 
-    // MARK: - D7-05 · gabarits de l'utilisateur
+    // MARK: - Gabarits de l'utilisateur
 
     private func makeWorkspaceWithTemplates(_ files: [String: Data]) throws -> Workspace {
         let workspace = Workspace(root: makeDirectory())
