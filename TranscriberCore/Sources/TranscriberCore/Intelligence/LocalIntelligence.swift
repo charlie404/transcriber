@@ -886,7 +886,8 @@ public enum IntelligencePrompts {
         guard !speakers.isEmpty else { return "" }
         let count = speakers.count == 1 ? "one speaker" : "\(speakers.count) speakers"
         return "The transcript has exactly \(count): \(speakers.joined(separator: ", ")). "
-            + "Never mention any other person as taking part."
+            + "Refer to each of them by this name every time, never as a speaker, a host or "
+            + "an anonymous person. Never mention any other person as taking part."
     }
 
     /// LLM-01 · Résumé de la transcription.

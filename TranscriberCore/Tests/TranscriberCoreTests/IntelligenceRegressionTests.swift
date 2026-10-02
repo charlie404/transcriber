@@ -725,6 +725,18 @@ final class IntelligenceRegressionTests: XCTestCase {
             "sans locuteurs connus, aucune liste n'est annoncée")
     }
 
+    /// Mesuré sur la bibliothèque de démonstration, trois locuteurs nommés : un résumé sur quatre
+    /// seulement les nommait tous ; les autres écrivaient « un anonyme », « un speaker » ou
+    /// aucun nom. Avec la consigne de reprendre chaque nom, quatre sur quatre.
+    func testTheSummaryPromptAsksToCallEachSpeakerByName() {
+        let request = IntelligencePrompts.summary(
+            transcript: "Claire: Bonjour.\nJulien: Merci.", maximumWords: 20, language: "fr",
+            speakers: ["Claire", "Julien"])
+
+        XCTAssertTrue(request.prompt.contains("Refer to each of them by this name every time"))
+        XCTAssertTrue(request.prompt.contains("never as a speaker, a host or an anonymous person"))
+    }
+
     func testTheSummaryLengthFollowsTheTranscriptLength() {
         XCTAssertEqual(IntelligencePrompts.summaryWordLimit(transcriptWords: 27), 20)
         XCTAssertEqual(IntelligencePrompts.summaryWordLimit(transcriptWords: 300), 100)
