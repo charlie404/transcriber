@@ -99,12 +99,17 @@ struct RecordingDetailView: View {
     /// Avant un déplacement de l'espace de travail : la saisie en cours est écrite, et une
     /// analyse ou une réponse en cours est arrêtée. Terminée pendant la copie, elle écrivait
     /// son résultat dans l'ancienne base, mise à la corbeille à la fin du déplacement, et
-    /// l'utilisateur la croyait enregistrée. Arrêtée, elle se relance une fois le déplacement
-    /// fini, la question restant dans son fil.
+    /// l'utilisateur la croyait enregistrée. Rien ne la relance : le panneau dit pourquoi elle
+    /// s'est arrêtée, et une question reste dans son fil, prête à être reposée.
     private func prepareForWorkspaceMove() {
         writePendingInput()
-        controller?.document?.stopAnalysis()
-        controller?.document?.stopAnswer()
+        guard let document = controller?.document else { return }
+        if document.analysisActivity != nil {
+            document.stopAnalysis()
+            document.analysisFailure = String(
+                localized: "Moving the workspace stopped this analysis. Run it again once the move is finished.")
+        }
+        document.stopAnswer()
     }
 
     /// Même écriture à la fin de l'application, note du coffre comprise, sur le fil principal.
@@ -846,18 +851,27 @@ struct PlaybackBar: View {
     @Binding var followPlayback: Bool
 
     var body: some View {
-        // Deux tailles : à la largeur minimale du volet, les deux horodatages à la
+        // Trois tailles : à la largeur minimale du volet, les deux horodatages à la
         // milliseconde et le sélecteur de vitesse débordaient, et la barre sortait du cadre.
+        // La plus petite sert quand la barre latérale et la liste sont toutes deux tirées à leur
+        // maximum dans une fenêtre minimale (volet d'environ 400 points) : la forme compacte y
+        // réclamait encore 410 points et rognait le bouton de suivi.
         ViewThatFits(in: .horizontal) {
-            bar(compact: false)
-            bar(compact: true)
+            bar(.full)
+            bar(.compact)
+            bar(.minimal)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
     }
 
-    private func bar(compact: Bool) -> some View {
-        HStack(spacing: compact ? 8 : 14) {
+    private enum Size {
+        case full, compact, minimal
+    }
+
+    private func bar(_ size: Size) -> some View {
+        let compact = size != .full
+        return HStack(spacing: size == .full ? 14 : size == .compact ? 8 : 6) {
             // 3 secondes, comme le menu Lecture et la pédale : « gobackward.3 » n'existe pas
             // dans SF Symbols, les deux boutons s'affichaient vides.
             Button {
@@ -886,17 +900,20 @@ struct PlaybackBar: View {
             .help("Skip Forward 3 Seconds (⌥⌘→)")
             .accessibilityLabel("Skip Forward 3 Seconds")
 
-            Text(TranscriptExporter.timecode(playback.currentTime, includeMilliseconds: !compact))
-                .monospacedDigit()
-                .font(.callout)
-                .accessibilityHidden(true)
+            // La forme minimale laisse l'instant au curseur, qui l'annonce à l'accessibilité.
+            if size != .minimal {
+                Text(TranscriptExporter.timecode(playback.currentTime, includeMilliseconds: !compact))
+                    .monospacedDigit()
+                    .font(.callout)
+                    .accessibilityHidden(true)
+            }
 
             Slider(
                 value: Binding(
                     get: { playback.currentTime },
                     set: { playback.seek(to: $0) }),
                 in: 0...max(playback.duration, 0.1))
-                .frame(minWidth: compact ? 60 : 100)
+                .frame(minWidth: size == .full ? 100 : size == .compact ? 60 : 40)
                 .accessibilityLabel("Playback position")
                 .accessibilityValue(TranscriptExporter.timecode(playback.currentTime, includeMilliseconds: false))
 

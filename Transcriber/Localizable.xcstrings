@@ -63962,6 +63962,59 @@
           }
         }
       }
+    },
+    "Moving the workspace stopped this analysis. Run it again once the move is finished.": {
+      "comment": "Analysis panel: an analysis (summary, meeting notes, title, translation) was stopped because the user started moving the workspace folder.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Verschieben des Arbeitsbereichs hat diese Analyse angehalten. Starte sie erneut, sobald das Verschieben abgeschlossen ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El traslado del espacio de trabajo ha detenido este análisis. Vuelve a lanzarlo cuando termine el traslado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le déplacement de l'espace de travail a arrêté cette analyse. Relancez-la une fois le déplacement terminé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo spostamento dello spazio di lavoro ha interrotto questa analisi. Riavviala al termine dello spostamento."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワークスペースの移動によってこの分析は停止しました。移動が終わったら、もう一度実行してください。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het verplaatsen van de werkruimte heeft deze analyse gestopt. Start haar opnieuw zodra het verplaatsen klaar is."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mudança do espaço de trabalho interrompeu esta análise. Execute-a de novo quando a mudança terminar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动工作区时停止了这次分析。移动完成后请重新运行。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

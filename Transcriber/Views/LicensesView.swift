@@ -10,7 +10,7 @@ enum LicensesWindow {
 ///
 /// Les licences MIT, BSD, zlib et Apache demandent que leur texte accompagne le binaire, et la
 /// LGPL de FFmpeg que l'on puisse lire la licence et trouver les sources. Les fichiers étaient
-/// dans le bundle, mais aucun écran ne les montrait : `Credits.rtf` renvoyait déjà à ce menu.
+/// dans le bundle, mais aucun écran ne les montrait. Le panneau « À propos » renvoie à ce menu.
 struct LicensesView: View {
 
     struct Notice: Identifiable, Hashable {

@@ -814,8 +814,8 @@ struct MultipleSelectionView: View {
 
             Divider()
 
-            // Deux rangées qui passent à la ligne plutôt que de rogner. Au plancher du volet,
-            // 520 points utiles, la première rangée d'une sélection mixte mesurait jusqu'à 880
+            // Deux rangées qui passent à la ligne plutôt que de rogner. Avec 520 points utiles,
+            // la première rangée d'une sélection mixte mesurait jusqu'à 880
             // points (portugais, deux boutons et deux menus) et la seconde 595 (français) :
             // les boutons tronqués ne se distinguaient plus.
             FlowLayout(spacing: 10, lineSpacing: 8) {

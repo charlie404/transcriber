@@ -115,7 +115,9 @@ final class DetailController {
         guard !processingNow, let recording else { return }
         document?.commitPendingEdit(undoManager: undoManager)
         let edits = model.manualEditSummary(of: recordingId)
-        if edits?.isEmpty == true {
+        // Sans transcription, rien n'est à perdre : une base muette ne fait demander que pour un
+        // fichier qui en a une.
+        if edits?.isEmpty == true || (edits == nil && !replacesTranscript) {
             model.enqueue(recording)
         } else {
             pendingReprocess = ReprocessWarning(kind: .reprocess, edits: edits)

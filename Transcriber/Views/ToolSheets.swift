@@ -389,7 +389,7 @@ struct TrackSelectionSheet: View {
         guard let id = recording.id else { return }
         controller.document?.commitPendingEdit(undoManager: controller.undoManager)
         let edits = model.manualEditSummary(of: id)
-        if edits?.isEmpty == true {
+        if edits?.isEmpty == true || (edits == nil && !controller.replacesTranscript) {
             apply()
         } else {
             warning = ReprocessWarning(kind: .applyTrack, edits: edits)

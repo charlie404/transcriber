@@ -38,8 +38,9 @@ extension AppModel {
         // Une capture qui démarre encore (le son du système attend ScreenCaptureKit) est
         // attendue, dix secondes au plus, pour être refermée comme les autres : quitter
         // pendant son démarrage laissait un fichier ouvert.
+        // Même attente pour une capture lancée depuis la fenêtre, encore en préparation.
         let deadline = ContinuousClock.now + .seconds(10)
-        while isMenuBarStarting, ContinuousClock.now < deadline {
+        while isMenuBarStarting || recorder.state == .preparing, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(100))
         }
         // Rien à proposer en fenêtre : l'application se ferme, et ce qui n'a pas pu être
