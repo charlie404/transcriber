@@ -237,6 +237,14 @@ que la fonction est inefficace. D'où la règle : après avoir ajouté ou modifi
 suivre sa valeur jusqu'au point d'usage réel, et écrire le test qui l'y observe (par exemple
 `testConfiguredThresholdReachesTheAutomaticNaming`).
 
+Règle symétrique : un réglage ne s'écrit que sur un geste de l'utilisateur, jamais à
+l'affichage d'un écran. Deux cas mesurés. Ouvrir Réglages ▸ Analyse retenait un autre modèle
+Ollama que celui réglé quand ce dernier manquait, et l'enregistrement de la configuration
+entière désactivait le service de l'auteur. Et SwiftUI rappelle au lancement le setter d'un
+`Binding` (`MenuBarExtra(isInserted:)`) avec la valeur déjà en place : l'assigner écrivait le
+réglage dans les préférences à chaque lancement. Un setter n'écrit donc que si la valeur
+change, et `Scripts/demo_launch.sh` signale toute préférence écrite pendant une séance.
+
 **La fenêtre du modèle de langue est partagée entre l'invite et la réponse.** Mesuré sur le
 modèle de macOS avec la même transcription allongée : une invite de 4 800 caractères rend un
 compte rendu complet de 5 400 caractères ; à 6 800, la réponse tombe à 32 caractères, tronquée
@@ -422,6 +430,69 @@ Sparkle n'est qu'un `binaryTarget` téléchargé, et ce téléchargement se bloq
 signature à part dans `Scripts/release.sh`. Sparkle, signé par la même équipe, se charge sous
 runtime durci sans `disable-library-validation`, que l'application ne demande plus.
 
+**Un `.inspector` imbriqué sous l'en-tête du volet de détail le faisait déborder.** Sa vue
+scindée AppKit imposait une largeur minimale que le volet n'avait pas à la taille par défaut de
+la fenêtre, et posait sur la forme d'onde une bande floue de la hauteur d'une barre d'outils.
+Le volet range désormais l'inspecteur lui-même (`InspectorLayout`, testé) : à côté du texte
+quand les deux tiennent, replié sinon, flottant par-dessus sur demande, toujours monté.
+
+**Un raccourci de menu avec ⌘ passe avant le champ de texte qui a le focus.** ⌘← et ⌘→
+reculaient et avançaient la lecture au lieu de déplacer le curseur en début et fin de ligne
+pendant une correction. Les raccourcis de lecture sont sur ⌥⌘← et ⌥⌘→, qu'aucun champ de texte
+n'utilise (`StandardKeyBinding.dict`). Avant d'ajouter un raccourci, le chercher dans ce fichier.
+
+**Les menus visent le volet au premier plan et ne lisent que des états de transition.** Les
+commandes de document passent par `focusedSceneValue` (`DetailController`) : lues sur la
+sélection de la bibliothèque, ⌘R dans la fenêtre d'un enregistrement retraitait celui
+sélectionné ailleurs. Et le corps d'un `Commands` est réévalué à chaque changement de ce qu'il
+lit : lire l'avancement d'un travail le réévaluait deux fois par seconde pendant un traitement,
+relecture du dossier des gabarits comprise. Les menus lisent un drapeau mis à jour aux seules
+transitions.
+
+**La confirmation avant de remplacer une transcription se décide sur le registre des
+corrections, jamais sur le statut.** Un retraitement en échec ou annulé garde la transcription
+corrigée avec le statut `failed` ou `cancelled`, et le clic suivant la remplaçait sans question.
+`ReprocessRules` décide pour le volet comme pour la bibliothèque ; une base qui ne répond pas
+fait demander, plutôt que retraiter un fichier dont on ne sait rien.
+
+**Une entrée d'annulation refusée puis réinscrite tombe dans la pile opposée.** `NSUndoManager`
+inscrit pendant un undo dans la pile de rétablissement : refuser un ⌘Z pendant un traitement en
+réinscrivant le jeton faisait sauter la correction au ⌘Z suivant. `DocumentModel.keepInHistory`
+inscrit un rebond qu'il rejoue au tour suivant, ce qui remet l'entrée dans sa pile d'origine.
+
+**Une opération longue qui commence par sauvegarder la base doit geler toutes les écritures
+jusqu'à sa fin.** Le déplacement de l'espace de travail copie la base hors du fil principal :
+une correction, une capture, un import, une analyse terminée ou un passage de la conservation
+pendant la copie partait dans l'ancien dossier, mis à la corbeille à la fin, sans un message.
+Les fenêtres sont voilées et désactivées, et chaque écrivain refuse ou s'arrête au niveau
+d'`AppModel`. Le voile ne couvre pas la barre des menus : Édition ▸ Annuler y reste actif, d'où
+les gardes dans le modèle et non dans les vues. Corollaire de méthode : un `onChange` SwiftUI
+s'exécute à la mise à jour suivante de la vue, donc après qu'une fonction `async` a lancé son
+travail ; `withObservationTracking` prévient avant l'affectation, dans la même pile d'appels
+(`WorkspaceMoveWatch`).
+
+**Une capture dure jusqu'à la fermeture de son fichier, pas jusqu'au clic sur Arrêter.** Un
+état « fermeture du fichier » qui ne comptait pas comme capture en cours laissait une relance
+de Sparkle ou un ⌘Q couper l'écriture, et une seconde capture démarrer sur le même micro
+(`isRecordingAnywhere`, `isMenuBarCaptureActive`). Un second `stop()` attend le premier, et
+l'import de l'enregistrement fait partie de l'arrêt (`RecordingModel.onFinished`) : laissé à
+l'appelant, il pouvait ne jamais se faire si l'application quittait entre les deux. Même
+famille à la fermeture : une tâche détachée lancée pendant `willTerminate` n'a pas le temps de
+finir, donc ce qui doit être écrit en quittant l'est sur le fil principal, et une seule fois
+par fichier (deux réécritures concurrentes d'une note renommée en laissent deux exemplaires).
+
+**Un changement de modèle passe par `JobQueue.replacePipeline`, et attend la fin du texte en
+direct.** Le fichier en cours garde ses moteurs, libérés à sa fin ; la file n'est plus
+reconstruite. Le texte en direct emprunte le moteur de transcription du pipeline : le libérer
+pendant une capture rechargeait les modèles en pleine prise de son, et pouvait arrêter le
+direct.
+
+**Ce qui démarre seul au lancement ne se déclare qu'après quelques secondes.** Un appel en
+cours (`MicrophoneActivityMonitor.startDelay`, 3 s) ou un dossier surveillé (trois relevés de
+taille à une seconde, puis l'import) ne sont pas encore visibles quand la fenêtre apparaît :
+une garde lue à ce moment, comme celle qui empêche l'accueil de s'ouvrir par-dessus une
+capture, ne les voit pas (`WelcomeLaunchDelay`).
+
 **Swift 6, concurrence stricte `complete`.** Les types traversant les frontières
 d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne l'est pas.
 
@@ -481,14 +552,19 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 335 cas.
-`CoreTests.swift` porte la couverture d'origine ; les non-régressions issues de l'audit
-vivent dans un fichier par domaine (`AudioRegressionTests`, `AutomationRegressionTests`,
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 930 cas au 2 octobre
+2026. `CoreTests.swift` porte la couverture d'origine ; les non-régressions vivent dans un
+fichier par domaine, ce qui évite qu'une correction de plus retombe dans un fichier de deux
+mille lignes : `AudioRegressionTests`, `AutomationRegressionTests` (CLI et serveur MCP),
 `ExportRegressionTests`, `LibraryRegressionTests`, `PipelineRegressionTests`,
-`SearchRegressionTests`, `SpeakerRegressionTests`, `PowerRegressionTests`,
-`RecoveryRegressionTests`, `IntelligenceRegressionTests`, `NetworkDisclosureTests`), ce qui
-évite qu'une correction de plus
-retombe dans un fichier de deux mille lignes. Les noms décrivent un comportement observable
+`SearchRegressionTests`, `SemanticSearchRegressionTests`, `SpeakerRegressionTests`,
+`LanguageRegressionTests`, `ModelsWorkspaceRegressionTests`, `StreamImportRegressionTests`,
+`PowerRegressionTests`, `RecoveryRegressionTests`, `IntelligenceRegressionTests`,
+`NetworkDisclosureTests`, et pour les règles que l'application tire du cœur
+`InterfaceRegressionTests` (volet de détail), `LibraryInterfaceRegressionTests`
+(bibliothèque), `AppShellRegressionTests` (coquille, file, appels) et
+`DistributionRegressionTests` (accueil, commande installée, signalement). L'application n'a pas
+de cible de tests : une logique testable de l'interface va dans le cœur avec son test. Les noms décrivent un comportement observable
 (`testKeepsTurnsWhenNoSpeechRecognized`). Une correction de bug arrive avec le test qui
 échouait avant elle.
 
