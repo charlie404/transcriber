@@ -162,25 +162,59 @@
 "export.meta.model" = "模型：%@";
 "export.meta.recordedOn" = "录制时间：%@";
 
+/* Intelligence/AnalysisEngine.swift */
+"analysis.engine.systemModel" = "macOS 语言模型";
+"analysis.engine.anthropic" = "Anthropic API";
+"analysis.engine.openAI" = "OpenAI API";
+"analysis.privacy.systemModel" = "macOS 语言模型在这台 Mac 上分析文字稿，不会向外发送任何内容。";
+"analysis.privacy.tool" = "%1$@ 分析文字稿：这台 Mac 上安装的工具会用你的账户把它发送给 %2$@。这些数据会离开你的 Mac。";
+"analysis.privacy.localService" = "%@ 在这台 Mac 上分析文字稿，数据不会离开你的 Mac。";
+"analysis.privacy.remoteHost" = "%1$@ 分析文字稿：文字稿会发送到 %2$@。这些数据会离开你的 Mac。";
+"analysis.badge.onMac" = "数据不会离开你的 Mac";
+"analysis.badge.leaves" = "分析内容发送至 %@";
+
+/* Intelligence/AnalysisRunner.swift */
+"analysis.coverage.relevant" = "基于与问题最接近的段落，占文字稿的 %lld%%。";
+"analysis.coverage.parts" = "基于文字稿的 %1$lld%%，分 %2$lld 部分读取。";
+"analysis.coverage.excerpt" = "基于摘录，占文字稿的 %lld%%：开头、结尾以及中间按固定间隔选取的段落。";
+"analysis.truncated" = "引擎在长度上限处截断了这条回答，内容可能不完整。";
+"analysis.language.unsupported" = "macOS 语言模型不支持这种语言（%@），结果可能不可靠。“设置”▸“分析”中的外部服务可能处理得更好。";
+"analysis.coverage.beginningAndEnd" = "基于摘录，占文字稿的 %lld%%：开头和结尾。";
+
+/* Intelligence/CommandLineIntelligence.swift */
+"intelligence.error.commandLimit" = "%@ 提示你的套餐已达到使用上限。请稍后重试。";
+"intelligence.error.commandModel" = "%1$@ 不接受模型“%2$@”。将模型留空即可使用工具中设置的模型。";
+"intelligence.error.commandOutdated" = "此版本的 %1$@ 不接受 Transcriber 需要的一个选项（%2$@）。请更新 %1$@ 后重试。";
+
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ 失败：%2$@";
 "intelligence.error.commandNotFound" = "本机未安装命令 %@";
-"intelligence.error.commandNotSignedIn" = "%@ 已安装，但没有登录任何账户。请在终端中运行一次，并用你的订阅登录。";
+"intelligence.error.commandNotSignedIn" = "%@ 已安装，但没有登录任何账户。请在终端中运行一次，并登录你的账户。";
 "intelligence.error.commandTimeout" = "%d 秒后仍无响应";
 "intelligence.error.externalDisabled" = "外部模型连接已关闭";
 "intelligence.error.invalidEndpoint" = "服务地址无效";
 "intelligence.error.noModelName" = "未指定模型名称";
 "intelligence.error.ollamaUnreachable" = "Ollama 在该地址没有响应。请启动后重试。";
-"intelligence.error.serviceResponse" = "服务返回：%@";
 "intelligence.error.unexpectedResponse" = "意外的响应格式";
 "intelligence.error.unreadableResponse" = "无法读取响应";
 "intelligence.provider.anthropic" = "Claude（Anthropic API 密钥）";
-"intelligence.provider.claudeSubscription" = "Claude Code（你的订阅）";
-"intelligence.provider.codexSubscription" = "Codex CLI（你的 ChatGPT 订阅）";
 "intelligence.provider.ollama" = "Ollama（在你的 Mac 或网络上）";
 "intelligence.provider.openAI" = "OpenAI（API 密钥）";
 "intelligence.warning.dataLeavesMac" = "文字稿内容将发送到 %@。这些数据会离开你的 Mac。";
 "intelligence.warning.staysOnMac" = "模型在你的 Mac 上运行，不会向外发送任何数据。";
+"intelligence.warning.subscriptionTerms" = "Transcriber 会运行你在这台 Mac 上安装的官方 %1$@ 工具，不做任何修改，使用你在其中登录的账户，且从不接触你的登录凭据。文字稿会按照该账户的条款和使用限额发送给 %2$@。这些数据会离开你的 Mac。";
+"intelligence.error.keyRefused" = "%@ 拒绝了 API 密钥。请在“设置”▸“分析”中检查。";
+"intelligence.error.ollamaUnknownModel" = "Ollama 中没有名为“%@”的模型。请在“设置”▸“分析”中下载，或选择已安装的模型。";
+"intelligence.error.unknownModel" = "%1$@ 无法识别模型“%2$@”。请在“设置”▸“分析”中检查名称。";
+"intelligence.error.rateLimited" = "%@ 目前正在限制请求（频率或配额限制）。请稍后重试。";
+"intelligence.error.serviceUnavailable" = "%1$@ 暂时不可用（错误 %2$lld）。请稍后重试。";
+"intelligence.error.serviceRejected" = "%1$@ 拒绝了请求：%2$@";
+"intelligence.error.serviceStatus" = "%1$@ 返回了错误 %2$lld。";
+"intelligence.error.offline" = "这台 Mac 没有连接到互联网，因此无法访问 %@。";
+"intelligence.error.timedOut" = "%@ 未能及时响应。请稍后重试。";
+"intelligence.error.unreachable" = "无法通过 %2$@ 访问 %1$@。请检查地址和网络连接。";
+"intelligence.provider.claudeCode" = "Claude Code（你的 Anthropic 账户）";
+"intelligence.provider.codexCLI" = "Codex CLI（你的 OpenAI 账户）";
 
 /* Intelligence/LocalIntelligence.swift */
 "intelligence.availability.available" = "系统语言模型已就绪。";
@@ -188,11 +222,21 @@
 "intelligence.availability.notEnabled" = "在“系统设置”中打开 Apple Intelligence 才能使用这些功能。";
 "intelligence.availability.unavailableOSVersion" = "这些功能需要更新版本的 macOS。";
 "intelligence.availability.unsupportedDevice" = "这台 Mac 不支持内置的语言模型。";
-"intelligence.warning.subscriptionTool" = "本机安装的 %@ 工具会以你的订阅登录，把转写内容发送给它的厂商。这些数据会离开你的 Mac。";
+"intelligence.error.tooLong" = "发送的文本超出了 macOS 语言模型一次能读取的长度";
+"intelligence.error.timeout" = "macOS 语言模型响应时间过长";
+"intelligence.error.busy" = "macOS 语言模型正忙，请稍后重试";
+"intelligence.error.unsupportedLanguage" = "macOS 语言模型不支持这段文本的语言";
+"intelligence.error.unsupportedLanguageNamed" = "macOS 语言模型不支持这种语言（%@）";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "无法确定这段录音的语言。";
 "search.semanticLanguageUnsupportedFor" = "语义搜索不支持 %@。";
+"search.semantic.empty.tooShort" = "请至少输入三个字符以按语义搜索。";
+"search.semantic.empty.nothingIndexed" = "还没有为按语义搜索建立索引的文字稿。";
+"search.semantic.empty.languageNotSupported" = "按语义搜索不支持这种语言（%1$@）。支持的语言：%2$@。";
+"search.semantic.empty.languageNotIndexed" = "没有这种语言（%@）的已索引文字稿。";
+"search.semantic.empty.noMeaningfulWords" = "请用几个有实际意义的词描述你要找的内容。";
+"search.semantic.empty.noCloseMatch" = "没有语义足够接近的段落。";
 
 /* Model/CoreModels.swift */
 "annotation.bookmark" = "书签";
@@ -286,6 +330,10 @@
 "error.segmentsFromSeveralRecordings" = "这些片段属于不同的录音";
 "error.segmentsNotContiguous" = "这些片段并不相邻";
 "error.segmentsHaveSeveralSpeakers" = "这些片段属于不同的说话人，请先重新指定";
+
+/* Support/NetworkDisclosure.swift */
+"network.trigger.analysis.v2" = "你在外部分析服务打开时生成摘要、会议纪要、提问或使用“根据上下文命名”（说话人名称）。";
+"network.trigger.subscription.v3" = "你在选择 Claude Code 或 Codex CLI 作为提供方时运行分析。本机上安装的该工具会使用其中登录的账户，把转写内容发送给其背后的公司。";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "无法读取音频：%@";

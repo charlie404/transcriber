@@ -162,25 +162,59 @@
 "export.meta.model" = "モデル：%@";
 "export.meta.recordedOn" = "録音日時：%@";
 
+/* Intelligence/AnalysisEngine.swift */
+"analysis.engine.systemModel" = "macOSの言語モデル";
+"analysis.engine.anthropic" = "Anthropic API";
+"analysis.engine.openAI" = "OpenAI API";
+"analysis.privacy.systemModel" = "macOSの言語モデルがこのMac上で文字起こしを分析します。データはどこにも送信されません。";
+"analysis.privacy.tool" = "%1$@が文字起こしを分析します。このMacにインストールされたツールが、あなたのアカウントで%2$@に送信します。このデータはMacの外に出ます。";
+"analysis.privacy.localService" = "%@がこのMac上で文字起こしを分析します。データはMacの外に出ません。";
+"analysis.privacy.remoteHost" = "%1$@が文字起こしを分析します。文字起こしは%2$@に送信されます。このデータはMacの外に出ます。";
+"analysis.badge.onMac" = "データはMacの外に出ません";
+"analysis.badge.leaves" = "分析内容は%@に送信されます";
+
+/* Intelligence/AnalysisRunner.swift */
+"analysis.coverage.relevant" = "質問に最も近い箇所（文字起こしの%lld%%）に基づいています。";
+"analysis.coverage.parts" = "文字起こしの%1$lld%%を%2$lld回に分けて読み、それに基づいています。";
+"analysis.coverage.excerpt" = "抜粋（文字起こしの%lld%%）に基づいています：冒頭、末尾、その間から一定間隔で取り出した箇所です。";
+"analysis.truncated" = "エンジンが長さの上限でこの回答を打ち切りました。内容が不完全な可能性があります。";
+"analysis.language.unsupported" = "macOSの言語モデルはこの言語（%@）に対応していないため、結果の信頼性が低い可能性があります。「設定 ▸ 分析」の外部サービスのほうが適している場合があります。";
+"analysis.coverage.beginningAndEnd" = "抜粋（文字起こしの%lld%%）に基づいています：冒頭と末尾です。";
+
+/* Intelligence/CommandLineIntelligence.swift */
+"intelligence.error.commandLimit" = "%@によると、プランの利用上限に達しました。しばらくしてからやり直してください。";
+"intelligence.error.commandModel" = "%1$@は「%2$@」というモデルを受け付けません。ツールで設定したモデルを使うには、モデル欄を空にしてください。";
+"intelligence.error.commandOutdated" = "このバージョンの%1$@は、Transcriberが必要とするオプションを受け付けません（%2$@）。%1$@をアップデートしてから、やり直してください。";
+
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@が失敗しました：%2$@";
 "intelligence.error.commandNotFound" = "コマンド%@はこのMacにインストールされていません";
-"intelligence.error.commandNotSignedIn" = "%@はインストールされていますが、アカウントにサインインしていません。ターミナルで一度実行し、サブスクリプションでサインインしてください。";
+"intelligence.error.commandNotSignedIn" = "%@はインストールされていますが、アカウントにサインインしていません。ターミナルで一度実行し、アカウントにサインインしてください。";
 "intelligence.error.commandTimeout" = "%d秒たっても応答がありません";
 "intelligence.error.externalDisabled" = "外部モデルへの接続がオフになっています";
 "intelligence.error.invalidEndpoint" = "サービスのアドレスが無効です";
 "intelligence.error.noModelName" = "モデル名が指定されていません";
 "intelligence.error.ollamaUnreachable" = "このアドレスではOllamaが応答しません。起動してからやり直してください。";
-"intelligence.error.serviceResponse" = "サービスの応答：%@";
 "intelligence.error.unexpectedResponse" = "応答の形式が想定と異なります";
 "intelligence.error.unreadableResponse" = "応答を読み取れません";
 "intelligence.provider.anthropic" = "Claude（Anthropic APIキー）";
-"intelligence.provider.claudeSubscription" = "Claude Code（あなたのサブスクリプション）";
-"intelligence.provider.codexSubscription" = "Codex CLI（あなたのChatGPTサブスクリプション）";
 "intelligence.provider.ollama" = "Ollama（お使いのMacまたはネットワーク上）";
 "intelligence.provider.openAI" = "OpenAI（APIキー）";
 "intelligence.warning.dataLeavesMac" = "文字起こしの内容が%@に送信されます。このデータはMacの外に出ます。";
 "intelligence.warning.staysOnMac" = "モデルはお使いのMac上で動作します。データはどこにも送信されません。";
+"intelligence.warning.subscriptionTerms" = "Transcriberは、あなたがこのMacにインストールした公式ツール%1$@を改変せずに、あなたがサインインしたアカウントで実行し、認証情報には一切触れません。文字起こしは、そのアカウントの規約と利用上限に従って%2$@に送信されます。このデータはMacの外に出ます。";
+"intelligence.error.keyRefused" = "%@がAPIキーを拒否しました。「設定 ▸ 分析」で確認してください。";
+"intelligence.error.ollamaUnknownModel" = "Ollamaに「%@」という名前のモデルはありません。「設定 ▸ 分析」でダウンロードするか、インストール済みのモデルを選んでください。";
+"intelligence.error.unknownModel" = "%1$@は「%2$@」というモデルを認識できません。「設定 ▸ 分析」で名前を確認してください。";
+"intelligence.error.rateLimited" = "%@は現在リクエストを制限しています（頻度または利用枠の上限）。しばらくしてからやり直してください。";
+"intelligence.error.serviceUnavailable" = "%1$@は現在利用できません（エラー %2$lld）。しばらくしてからやり直してください。";
+"intelligence.error.serviceRejected" = "%1$@がリクエストを拒否しました：%2$@";
+"intelligence.error.serviceStatus" = "%1$@からエラー %2$lld が返されました。";
+"intelligence.error.offline" = "このMacはインターネットに接続されていないため、%@に接続できません。";
+"intelligence.error.timedOut" = "%@が時間内に応答しませんでした。しばらくしてからやり直してください。";
+"intelligence.error.unreachable" = "%2$@で%1$@に接続できません。アドレスと接続を確認してください。";
+"intelligence.provider.claudeCode" = "Claude Code（あなたのAnthropicアカウント）";
+"intelligence.provider.codexCLI" = "Codex CLI（あなたのOpenAIアカウント）";
 
 /* Intelligence/LocalIntelligence.swift */
 "intelligence.availability.available" = "システム言語モデルの準備ができています。";
@@ -188,11 +222,21 @@
 "intelligence.availability.notEnabled" = "これらの機能を使うには、システム設定でApple Intelligenceをオンにしてください。";
 "intelligence.availability.unavailableOSVersion" = "これらの機能には、より新しいバージョンのmacOSが必要です。";
 "intelligence.availability.unsupportedDevice" = "このMacは内蔵の言語モデルに対応していません。";
-"intelligence.warning.subscriptionTool" = "このMacにインストールされたツール%@が、あなたのサブスクリプションでサインインした状態で、文字起こしの内容を提供元企業に送信します。このデータはMacの外に出ます。";
+"intelligence.error.tooLong" = "送信したテキストが、macOSの言語モデルが一度に読める長さを超えています";
+"intelligence.error.timeout" = "macOSの言語モデルの応答に時間がかかりすぎました";
+"intelligence.error.busy" = "macOSの言語モデルが処理中です。しばらくしてからやり直してください";
+"intelligence.error.unsupportedLanguage" = "macOSの言語モデルはこのテキストの言語に対応していません";
+"intelligence.error.unsupportedLanguageNamed" = "macOSの言語モデルはこの言語（%@）に対応していません";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "この録音の言語を判別できませんでした。";
 "search.semanticLanguageUnsupportedFor" = "意味検索は%@に対応していません。";
+"search.semantic.empty.tooShort" = "意味で検索するには3文字以上入力してください。";
+"search.semantic.empty.nothingIndexed" = "意味で検索できるようにインデックス化された文字起こしはまだありません。";
+"search.semantic.empty.languageNotSupported" = "意味検索はこの言語（%1$@）に対応していません。対応言語：%2$@。";
+"search.semantic.empty.languageNotIndexed" = "この言語（%@）でインデックス化された文字起こしはありません。";
+"search.semantic.empty.noMeaningfulWords" = "探している内容を、意味のある語をいくつか使って入力してください。";
+"search.semantic.empty.noCloseMatch" = "意味が十分に近い箇所はありません。";
 
 /* Model/CoreModels.swift */
 "annotation.bookmark" = "ブックマーク";
@@ -286,6 +330,10 @@
 "error.segmentsFromSeveralRecordings" = "セグメントがそれぞれ別の録音に属しています";
 "error.segmentsNotContiguous" = "セグメントが連続していません";
 "error.segmentsHaveSeveralSpeakers" = "セグメントの話者が異なります。先に再割り当てしてください";
+
+/* Support/NetworkDisclosure.swift */
+"network.trigger.analysis.v2" = "外部分析サービスをオンにした状態で、要約、議事録、質問、または「文脈から名前を付ける」（話者名）を実行したとき。";
+"network.trigger.subscription.v3" = "Claude CodeまたはCodex CLIを提供元に選んだ状態で分析を実行したとき。このMacにインストールされたそのツールが、サインインしているアカウントで、文字起こしを提供元企業に送信します。";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "音声を読み取れません：%@";

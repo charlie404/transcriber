@@ -402,6 +402,21 @@ public final class AppDatabase: Sendable {
                 columns: ["title", "notes"], watched: ["title", "notes"])
         }
 
+        // Lot C4 · Recherche par le sens fondée sur les termes de chaque passage.
+        //
+        // Chaque ligne garde le texte qu'elle décrit et la langue de ses termes : une
+        // correction, une scission, une fusion ou un retraitement se détectent alors par une
+        // simple comparaison en SQL, et seul le passage touché est recalculé. Les lignes
+        // écrites avant cette migration n'ont pas de termes : elles comptent comme à
+        // réindexer, ce qui est vrai, leur vecteur de phrase n'étant plus lu.
+        migrator.registerMigration("rel-c4-semanticTerms") { db in
+            try db.alter(table: "segmentEmbedding") { t in
+                t.add(column: "terms", .text)
+                t.add(column: "sourceText", .text)
+                t.add(column: "language", .text)
+            }
+        }
+
         return migrator
     }
 

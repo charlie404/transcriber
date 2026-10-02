@@ -128,7 +128,7 @@ public enum CitedMoments {
             .replacingOccurrences(of: "：", with: ":")
             .trimmingCharacters(in: .whitespaces)
         // Une plage cite deux instants : le premier suffit pour se placer.
-        let head = normalized.split(whereSeparator: { "-–—~".contains($0) }).first.map(String.init)
+        let head = normalized.split(whereSeparator: { "-\u{2013}\u{2014}~".contains($0) }).first.map(String.init)
         guard let candidate = head?.trimmingCharacters(in: .whitespaces), !candidate.isEmpty else {
             return nil
         }

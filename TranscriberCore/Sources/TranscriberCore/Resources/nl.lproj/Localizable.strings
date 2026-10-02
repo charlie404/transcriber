@@ -162,25 +162,59 @@
 "export.meta.model" = "Model: %@";
 "export.meta.recordedOn" = "Opgenomen op %@";
 
+/* Intelligence/AnalysisEngine.swift */
+"analysis.engine.systemModel" = "Taalmodel van macOS";
+"analysis.engine.anthropic" = "Anthropic-API";
+"analysis.engine.openAI" = "OpenAI-API";
+"analysis.privacy.systemModel" = "Het taalmodel van macOS analyseert het transcript op deze Mac. Er wordt niets verstuurd.";
+"analysis.privacy.tool" = "%1$@ analyseert het transcript: het op deze Mac geïnstalleerde hulpmiddel stuurt het met je account naar %2$@. Deze gegevens verlaten je Mac.";
+"analysis.privacy.localService" = "%@ analyseert het transcript op deze Mac. Niets verlaat je Mac.";
+"analysis.privacy.remoteHost" = "%1$@ analyseert het transcript: het wordt naar %2$@ verstuurd. Deze gegevens verlaten je Mac.";
+"analysis.badge.onMac" = "Geen gegevens verlaten je Mac";
+"analysis.badge.leaves" = "Analyse verstuurd naar %@";
+
+/* Intelligence/AnalysisRunner.swift */
+"analysis.coverage.relevant" = "Gebaseerd op de passages die het dichtst bij de vraag liggen, %lld%% van het transcript.";
+"analysis.coverage.parts" = "Gebaseerd op %1$lld%% van het transcript, gelezen in %2$lld delen.";
+"analysis.coverage.excerpt" = "Gebaseerd op een uittreksel, %lld%% van het transcript: het begin, het einde en daartussen op vaste afstanden genomen passages.";
+"analysis.truncated" = "De engine heeft dit antwoord bij de lengtegrens afgebroken: het kan onvolledig zijn.";
+"analysis.language.unsupported" = "Het taalmodel van macOS ondersteunt deze taal niet (%@): het resultaat kan onbetrouwbaar zijn. Een externe dienst, in Instellingen ▸ Analyse, kan deze taal beter verwerken.";
+"analysis.coverage.beginningAndEnd" = "Gebaseerd op een uittreksel, %lld%% van het transcript: het begin en het einde.";
+
+/* Intelligence/CommandLineIntelligence.swift */
+"intelligence.error.commandLimit" = "%@ meldt dat de gebruikslimiet van je abonnement is bereikt. Probeer het later opnieuw.";
+"intelligence.error.commandModel" = "%1$@ accepteert het model ‘%2$@’ niet. Laat het modelveld leeg om het model te gebruiken dat in het hulpmiddel is ingesteld.";
+"intelligence.error.commandOutdated" = "Deze versie van %1$@ accepteert een optie niet die Transcriber nodig heeft (%2$@). Werk %1$@ bij en probeer het opnieuw.";
+
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ is mislukt: %2$@";
 "intelligence.error.commandNotFound" = "de opdracht %@ is niet op deze Mac geïnstalleerd";
-"intelligence.error.commandNotSignedIn" = "%@ is geïnstalleerd, maar er is geen account aangemeld. Start het één keer in Terminal en meld je aan met je abonnement.";
+"intelligence.error.commandNotSignedIn" = "%@ is geïnstalleerd, maar er is geen account aangemeld. Start het één keer in Terminal en meld je aan met je account.";
 "intelligence.error.commandTimeout" = "geen antwoord na %d seconden";
 "intelligence.error.externalDisabled" = "de verbinding met een extern model is uitgeschakeld";
 "intelligence.error.invalidEndpoint" = "ongeldig adres van de dienst";
 "intelligence.error.noModelName" = "geen modelnaam opgegeven";
 "intelligence.error.ollamaUnreachable" = "Ollama antwoordt niet op dit adres. Start het en probeer opnieuw.";
-"intelligence.error.serviceResponse" = "antwoord van de dienst: %@";
 "intelligence.error.unexpectedResponse" = "onverwacht formaat van het antwoord";
 "intelligence.error.unreadableResponse" = "onleesbaar antwoord";
 "intelligence.provider.anthropic" = "Claude (Anthropic-API-sleutel)";
-"intelligence.provider.claudeSubscription" = "Claude Code (je abonnement)";
-"intelligence.provider.codexSubscription" = "Codex CLI (je ChatGPT-abonnement)";
 "intelligence.provider.ollama" = "Ollama (op je Mac of je netwerk)";
 "intelligence.provider.openAI" = "OpenAI (API-sleutel)";
 "intelligence.warning.dataLeavesMac" = "De inhoud van transcripten wordt naar %@ verstuurd. Deze gegevens verlaten je Mac.";
 "intelligence.warning.staysOnMac" = "Het model draait op je Mac. Er worden geen gegevens verstuurd.";
+"intelligence.warning.subscriptionTerms" = "Transcriber start het officiële hulpmiddel %1$@ dat je op deze Mac hebt geïnstalleerd, ongewijzigd en met het account waarmee je erin bent aangemeld, en verwerkt nooit je inloggegevens. Het transcript wordt naar %2$@ verstuurd volgens de voorwaarden en gebruikslimieten van dat account. Deze gegevens verlaten je Mac.";
+"intelligence.error.keyRefused" = "%@ heeft de API-sleutel geweigerd. Controleer hem in Instellingen ▸ Analyse.";
+"intelligence.error.ollamaUnknownModel" = "Ollama heeft geen model met de naam ‘%@’. Download het in Instellingen ▸ Analyse of kies een geïnstalleerd model.";
+"intelligence.error.unknownModel" = "%1$@ kent het model ‘%2$@’ niet. Controleer de naam in Instellingen ▸ Analyse.";
+"intelligence.error.rateLimited" = "%@ beperkt verzoeken op dit moment (limiet voor frequentie of quotum). Probeer het later opnieuw.";
+"intelligence.error.serviceUnavailable" = "%1$@ is momenteel niet beschikbaar (fout %2$lld). Probeer het later opnieuw.";
+"intelligence.error.serviceRejected" = "%1$@ heeft het verzoek geweigerd: %2$@";
+"intelligence.error.serviceStatus" = "%1$@ antwoordde met fout %2$lld.";
+"intelligence.error.offline" = "Deze Mac heeft geen internetverbinding, dus %@ is niet bereikbaar.";
+"intelligence.error.timedOut" = "%@ antwoordde niet op tijd. Probeer het zo opnieuw.";
+"intelligence.error.unreachable" = "%1$@ is niet bereikbaar op %2$@. Controleer het adres en de verbinding.";
+"intelligence.provider.claudeCode" = "Claude Code (je Anthropic-account)";
+"intelligence.provider.codexCLI" = "Codex CLI (je OpenAI-account)";
 
 /* Intelligence/LocalIntelligence.swift */
 "intelligence.availability.available" = "Het systeemtaalmodel is gereed.";
@@ -188,11 +222,21 @@
 "intelligence.availability.notEnabled" = "Schakel Apple Intelligence in via Systeeminstellingen om deze functies te gebruiken.";
 "intelligence.availability.unavailableOSVersion" = "Voor deze functies is een nieuwere versie van macOS vereist.";
 "intelligence.availability.unsupportedDevice" = "Deze Mac ondersteunt het ingebouwde taalmodel niet.";
-"intelligence.warning.subscriptionTool" = "Het op deze Mac geïnstalleerde hulpmiddel %@ stuurt transcriptie-inhoud naar de maker ervan, aangemeld met je abonnement. Deze gegevens verlaten je Mac.";
+"intelligence.error.tooLong" = "de verstuurde tekst is langer dan het taalmodel van macOS in één keer kan lezen";
+"intelligence.error.timeout" = "het taalmodel van macOS deed er te lang over om te antwoorden";
+"intelligence.error.busy" = "het taalmodel van macOS is bezet; probeer het zo opnieuw";
+"intelligence.error.unsupportedLanguage" = "het taalmodel van macOS ondersteunt de taal van deze tekst niet";
+"intelligence.error.unsupportedLanguageNamed" = "het taalmodel van macOS ondersteunt deze taal niet (%@)";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "De taal van deze opname kon niet worden bepaald.";
 "search.semanticLanguageUnsupportedFor" = "Semantisch zoeken ondersteunt %@ niet.";
+"search.semantic.empty.tooShort" = "Typ minstens drie tekens om op betekenis te zoeken.";
+"search.semantic.empty.nothingIndexed" = "Er is nog geen transcript geïndexeerd voor zoeken op betekenis.";
+"search.semantic.empty.languageNotSupported" = "Zoeken op betekenis ondersteunt deze taal niet (%1$@). Ondersteunde talen: %2$@.";
+"search.semantic.empty.languageNotIndexed" = "Geen geïndexeerd transcript is in deze taal (%@).";
+"search.semantic.empty.noMeaningfulWords" = "Beschrijf met een paar betekenisvolle woorden wat je zoekt.";
+"search.semantic.empty.noCloseMatch" = "Geen passage komt qua betekenis dicht genoeg in de buurt.";
 
 /* Model/CoreModels.swift */
 "annotation.bookmark" = "Bladwijzer";
@@ -286,6 +330,10 @@
 "error.segmentsFromSeveralRecordings" = "de segmenten horen bij verschillende opnamen";
 "error.segmentsNotContiguous" = "de segmenten volgen niet direct op elkaar";
 "error.segmentsHaveSeveralSpeakers" = "de segmenten horen bij verschillende sprekers; wijs ze eerst opnieuw toe";
+
+/* Support/NetworkDisclosure.swift */
+"network.trigger.analysis.v2" = "Je start een samenvatting, een vergaderverslag, een vraag of Benoem via context (namen van sprekers) terwijl de externe analysedienst is ingeschakeld.";
+"network.trigger.subscription.v3" = "Je start een analyse terwijl Claude Code of Codex CLI de gekozen aanbieder is. Dat hulpmiddel, geïnstalleerd op deze Mac, stuurt de transcriptie met het daarin aangemelde account naar het bedrijf erachter.";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Kan audio niet lezen: %@";

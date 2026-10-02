@@ -162,25 +162,59 @@
 "export.meta.model" = "Modelo: %@";
 "export.meta.recordedOn" = "Gravado em %@";
 
+/* Intelligence/AnalysisEngine.swift */
+"analysis.engine.systemModel" = "Modelo de linguagem do macOS";
+"analysis.engine.anthropic" = "API da Anthropic";
+"analysis.engine.openAI" = "API da OpenAI";
+"analysis.privacy.systemModel" = "O modelo de linguagem do macOS analisa a transcrição neste Mac. Nada é enviado para lugar algum.";
+"analysis.privacy.tool" = "%1$@ analisa a transcrição: a ferramenta instalada neste Mac a envia para %2$@ com a sua conta. Esses dados saem do seu Mac.";
+"analysis.privacy.localService" = "%@ analisa a transcrição neste Mac. Nada sai do seu Mac.";
+"analysis.privacy.remoteHost" = "%1$@ analisa a transcrição: ela é enviada para %2$@. Esses dados saem do seu Mac.";
+"analysis.badge.onMac" = "Nenhum dado sai do seu Mac";
+"analysis.badge.leaves" = "Análise enviada para %@";
+
+/* Intelligence/AnalysisRunner.swift */
+"analysis.coverage.relevant" = "Baseado nas passagens mais próximas da pergunta, %lld%% da transcrição.";
+"analysis.coverage.parts" = "Baseado em %1$lld%% da transcrição, lida em %2$lld partes.";
+"analysis.coverage.excerpt" = "Baseado em um trecho, %lld%% da transcrição: o início, o fim e passagens tiradas em intervalos regulares entre eles.";
+"analysis.truncated" = "O mecanismo interrompeu esta resposta no seu limite de tamanho: ela pode estar incompleta.";
+"analysis.language.unsupported" = "O modelo de linguagem do macOS não oferece suporte a este idioma (%@): o resultado pode não ser confiável. Um serviço externo, em Ajustes ▸ Análise, pode tratá-lo melhor.";
+"analysis.coverage.beginningAndEnd" = "Baseado em um trecho, %lld%% da transcrição: o início e o fim.";
+
+/* Intelligence/CommandLineIntelligence.swift */
+"intelligence.error.commandLimit" = "%@ informa que o limite de uso do seu plano foi atingido. Tente de novo mais tarde.";
+"intelligence.error.commandModel" = "%1$@ não aceita o modelo “%2$@”. Deixe o campo do modelo vazio para usar o definido na ferramenta.";
+"intelligence.error.commandOutdated" = "Esta versão do %1$@ não aceita uma opção de que o Transcriber precisa (%2$@). Atualize o %1$@ e tente de novo.";
+
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "falha de %1$@: %2$@";
 "intelligence.error.commandNotFound" = "o comando %@ não está instalado neste Mac";
-"intelligence.error.commandNotSignedIn" = "%@ está instalado, mas nenhuma conta está conectada. Execute-o uma vez no Terminal e entre com sua assinatura.";
+"intelligence.error.commandNotSignedIn" = "%@ está instalado, mas nenhuma conta está conectada. Execute-o uma vez no Terminal e entre com sua conta.";
 "intelligence.error.commandTimeout" = "sem resposta após %d segundos";
 "intelligence.error.externalDisabled" = "a conexão com um modelo externo está desativada";
 "intelligence.error.invalidEndpoint" = "endereço do serviço inválido";
 "intelligence.error.noModelName" = "nenhum nome de modelo informado";
 "intelligence.error.ollamaUnreachable" = "O Ollama não responde neste endereço. Inicie-o e tente de novo.";
-"intelligence.error.serviceResponse" = "resposta do serviço: %@";
 "intelligence.error.unexpectedResponse" = "formato de resposta inesperado";
 "intelligence.error.unreadableResponse" = "resposta ilegível";
 "intelligence.provider.anthropic" = "Claude (chave de API da Anthropic)";
-"intelligence.provider.claudeSubscription" = "Claude Code (sua assinatura)";
-"intelligence.provider.codexSubscription" = "Codex CLI (sua assinatura do ChatGPT)";
 "intelligence.provider.ollama" = "Ollama (no seu Mac ou na sua rede)";
 "intelligence.provider.openAI" = "OpenAI (chave de API)";
 "intelligence.warning.dataLeavesMac" = "O conteúdo das transcrições será enviado para %@. Esses dados saem do seu Mac.";
 "intelligence.warning.staysOnMac" = "O modelo é executado no seu Mac. Nenhum dado é enviado para lugar algum.";
+"intelligence.warning.subscriptionTerms" = "O Transcriber executa a ferramenta oficial %1$@ que você instalou neste Mac, sem modificá-la, com a conta em que você entrou nela, e nunca manipula suas credenciais. A transcrição é enviada para %2$@ conforme os termos e os limites de uso dessa conta. Esses dados saem do seu Mac.";
+"intelligence.error.keyRefused" = "%@ recusou a chave de API. Verifique-a em Ajustes ▸ Análise.";
+"intelligence.error.ollamaUnknownModel" = "O Ollama não tem nenhum modelo chamado “%@”. Baixe-o em Ajustes ▸ Análise ou escolha um instalado.";
+"intelligence.error.unknownModel" = "%1$@ não reconhece o modelo “%2$@”. Verifique o nome em Ajustes ▸ Análise.";
+"intelligence.error.rateLimited" = "%@ está limitando as solicitações no momento (limite de taxa ou de cota). Tente de novo mais tarde.";
+"intelligence.error.serviceUnavailable" = "%1$@ está indisponível no momento (erro %2$lld). Tente de novo mais tarde.";
+"intelligence.error.serviceRejected" = "%1$@ recusou a solicitação: %2$@";
+"intelligence.error.serviceStatus" = "%1$@ respondeu com o erro %2$lld.";
+"intelligence.error.offline" = "Este Mac não está conectado à internet, por isso não é possível acessar %@.";
+"intelligence.error.timedOut" = "%@ não respondeu a tempo. Tente de novo em instantes.";
+"intelligence.error.unreachable" = "Não é possível acessar %1$@ em %2$@. Verifique o endereço e a conexão.";
+"intelligence.provider.claudeCode" = "Claude Code (sua conta da Anthropic)";
+"intelligence.provider.codexCLI" = "Codex CLI (sua conta da OpenAI)";
 
 /* Intelligence/LocalIntelligence.swift */
 "intelligence.availability.available" = "O modelo de linguagem do sistema está pronto.";
@@ -188,11 +222,21 @@
 "intelligence.availability.notEnabled" = "Ative a Apple Intelligence nos Ajustes do Sistema para usar estes recursos.";
 "intelligence.availability.unavailableOSVersion" = "Estes recursos requerem uma versão mais recente do macOS.";
 "intelligence.availability.unsupportedDevice" = "Este Mac não é compatível com o modelo de linguagem integrado.";
-"intelligence.warning.subscriptionTool" = "A ferramenta %@ instalada neste Mac enviará o conteúdo das transcrições para o seu fabricante, conectada com a sua assinatura. Esses dados saem do seu Mac.";
+"intelligence.error.tooLong" = "o texto enviado é maior do que o modelo de linguagem do macOS consegue ler de uma vez";
+"intelligence.error.timeout" = "o modelo de linguagem do macOS demorou demais para responder";
+"intelligence.error.busy" = "o modelo de linguagem do macOS está ocupado; tente de novo em instantes";
+"intelligence.error.unsupportedLanguage" = "o modelo de linguagem do macOS não oferece suporte ao idioma deste texto";
+"intelligence.error.unsupportedLanguageNamed" = "o modelo de linguagem do macOS não oferece suporte a este idioma (%@)";
 
 /* Intelligence/SemanticIndex.swift */
 "search.semanticLanguageUndetermined" = "Não foi possível determinar o idioma desta gravação.";
 "search.semanticLanguageUnsupportedFor" = "A busca semântica não é compatível com %@.";
+"search.semantic.empty.tooShort" = "Digite pelo menos três caracteres para buscar por significado.";
+"search.semantic.empty.nothingIndexed" = "Nenhuma transcrição foi indexada ainda para a busca por significado.";
+"search.semantic.empty.languageNotSupported" = "A busca por significado não abrange este idioma (%1$@). Idiomas abrangidos: %2$@.";
+"search.semantic.empty.languageNotIndexed" = "Nenhuma transcrição indexada está neste idioma (%@).";
+"search.semantic.empty.noMeaningfulWords" = "Descreva o que você procura com algumas palavras significativas.";
+"search.semantic.empty.noCloseMatch" = "Nenhuma passagem tem significado próximo o bastante.";
 
 /* Model/CoreModels.swift */
 "annotation.bookmark" = "Favorito";
@@ -286,6 +330,10 @@
 "error.segmentsFromSeveralRecordings" = "os segmentos pertencem a gravações diferentes";
 "error.segmentsNotContiguous" = "os segmentos não são consecutivos";
 "error.segmentsHaveSeveralSpeakers" = "os segmentos pertencem a falantes diferentes; reatribua-os primeiro";
+
+/* Support/NetworkDisclosure.swift */
+"network.trigger.analysis.v2" = "Você gera um resumo ou uma ata de reunião, faz uma pergunta ou usa Nomear pelo Contexto (nomes dos falantes) com o serviço de análise externo ativado.";
+"network.trigger.subscription.v3" = "Você executa uma análise com o Claude Code ou o Codex CLI como provedor escolhido. Essa ferramenta, instalada neste Mac, envia a transcrição para a empresa responsável por ela, com a conta conectada nela.";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Não é possível ler o áudio: %@";

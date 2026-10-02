@@ -67,6 +67,15 @@ public struct LocalIntelligence: Sendable {
         public var isEmpty: Bool {
             summary.isEmpty && decisions.isEmpty && actions.isEmpty && questions.isEmpty
         }
+
+        /// Vrai quand au moins une décision, une action ou une question a été relevée.
+        ///
+        /// Distinct de `isEmpty` : un entretien rend souvent une synthèse seule, sans rien à
+        /// lister. Le panneau qui ne montrait que les listes restait alors vide, sans un mot,
+        /// et la fonction passait pour cassée.
+        public var hasItems: Bool {
+            !decisions.isEmpty || !actions.isEmpty || !questions.isEmpty
+        }
     }
 
     public struct TitleSuggestion: Sendable, Hashable, Codable {
@@ -131,45 +140,46 @@ public struct LocalIntelligence: Sendable {
         public static let history = 2000
     }
 
+    /// Exécuteur limité au modèle de macOS : ces fonctions sont celles de la ligne de
+    /// commande, qui n'emploie que lui. Elles suivent les mêmes règles que l'interface
+    /// (lecture par tranches, garde contre la recopie, budgets mesurés) parce qu'elles passent
+    /// par le même code.
+    private var runner: AnalysisRunner { .systemModel }
+
     /// LLM-01 · Résumé de la transcription.
     ///
     /// `language` permet d'imposer la langue de rédaction ; par défaut, c'est celle détectée
-    /// ou choisie pour l'enregistrement, jamais celle de l'interface.
+    /// ou choisie pour l'enregistrement, jamais celle de l'interface. Une transcription trop
+    /// longue pour la fenêtre du modèle est résumée tranche par tranche.
     public func summarize(
         _ document: TranscriptDocument, maximumWords: Int = 180, language: String? = nil
     ) async throws -> String {
-        try await respond(
-            IntelligencePrompts.summary(
-                transcript: transcriptText(document, limit: Budget.summary),
-                maximumWords: maximumWords,
-                language: language ?? document.recording.language))
+        try await runner.summarize(document, maximumWords: maximumWords, language: language).value
     }
 
     /// LLM-02 · Décisions, actions et questions en suspens.
     public func digest(_ document: TranscriptDocument, language: String? = nil) async throws
         -> MeetingDigest
     {
-        let transcript = transcriptText(
-            document, limit: Budget.digest, includeTimecodes: true)
-        let answer = try await respondWithoutQuoting(
-            IntelligencePrompts.digest(
-                transcript: transcript,
-                language: language ?? document.recording.language),
-            transcript: transcript)
-        return Self.parseDigest(answer)
+        try await runner.digest(document, language: language).value
     }
 
     /// LLM-03 · Titre et mots clés.
     public func titleAndKeywords(_ document: TranscriptDocument, language: String? = nil)
         async throws -> TitleSuggestion
     {
-        let answer = try await respond(
-            IntelligencePrompts.titleAndKeywords(
-                transcript: transcriptText(document, limit: Budget.title),
-                language: language ?? document.recording.language))
+        try await runner.titleAndKeywords(document, language: language).value
+    }
 
-        var title = document.recording.title
+    /// Lit la réponse « TITLE: … / KEYWORDS: … ».
+    ///
+    /// Le titre perd ses guillemets et son point final, que le modèle ajoute volontiers, et
+    /// reste sous 80 caractères ; les mots clés sont dédoublonnés sans tenir compte de la
+    /// casse, huit au plus.
+    static func parseTitleSuggestion(_ answer: String, fallbackTitle: String) -> TitleSuggestion {
+        var title = fallbackTitle
         var keywords: [String] = []
+        let wrapping = CharacterSet(charactersIn: "\"'“”«»‘’*").union(.whitespaces)
         for line in answer.components(separatedBy: .newlines) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             let upper = trimmed.uppercased()
@@ -179,15 +189,21 @@ public struct LocalIntelligence: Sendable {
                 afterAnyOf: [IntelligencePrompts.titlePrefix, "TITRE:"], in: trimmed,
                 uppercased: upper)
             {
-                title = value
+                var cleaned = value.trimmingCharacters(in: wrapping)
+                if cleaned.hasSuffix("."), !cleaned.hasSuffix("..") { cleaned.removeLast() }
+                cleaned = cleaned.trimmingCharacters(in: wrapping)
+                if !cleaned.isEmpty { title = String(cleaned.prefix(80)) }
             } else if let value = Self.value(
                 afterAnyOf: [IntelligencePrompts.keywordsPrefix, "MOTS:"], in: trimmed,
                 uppercased: upper)
             {
+                var seen = Set<String>()
+                let trailing = wrapping.union(CharacterSet(charactersIn: ".。"))
                 keywords = value
                     .components(separatedBy: Self.keywordSeparators)
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
+                    .map { $0.trimmingCharacters(in: trailing) }
+                    .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+                keywords = Array(keywords.prefix(8))
             }
         }
         return TitleSuggestion(title: title, keywords: keywords)
@@ -214,14 +230,9 @@ public struct LocalIntelligence: Sendable {
         question: String, in document: TranscriptDocument, history: [ChatMessage] = [],
         language: String? = nil
     ) async throws -> String {
-        let recalled = Self.recalled(history, limit: Budget.history)
-        let transcript = transcriptText(
-            document, limit: Budget.answer - recalled.count, includeTimecodes: true)
-        return try await respondWithoutQuoting(
-            IntelligencePrompts.answer(
-                question: question, transcript: transcript, history: recalled,
-                language: language ?? Self.answerLanguage(for: question, in: document)),
-            transcript: transcript)
+        try await runner.answer(
+            question: question, in: document, history: history, language: language
+        ).value
     }
 
     /// Les derniers tours d'un échange, mis en forme pour l'invite.
@@ -263,51 +274,34 @@ public struct LocalIntelligence: Sendable {
 
     /// Noms des locuteurs déduits de ce qui se dit dans la transcription.
     ///
-    /// La liste rendue ne contient que des propositions défendables : un nom qui n'apparaît
-    /// pas dans le texte est écarté, et une liste de participants, si elle est fournie, fait
-    /// autorité. L'appelant décide ensuite lesquelles appliquer.
+    /// La liste rendue ne contient que des propositions défendables (voir
+    /// `SpeakerNameInference.proposals`). L'appelant décide ensuite lesquelles appliquer.
     public func identifySpeakerNames(
         _ document: TranscriptDocument, candidates: [String] = []
     ) async throws -> [SpeakerNameInference.Proposal] {
-        let labels = SpeakerNameInference.labels(for: document)
-        guard !labels.isEmpty else { return [] }
-        let transcript = SpeakerNameInference.transcript(
-            document, labels: labels, limit: Budget.speakerNames)
-        let answer = try await respond(
-            IntelligencePrompts.speakerNames(
-                transcript: transcript, labels: labels.map(\.label), candidates: candidates))
-        let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
-        return SpeakerNameInference.proposals(
-            from: parsed, labels: labels, transcript: transcript, candidates: candidates)
+        try await runner.identifySpeakerNames(document, candidates: candidates).value
     }
 
-    /// ASR-10 · Traduction de la transcription, sur l'appareil.
+    /// ASR-10 · Traduction d'un texte court, sur l'appareil. Une transcription entière passe
+    /// par `AnalysisRunner.translate`, qui la découpe en lots qui tiennent dans la fenêtre.
     public func translate(_ text: String, to languageCode: String) async throws -> String {
-        try await respond(IntelligencePrompts.translation(of: text, toLanguageCode: languageCode))
+        try await Self.respondWithSystemModel(
+            IntelligencePrompts.translation(of: text, toLanguageCode: languageCode))
+    }
+
+    /// Vrai quand le modèle de macOS revendique cette langue, faux sinon, nil quand on ne peut
+    /// pas le savoir (modèle absent, système trop ancien).
+    public static func supportsLanguage(_ code: String) -> Bool? {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            guard availability.isAvailable else { return nil }
+            return model.supportsLocale(Locale(identifier: code))
+        }
+        #endif
+        return nil
     }
 
     // MARK: - Exécution
-
-    /// Un second essai quand le modèle a recopié la transcription au lieu de répondre.
-    ///
-    /// Mesuré sur le modèle de macOS, la même question française posée quatre fois : deux
-    /// réponses reprenaient la transcription ligne à ligne, cinq mille caractères en trente
-    /// secondes, là où une vraie réponse en fait cent à six cents. Renforcer l'invite ramène
-    /// le défaut à une fois sur quatre sans le supprimer : le tirage change à chaque appel,
-    /// et c'est ce qui rend le second essai efficace. Afficher la transcription en guise de
-    /// réponse, lui, ne se distingue pas d'une panne, et l'utilisateur n'a aucun moyen de
-    /// savoir qu'un simple nouvel essai aurait suffi.
-    ///
-    /// Deux essais au plus : la coupure vaut mieux que l'attente indéfinie, et si le second
-    /// recopie aussi, la réponse rendue reste celle du premier, faute de mieux.
-    private func respondWithoutQuoting(
-        _ request: IntelligencePrompts.Request, transcript: String
-    ) async throws -> String {
-        let first = try await respond(request)
-        guard Self.quotesTheTranscript(first, transcript: transcript) else { return first }
-        let second = try await respond(request)
-        return Self.quotesTheTranscript(second, transcript: transcript) ? first : second
-    }
 
     /// Longueur minimale d'une ligne prise en compte dans la comparaison, et longueur à partir
     /// de laquelle une réponse peut être une recopie.
@@ -319,49 +313,175 @@ public struct LocalIntelligence: Sendable {
     private static let quotingAnswerFloor = 400
 
     /// Une réponse faite pour moitié de lignes reprises telles quelles de la transcription.
+    ///
+    /// Les lignes sont comparées sans leur puce ni leur horodatage : une recopie mise en liste
+    /// (« - Mickael : … »), ou débarrassée de ses instants, reste une recopie, et la comparer
+    /// ligne pour ligne la laissait passer pour une réponse.
     public static func quotesTheTranscript(_ answer: String, transcript: String) -> Bool {
         guard answer.count >= quotingAnswerFloor else { return false }
         let source = Set(
             transcript.components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .map(comparableLine)
                 .filter { $0.count >= quotedLineFloor })
         guard !source.isEmpty else { return false }
         var copied = 0
         for line in answer.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard trimmed.count >= quotedLineFloor, source.contains(trimmed) else { continue }
-            copied += trimmed.count
+            let comparable = comparableLine(line)
+            guard comparable.count >= quotedLineFloor, source.contains(comparable) else { continue }
+            copied += line.trimmingCharacters(in: .whitespaces).count
         }
         return copied * 2 > answer.count
     }
 
-    private func respond(_ request: IntelligencePrompts.Request) async throws -> String {
-        try await respond(instructions: request.instructions, prompt: request.prompt)
+    /// Ligne débarrassée de sa puce, de sa numérotation et de son horodatage de tête.
+    static func comparableLine(_ line: String) -> String {
+        var value = Substring(line.trimmingCharacters(in: .whitespaces))
+        while true {
+            let before = value
+            if let first = value.first, bulletPrefixes.contains(first) || spacedBulletPrefixes.contains(first) {
+                value = value.dropFirst()
+            } else if let dot = value.firstIndex(where: { $0 == "." || $0 == ")" }),
+                dot > value.startIndex, value[value.startIndex..<dot].allSatisfy(\.isNumber),
+                value.distance(from: value.startIndex, to: dot) <= 3
+            {
+                value = value[value.index(after: dot)...]
+            } else if value.first == "[" || value.first == "【" || value.first == "［",
+                let close = value.firstIndex(where: { $0 == "]" || $0 == "】" || $0 == "］" }),
+                CitedMoments.parseTimecode(String(value[value.index(after: value.startIndex)..<close]))
+                    != nil
+            {
+                value = value[value.index(after: close)...]
+            }
+            value = value.drop(while: \.isWhitespace)
+            if value == before { break }
+        }
+        return String(value)
     }
 
-    private func respond(instructions: String, prompt: String) async throws -> String {
+    static func respondWithSystemModel(_ request: IntelligencePrompts.Request) async throws
+        -> String
+    {
+        try await respondWithSystemModel(instructions: request.instructions, prompt: request.prompt)
+    }
+
+    static func respondWithSystemModel(instructions: String, prompt: String) async throws
+        -> String
+    {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
-            guard Self.availability.isAvailable else {
-                throw TranscriberError.modelUnavailable(Self.availability.explanation)
+            guard availability.isAvailable else {
+                throw TranscriberError.modelUnavailable(availability.explanation)
             }
-            let session = LanguageModelSession(model: Self.model, instructions: instructions)
+            let session = LanguageModelSession(model: model, instructions: instructions)
             do {
                 let response = try await session.respond(to: prompt)
                 return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            } catch let error as LanguageModelSession.GenerationError {
-                // Un refus du garde-fou n'est pas une panne du moteur : le message brut du
-                // système, en anglais et sans sujet (« Detected content likely to be unsafe »),
-                // laissait croire à un défaut de l'application sur un fichier parfaitement
-                // ordinaire.
-                if case .guardrailViolation = error { throw TranscriberError.contentRefused }
-                throw TranscriberError.engineFailure(error.localizedDescription)
             } catch {
-                throw TranscriberError.engineFailure(error.localizedDescription)
+                throw analysisError(from: error)
             }
         }
         #endif
-        throw TranscriberError.modelUnavailable(Self.availability.explanation)
+        throw TranscriberError.modelUnavailable(availability.explanation)
+    }
+
+    /// Traduit une erreur du modèle de macOS en ce que l'utilisateur doit lire.
+    ///
+    /// Un refus du garde-fou n'est pas une panne du moteur : le message brut du système, en
+    /// anglais et sans sujet (« Detected content likely to be unsafe »), laissait croire à un
+    /// défaut de l'application sur un fichier parfaitement ordinaire. Depuis macOS 27, le
+    /// système lève `LanguageModelError` et non plus `GenerationError` (constaté sur ce Mac :
+    /// le dépassement de fenêtre a pour type `LanguageModelError`, et `is GenerationError`
+    /// vaut faux) ; seul l'ancien type était reconnu, si bien qu'un refus s'affichait de
+    /// nouveau comme « Échec du moteur » suivi du message anglais. Les deux sont lus.
+    /// Une tâche annulée rend `CancellationError`, pas une panne.
+    static func analysisError(from error: Error) -> Error {
+        if error is CancellationError || Task.isCancelled { return CancellationError() }
+        if error is TranscriberError { return error }
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, *), let modelError = error as? LanguageModelError {
+            return converted(modelError)
+        }
+        if #available(macOS 26.0, *) {
+            if let generationError = error as? LanguageModelSession.GenerationError {
+                return converted(generationError)
+            }
+        }
+        #endif
+        return TranscriberError.engineFailure(error.localizedDescription)
+    }
+
+    #if canImport(FoundationModels)
+    @available(macOS 27.0, *)
+    private static func converted(_ error: LanguageModelError) -> Error {
+        switch error {
+        case .guardrailViolation, .refusal:
+            return TranscriberError.contentRefused
+        case .contextSizeExceeded:
+            return TranscriberError.engineFailure(tooLongMessage)
+        case .unsupportedLanguageOrLocale(let detail):
+            return TranscriberError.engineFailure(
+                unsupportedLanguageMessage(detail.languageCode.identifier))
+        case .timeout:
+            return TranscriberError.engineFailure(timeoutMessage)
+        case .rateLimited:
+            return TranscriberError.engineFailure(busyMessage)
+        default:
+            return TranscriberError.engineFailure(error.localizedDescription)
+        }
+    }
+
+    /// Le type de macOS 26, encore levé quand le système l'emploie : la fonction est marquée
+    /// pour macOS 26, où il n'est pas déprécié.
+    @available(macOS 26.0, *)
+    private static func converted(_ error: LanguageModelSession.GenerationError) -> Error {
+        switch error {
+        case .guardrailViolation, .refusal:
+            return TranscriberError.contentRefused
+        case .exceededContextWindowSize:
+            return TranscriberError.engineFailure(tooLongMessage)
+        case .unsupportedLanguageOrLocale:
+            return TranscriberError.engineFailure(unsupportedLanguageMessage(nil))
+        case .rateLimited, .concurrentRequests:
+            return TranscriberError.engineFailure(busyMessage)
+        case .assetsUnavailable:
+            return TranscriberError.modelUnavailable(Availability.modelNotReady.explanation)
+        default:
+            return TranscriberError.engineFailure(error.localizedDescription)
+        }
+    }
+    #endif
+
+    private static var tooLongMessage: String {
+        NSLocalizedString(
+            "intelligence.error.tooLong", bundle: .module,
+            value: "the text sent is longer than the macOS language model can read at once",
+            comment: "")
+    }
+
+    private static var timeoutMessage: String {
+        NSLocalizedString(
+            "intelligence.error.timeout", bundle: .module,
+            value: "the macOS language model took too long to answer", comment: "")
+    }
+
+    private static var busyMessage: String {
+        NSLocalizedString(
+            "intelligence.error.busy", bundle: .module,
+            value: "the macOS language model is busy; try again in a moment", comment: "")
+    }
+
+    private static func unsupportedLanguageMessage(_ code: String?) -> String {
+        guard let code, !code.isEmpty else {
+            return NSLocalizedString(
+                "intelligence.error.unsupportedLanguage", bundle: .module,
+                value: "the macOS language model does not support the language of this text",
+                comment: "")
+        }
+        return String(
+            format: NSLocalizedString(
+                "intelligence.error.unsupportedLanguageNamed", bundle: .module,
+                value: "the macOS language model does not support %@", comment: ""),
+            LanguageDetector.displayName(for: code))
     }
 
     /// Le modèle du système, réglé pour transformer un contenu que l'utilisateur possède déjà.
@@ -378,7 +498,7 @@ public struct LocalIntelligence: Sendable {
     /// aboutissent. Le garde-fou reste actif pour le reste, d'où le refus toujours traité.
     #if canImport(FoundationModels)
     @available(macOS 26.0, *)
-    private static var model: SystemLanguageModel {
+    static var model: SystemLanguageModel {
         SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
     }
     #endif
@@ -388,66 +508,7 @@ public struct LocalIntelligence: Sendable {
     public func transcriptText(
         _ document: TranscriptDocument, limit: Int = 12000, includeTimecodes: Bool = false
     ) -> String {
-        var lines: [String] = []
-        for segment in document.segments {
-            let speaker = document.speaker(id: segment.speakerId)?.resolvedName ?? "?"
-            // L'horodatage permet au modèle de citer un instant, donc à la réponse de devenir
-            // cliquable. Sans lui, aucune citation n'est possible.
-            if includeTimecodes {
-                lines.append("[\(Self.timecode(segment.start))] \(speaker): \(segment.text)")
-            } else {
-                lines.append("\(speaker): \(segment.text)")
-            }
-        }
-
-
-        let joined = lines.joined(separator: "\n")
-        guard joined.count > limit else { return joined }
-
-        // Le budget est exprimé en caractères, pas en nombre de lignes : une transcription
-        // de trois heures et une d'une minute doivent produire la même taille d'invite.
-        let headBudget = limit / 4
-        let tailBudget = limit / 4
-        let middleBudget = limit - headBudget - tailBudget
-
-        var head: [String] = []
-        var headLength = 0
-        for line in lines {
-            if headLength + line.count > headBudget { break }
-            head.append(line)
-            headLength += line.count + 1
-        }
-
-        var tail: [String] = []
-        var tailLength = 0
-        for line in lines.reversed() {
-            if tailLength + line.count > tailBudget { break }
-            tail.insert(line, at: 0)
-            tailLength += line.count + 1
-        }
-
-        let middle = Array(lines.dropFirst(head.count).dropLast(tail.count))
-        var sampled: [String] = []
-        if !middle.isEmpty {
-            // Un pas régulier donne un aperçu représentatif de tout le déroulé.
-            let averageLength = max(1, middle.reduce(0) { $0 + $1.count + 1 } / middle.count)
-            let wanted = max(1, middleBudget / averageLength)
-            let step = max(1, middle.count / wanted)
-            var length = 0
-            for index in stride(from: 0, to: middle.count, by: step) {
-                let line = middle[index]
-                if length + line.count > middleBudget { break }
-                sampled.append(line)
-                length += line.count + 1
-            }
-        }
-
-        var condensed = head
-        if !sampled.isEmpty || !middle.isEmpty { condensed.append("[…]") }
-        condensed.append(contentsOf: sampled)
-        if !middle.isEmpty { condensed.append("[…]") }
-        condensed.append(contentsOf: tail)
-        return condensed.joined(separator: "\n")
+        TranscriptLines(document, timecodes: includeTimecodes).condensed(limit: limit).text
     }
 
     /// Habillage toléré autour d'un marqueur de section : deux-points, dièses de titre
@@ -477,16 +538,98 @@ public struct LocalIntelligence: Sendable {
     /// sa variante pleine chasse.
     private static let keywordSeparators = CharacterSet(charactersIn: ",;、，；")
 
-    /// Marqueurs de section reconnus, anciens marqueurs français compris.
-    private static let sectionMarkers: [String: String] = [
-        IntelligencePrompts.summaryMarker: "resume",
-        "RESUME": "resume",
-        "RÉSUMÉ": "resume",
-        IntelligencePrompts.decisionsMarker: "decisions",
-        "DÉCISIONS": "decisions",
-        IntelligencePrompts.actionsMarker: "actions",
-        IntelligencePrompts.questionsMarker: "questions",
+    /// Marqueurs de section reconnus : ceux de l'invite, les anciens marqueurs français, et
+    /// leurs traductions dans les langues de l'application.
+    ///
+    /// L'invite exige les marqueurs anglais, mais le modèle de macOS les traduit parfois quand
+    /// il rédige dans une autre langue (mesuré : « SOMMAIRE »), et la section entière était
+    /// alors perdue, ses lignes rangées dans la précédente.
+    private static let sectionMarkers: [String: String] = {
+        var markers: [String: String] = [:]
+        let names: [(String, [String])] = [
+            (
+                "resume",
+                [
+                    IntelligencePrompts.summaryMarker, "RESUME", "RÉSUMÉ", "SOMMAIRE", "SYNTHÈSE",
+                    "SYNTHESE", "RESUMEN", "ZUSAMMENFASSUNG", "RIASSUNTO", "SINTESI", "RESUMO",
+                    "SAMENVATTING", "要約", "概要", "摘要", "总结", "總結",
+                ]
+            ),
+            (
+                "decisions",
+                [
+                    IntelligencePrompts.decisionsMarker, "DÉCISIONS", "DECISIONES",
+                    "ENTSCHEIDUNGEN", "BESCHLÜSSE", "DECISIONI", "DECISÕES", "DECISOES",
+                    "BESLUITEN", "決定事項", "決定", "决定", "决策", "决定事项",
+                ]
+            ),
+            (
+                "actions",
+                [
+                    IntelligencePrompts.actionsMarker, "ACCIONES", "AKTIONEN", "MASSNAHMEN",
+                    "MAẞNAHMEN", "AUFGABEN", "AZIONI", "AÇÕES", "ACOES", "ACTIES", "アクション",
+                    "行动", "行动项", "待办事项",
+                ]
+            ),
+            (
+                "questions",
+                [
+                    IntelligencePrompts.questionsMarker, "QUESTIONS EN SUSPENS",
+                    "QUESTIONS OUVERTES", "PREGUNTAS", "PREGUNTAS ABIERTAS", "FRAGEN",
+                    "OFFENE FRAGEN", "DOMANDE", "DOMANDE APERTE", "PERGUNTAS",
+                    "PERGUNTAS EM ABERTO", "VRAGEN", "OPEN VRAGEN", "質問", "未解決の質問", "问题",
+                    "未解决的问题",
+                ]
+            ),
+        ]
+        for (section, spellings) in names {
+            for spelling in spellings { markers[spelling] = section }
+        }
+        return markers
+    }()
+
+    /// Lignes entières, repliées, qui disent qu'une section est vide.
+    private static let nothingWords: Set<String> = [
+        "none", "nothing", "n/a", "na", "nil", "rien", "aucun", "aucune", "neant", "sans objet",
+        "ninguno", "ninguna", "nada", "keine", "keiner", "nichts", "entfallt", "nessuno",
+        "nessuna", "niente", "nulla", "nenhum", "nenhuma", "geen", "niets", "なし", "特になし",
+        "ありません", "无", "没有", "暂无", "無",
     ]
+
+    /// Négations suivies du nom de la section : « Aucune décision », « No open questions ».
+    private static let nothingPattern = try? NSRegularExpression(
+        pattern: """
+            ^(no|not any|aucune?|pas de|pas d'|ningun[oa]?|sin|kein[e]?[rn]?|nessun[oa]?|\
+            nenhum[a]?|geen)\\b.{0,24}\\b(decision|decisions|decisio|decisao|decisoes|\
+            decisiones|decisione|decisioni|entscheidung|entscheidungen|beschluss|besluit|\
+            besluiten|action|actions|accion|acciones|aktion|aktionen|massnahme|massnahmen|\
+            aufgabe|aufgaben|azione|azioni|acao|acoes|actie|acties|question|questions|\
+            pregunta|preguntas|frage|fragen|domanda|domande|pergunta|perguntas|vraag|vragen|\
+            point|points|item|items|sujet|tema|punto)
+            """, options: [.caseInsensitive])
+
+    /// Vrai pour une ligne qui dit seulement que la section est vide.
+    ///
+    /// Mesuré sur le modèle de macOS, quatre fois sur quatre avec un entretien sans décision :
+    /// il remplit chaque section malgré la consigne (« Décisions : rien à décider. », « Aucune
+    /// décision n'a été prise. »), et ces phrases s'affichaient comme des décisions. Une vraie
+    /// décision peut commencer par une négation (« Aucune embauche avant septembre ») : seule
+    /// est écartée la ligne vide de sens, faite d'un mot de néant ou d'une négation suivie du
+    /// nom d'une section, et jamais une ligne qui cite un instant, puisque rien n'y a été dit.
+    static func saysNothing(_ entry: String) -> Bool {
+        guard !entry.contains("[") else { return false }
+        let folded = entry.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespaces))
+        guard !folded.isEmpty else { return true }
+        if nothingWords.contains(folded) { return true }
+        let firstWord = folded.split(whereSeparator: { !$0.isLetter && $0 != "/" }).first.map(String.init)
+        if let firstWord, ["rien", "nothing", "nada", "nichts", "niente", "niets"].contains(firstWord) {
+            return true
+        }
+        let range = NSRange(folded.startIndex..<folded.endIndex, in: folded)
+        return nothingPattern?.firstMatch(in: folded, range: range) != nil
+    }
 
     /// Forme comparable d'un marqueur : casse ignorée, habillage retiré.
     private static func normalizedMarker(_ text: String) -> String {
@@ -501,8 +644,15 @@ public struct LocalIntelligence: Sendable {
     }
 
     public static func parseDigest(_ answer: String) -> MeetingDigest {
+        parseDigest(answer, keepingUnmarkedText: true)
+    }
+
+    /// `keepingUnmarkedText` vaut faux quand la réponse recopie la transcription : sans
+    /// marqueur, elle n'est alors pas une synthèse mais la transcription elle-même.
+    static func parseDigest(_ answer: String, keepingUnmarkedText: Bool) -> MeetingDigest {
         var digest = MeetingDigest()
         var section = ""
+        var unmarked: [String] = []
         for rawLine in answer.components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
@@ -539,6 +689,11 @@ public struct LocalIntelligence: Sendable {
             {
                 value = String(value.dropFirst()).trimmingCharacters(in: .whitespaces)
             }
+            if section.isEmpty {
+                unmarked.append(value)
+                continue
+            }
+            if section != "resume", Self.saysNothing(value) { continue }
             switch section {
             case "resume":
                 digest.summary += digest.summary.isEmpty ? value : " " + value
@@ -547,6 +702,12 @@ public struct LocalIntelligence: Sendable {
             case "questions": digest.questions.append(value)
             default: break
             }
+        }
+        // Une réponse sans aucun marqueur était perdue en entier et laissait le panneau vide :
+        // elle devient la synthèse. Quand des marqueurs existent, ce qui les précède n'est
+        // qu'un préambule (« Voici le compte rendu : ») et reste écarté.
+        if section.isEmpty, !unmarked.isEmpty, keepingUnmarkedText {
+            digest.summary = unmarked.joined(separator: " ")
         }
         return digest
     }
@@ -693,25 +854,114 @@ public enum IntelligencePrompts {
                 """)
     }
 
+    /// Longueur du résumé : un tiers de la transcription, entre 20 et 180 mots.
+    ///
+    /// Un plafond fixe de 180 mots, demandé pour une transcription de 27, laissait au modèle
+    /// cent cinquante mots à remplir avec ce qui n'avait pas été dit : mesuré, trois résumés
+    /// sur quatre d'un enregistrement d'une phrase inventaient des intervenants et un débat.
+    public static func summaryWordLimit(transcriptWords: Int) -> Int {
+        min(180, max(20, transcriptWords / 3))
+    }
+
+    /// Règle commune aux invites qui rédigent à partir de la transcription.
+    ///
+    /// « Never add information » ne suffisait pas : mesuré sur l'entretien de démonstration,
+    /// deux résumés sur trois prêtaient aux locuteurs des fonctions absentes du texte
+    /// (« responsable des transports urbains »). Le modèle tient un rôle pour une
+    /// reformulation, pas pour un ajout ; il faut le nommer pour l'interdire.
+    static let faithfulnessRule = """
+        You stay strictly faithful to the content: you never add information that is absent
+        from the text, and you never invent a figure or a name. You never state a role, a job
+        title, an affiliation or a participant that the transcript does not mention: refer to
+        an unnamed speaker by the label the transcript uses.
+        """
+
+    /// Liste des locuteurs, à donner au modèle avec l'interdiction d'en citer d'autres.
+    ///
+    /// Mesuré sur l'entretien de démonstration (deux locuteurs qui alternent) : trois résumés
+    /// sur quatre parlaient d'« un troisième » qui demandait des recommandations, le modèle
+    /// comptant les tours de parole comme autant de personnes. Le nombre exact, avec les
+    /// étiquettes, l'en empêche.
+    static func speakerRoster(_ speakers: [String]) -> String {
+        guard !speakers.isEmpty else { return "" }
+        let count = speakers.count == 1 ? "one speaker" : "\(speakers.count) speakers"
+        return "The transcript has exactly \(count): \(speakers.joined(separator: ", ")). "
+            + "Never mention any other person as taking part."
+    }
+
     /// LLM-01 · Résumé de la transcription.
     public static func summary(
-        transcript: String, maximumWords: Int = 180, language: String? = nil
+        transcript: String, maximumWords: Int = 180, language: String? = nil,
+        speakers: [String] = []
     ) -> Request {
         let directive = languageDirective(for: language)
         return Request(
             instructions: """
                 You summarize interview and meeting transcripts.
-                You stay strictly faithful to the content: you never add information that is
-                absent from the text, and you never invent a figure or a name.
+                \(faithfulnessRule)
                 \(directive)
                 """,
             prompt: """
                 Summarize the transcript below in \(maximumWords) words or fewer, as prose,
-                without any bullet list. Mention the salient points and each person's
-                position.
+                without any bullet list. Mention the salient points and what each speaker says
+                or asks. A short transcript gets a short summary.
+                \(speakerRoster(speakers))
                 \(directive)
 
                 \(transcript)
+                """)
+    }
+
+    /// Résumé d'une tranche d'une transcription trop longue pour être lue d'un bloc.
+    ///
+    /// Le numéro de la tranche est dit au modèle : sans lui, il résume chaque morceau comme un
+    /// entretien complet, avec une ouverture et une conclusion qui n'existent pas.
+    public static func partialSummary(
+        transcript: String, part: Int, of parts: Int, maximumWords: Int, language: String? = nil,
+        speakers: [String] = []
+    ) -> Request {
+        let directive = languageDirective(for: language)
+        return Request(
+            instructions: """
+                You summarize one part of a longer interview or meeting transcript.
+                \(faithfulnessRule)
+                \(directive)
+                """,
+            prompt: """
+                This is part \(part) of \(parts) of the same recording. Summarize what is said
+                in this part only, in \(maximumWords) words or fewer, as prose, without any
+                bullet list. Do not introduce or conclude the recording as a whole.
+                \(speakerRoster(speakers))
+                \(directive)
+
+                \(transcript)
+                """)
+    }
+
+    /// Fusion des résumés de tranches en un résumé de l'enregistrement entier.
+    public static func mergedSummary(
+        partials: [String], maximumWords: Int, language: String? = nil, speakers: [String] = []
+    ) -> Request {
+        let directive = languageDirective(for: language)
+        let parts = partials.enumerated()
+            .map { "Part \($0.offset + 1):\n\($0.element)" }
+            .joined(separator: "\n\n")
+        return Request(
+            instructions: """
+                You combine summaries of consecutive parts of one recording into a single
+                summary.
+                \(faithfulnessRule)
+                \(directive)
+                """,
+            prompt: """
+                Below are summaries of consecutive parts of the same recording, in order.
+                Write one summary of the whole recording in \(maximumWords) words or fewer, as
+                prose, without any bullet list, keeping the order in which topics come up.
+                Use only what these summaries say.
+                \(speakerRoster(speakers))
+                \(directive)
+
+                \(parts)
                 """)
     }
 
@@ -723,7 +973,9 @@ public enum IntelligencePrompts {
     /// une fois sur deux un appel qui finissait par déborder la fenêtre après une minute. Une
     /// consigne qui décrit la charpente attendue sans dire ce qu'on veut y lire laisse le
     /// modèle remplir avec ce qu'il a sous les yeux.
-    public static func digest(transcript: String, language: String? = nil) -> Request {
+    public static func digest(
+        transcript: String, language: String? = nil, speakers: [String] = []
+    ) -> Request {
         let directive = languageDirective(for: language)
         return Request(
             instructions: """
@@ -752,6 +1004,7 @@ public enum IntelligencePrompts {
                 interview often has neither decision nor action.
                 Reproduce these four markers exactly as written above, in English capital
                 letters, even when the rest of your answer is in another language.
+                \(speakerRoster(speakers))
                 \(directive)
 
                 \(transcript)
@@ -823,6 +1076,47 @@ public enum IntelligencePrompts {
 
                 \(directive)
                 """)
+    }
+
+    /// Traduction d'un lot de segments numérotés.
+    ///
+    /// Le numéro de chaque ligne revient dans la réponse : c'est ce qui permet de ranger chaque
+    /// traduction sous son segment, donc sous son horodatage et son locuteur. Sans numéros, un
+    /// modèle qui fusionne deux phrases décale tout le reste du lot.
+    public static func segmentTranslation(
+        lines: [(number: Int, text: String)], toLanguageCode code: String
+    ) -> Request {
+        let name = englishName(forLanguageCode: code) ?? LanguageDetector.displayName(for: code)
+        let body = lines.map { "\($0.number): \($0.text)" }.joined(separator: "\n")
+        return Request(
+            instructions: """
+                You translate transcripts faithfully, with no comment and no addition. You
+                translate every numbered line on its own and keep its number.
+                """,
+            prompt: """
+                Translate each numbered line below into \(name). Answer with exactly one line per
+                number, in the same order, written as the number, a colon and the translation,
+                for example "1: ...". Never merge two lines, never skip one, add nothing else.
+
+                \(body)
+                """)
+    }
+
+    /// Lignes « 12: texte » d'une réponse, numérotation pleine chasse comprise.
+    public static func numberedLines(in answer: String) -> [(number: Int, text: String)] {
+        answer.components(separatedBy: .newlines).compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let digits = trimmed.prefix(while: \.isNumber)
+            // Seuls le numéro et son séparateur sont ramenés en ASCII : la traduction elle-même
+            // garde ses caractères pleine chasse.
+            guard !digits.isEmpty,
+                let number = Int(String(digits).folding(options: .widthInsensitive, locale: nil))
+            else { return nil }
+            var rest = trimmed.dropFirst(digits.count).drop(while: \.isWhitespace)
+            guard let separator = rest.first, ":.)：．）".contains(separator) else { return nil }
+            rest = rest.dropFirst().drop(while: \.isWhitespace)
+            return (number, String(rest).trimmingCharacters(in: .whitespaces))
+        }
     }
 
     /// ASR-10 · Traduction. La langue cible est ici choisie par l'utilisateur, la réponse ne
