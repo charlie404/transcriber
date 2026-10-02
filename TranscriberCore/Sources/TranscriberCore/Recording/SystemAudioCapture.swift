@@ -1,12 +1,28 @@
 import AVFoundation
+import CoreGraphics
 import Foundation
 import ScreenCaptureKit
+
+/// Source du son du système vue par la session d'enregistrement.
+///
+/// Le protocole existe pour les tests : ScreenCaptureKit ne se pilote ni sans autorisation
+/// ni sans écran, et la relance d'un flux interrompu doit pourtant se vérifier.
+protocol SystemAudioSource: AnyObject, Sendable {
+    /// Démarre le flux. `handler` reçoit les échantillons à 16 kHz mono, leur niveau et leur
+    /// instant de capture sur l'horloge hôte ; `onFailure` est appelé si le flux s'arrête de
+    /// lui-même.
+    func start(
+        handler: @escaping @Sendable ([Float], Float, Double?) -> Void,
+        onFailure: @escaping @Sendable (any Error) -> Void
+    ) async throws
+    func stop() async
+}
 
 /// Capture de l'audio système via ScreenCaptureKit (REC-02).
 ///
 /// L'audio de l'application elle-même est exclu : sans cela, la relecture d'une transcription
 /// serait réinjectée dans l'enregistrement en cours.
-final class SystemAudioCapture: NSObject, @unchecked Sendable {
+final class SystemAudioCapture: NSObject, SystemAudioSource, @unchecked Sendable {
 
     private let sampleRate: Double
     private var stream: SCStream?
@@ -16,16 +32,37 @@ final class SystemAudioCapture: NSObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.boldhouse.transcriber.systemaudio")
     /// Appelé si le flux s'interrompt de lui-même. Stocker la panne dans une propriété que
     /// personne ne relisait la laissait muette : l'enregistrement continuait sans son.
-    private var onFailure: (@Sendable (String) -> Void)?
+    private var onFailure: (@Sendable (any Error) -> Void)?
 
     init(sampleRate: Double) {
         self.sampleRate = sampleRate
         super.init()
     }
 
+    /// Faux quand relancer le flux contredirait l'utilisateur ou ne pourrait pas aboutir :
+    /// capture arrêtée depuis le menu de partage d'écran, autorisation refusée, droits absents.
+    static func canRestart(after error: any Error) -> Bool {
+        let error = error as NSError
+        guard error.domain == SCStreamErrorDomain else { return true }
+        let definitive: [SCStreamError.Code] = [.userStopped, .userDeclined, .missingEntitlements]
+        return !definitive.map(\.rawValue).contains(error.code)
+    }
+
+    /// Écran auquel attacher le flux : l'écran principal du moment, à défaut le premier.
+    ///
+    /// Le filtre de ScreenCaptureKit vise un écran, même quand seul le son est capté : s'il
+    /// disparaît, le flux peut s'arrêter. Le premier de la liste pouvait être un écran
+    /// externe ; l'écran principal porte la barre des menus, et macOS en désigne un autre
+    /// quand on le débranche, ce que la relance retrouve.
+    static func preferredDisplayIndex(
+        among displays: [CGDirectDisplayID], main: CGDirectDisplayID
+    ) -> Int? {
+        displays.firstIndex(of: main) ?? (displays.isEmpty ? nil : 0)
+    }
+
     func start(
         handler: @escaping @Sendable ([Float], Float, Double?) -> Void,
-        onFailure: @escaping @Sendable (String) -> Void
+        onFailure: @escaping @Sendable (any Error) -> Void
     ) async throws {
         self.handler = handler
         self.onFailure = onFailure
@@ -42,12 +79,16 @@ final class SystemAudioCapture: NSObject, @unchecked Sendable {
                         "System audio capture denied. Allow screen recording in System Settings ▸ Privacy & Security.",
                     comment: ""))
         }
-        guard let display = content.displays.first else {
+        guard
+            let index = Self.preferredDisplayIndex(
+                among: content.displays.map(\.displayID), main: CGMainDisplayID())
+        else {
             throw TranscriberError.invalidOperation(
                 NSLocalizedString(
                     "recording.noDisplayForCapture", bundle: .module,
                     value: "No display available for audio capture", comment: ""))
         }
+        let display = content.displays[index]
 
         let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
         let configuration = SCStreamConfiguration()
@@ -93,7 +134,7 @@ final class SystemAudioCapture: NSObject, @unchecked Sendable {
 extension SystemAudioCapture: SCStreamDelegate {
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        onFailure?(error.localizedDescription)
+        onFailure?(error)
     }
 }
 

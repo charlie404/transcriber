@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "Toegang tot de microfoon is geweigerd. Sta Transcriber toe via Systeeminstellingen ▸ Privacy en beveiliging ▸ Microfoon.";
 "permission.screen.denied" = "Opname van systeemaudio geweigerd. Sta Transcriber toe via Systeeminstellingen ▸ Privacy en beveiliging ▸ Schermopname en start de app daarna opnieuw.";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "De opname kan niet meer naar de schijf worden geschreven (%@). Wat tot dan toe is opgenomen, blijft bewaard: stop de opname.";
+"captureAlert.diskAlmostFull" = "De schijf is bijna vol: er is nog ongeveer %@ opnametijd over.";
+"captureAlert.microphoneLost" = "De microfoon is weggevallen en kon niet worden hervat. De opname gaat zonder microfoon door.";
+"captureAlert.microphoneStalledAfterDeviceChange" = "De microfoon levert niets meer sinds het apparaat is gewijzigd.";
+"captureAlert.microphoneStalled" = "De microfoon levert niets meer.";
+"captureAlert.microphoneNoSamples" = "De microfoon levert helemaal geen audio. Controleer het geselecteerde apparaat.";
+"captureAlert.microphoneSilent" = "De microfoon levert alleen stilte. Controleer de toestemming in Systeeminstellingen ▸ Privacy en beveiliging ▸ Microfoon, en het geselecteerde apparaat.";
+"captureAlert.systemFailed" = "Het opnemen van het systeemgeluid is gestopt: %@";
+"captureAlert.systemNoSamples" = "Er komt geen systeemaudio binnen. Controleer de toestemming voor schermopname, stop de app en start die opnieuw.";
+"captureAlert.systemStalled" = "Er komt geen systeemgeluid meer binnen.";
+"captureAlert.systemSilentSinceStart" = "Sinds het begin van de opname is er geen systeemgeluid binnengekomen. Als andere deelnemers praten, controleer dan Schermopname in Systeeminstellingen ▸ Privacy en beveiliging.";
+"captureAlert.diskFull" = "De schijf is vol, waardoor de opname niet meer kan worden geschreven. Wat tot dan toe is opgenomen, blijft bewaard: stop de opname en maak daarna ruimte vrij.";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "Automatisch starten zodra een gesprek begint vereist macOS 14.2 of nieuwer.";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "Kanaal %d";
 "channel.microphone" = "Microfoon";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "Kan het microfoonsignaal niet converteren";
 "recording.noAudioInput" = "Geen audio-invoer beschikbaar";
 "recording.notRecording" = "Geen opname bezig";
+"recording.fileExists" = "Er bestaat al een bestand met de naam “%@”. Transcriber overschrijft het niet, dus de opname is niet gestart.";
+"recording.diskFull" = "Er is niet genoeg vrije ruimte op de schijf om op te nemen (nog %@). Maak ruimte vrij en probeer het opnieuw.";
+"recording.diskFilledUp" = "De schijf is tijdens de opname volgelopen, waardoor het einde niet kon worden opgeslagen. Wat tot dan toe is opgenomen, blijft bewaard, en Transcriber biedt aan om het aan de bibliotheek toe te voegen. Maak ruimte vrij voordat je opnieuw opneemt.";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "Ongeldig formaat voor het vastleggen van audio";

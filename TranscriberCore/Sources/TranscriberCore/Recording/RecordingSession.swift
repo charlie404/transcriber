@@ -53,17 +53,45 @@ public struct CaptureLevels: Sendable, Hashable {
 public struct CaptureDiagnostics: Sendable, Hashable {
     public var microphoneFrames: Int = 0
     public var microphoneCarriesSignal: Bool = false
+    /// Trames nulles reçues du micro depuis son dernier échantillon non nul.
+    public var microphoneSilentFrames: Int = 0
     public var systemFrames: Int = 0
     public var systemCarriesSignal: Bool = false
+    /// Trames exactement nulles reçues du son du système depuis son dernier échantillon non
+    /// nul. ScreenCaptureKit livre des zéros exacts, et non rien, dès que plus rien ne joue :
+    /// compter les trames ne distingue donc pas un flux muet d'un flux qui porte du son.
+    public var systemSilentFrames: Int = 0
     /// Instant du dernier changement de périphérique ayant coupé le micro (casque débranché,
     /// bascule Bluetooth).
     public var microphoneInterruptedAt: Date?
     /// Vrai quand la reprise du micro a définitivement échoué : la session continue mais
     /// n'enregistre plus rien de ce côté.
     public var microphoneRecoveryFailed: Bool = false
-    /// Message rendu par ScreenCaptureKit quand le flux système s'est arrêté de lui-même.
+    /// Instant du dernier arrêt du flux système de lui-même, qu'il ait été relancé ou non.
+    public var systemInterruptedAt: Date?
+    /// Message rendu par ScreenCaptureKit quand le flux système s'est arrêté pour de bon :
+    /// arrêté par l'utilisateur, ou relance impossible.
     public var systemFailure: String?
+    /// Échec d'écriture sur le disque (disque plein, volume éjecté). À partir de là, plus rien
+    /// n'est enregistré, même si les vumètres et le chronomètre continuent.
+    public var writeFailure: String?
+    /// Vrai quand l'échec d'écriture vient du manque de place. Le message de `writeFailure`
+    /// ne le dit pas : sur un volume plein, `AVAudioFile` rend un code de position de fichier.
+    public var diskFull: Bool = false
+    /// Durée d'enregistrement que le volume peut encore recevoir, en secondes, au dernier
+    /// relevé. Nil quand le volume ne publie pas sa place libre.
+    public var remainingDiskSeconds: Double?
     public init() {}
+
+    /// Durée du silence numérique en cours côté micro.
+    public var microphoneSilence: TimeInterval {
+        Double(microphoneSilentFrames) / RecordingSession.sampleRate
+    }
+
+    /// Durée du silence numérique en cours côté système.
+    public var systemSilence: TimeInterval {
+        Double(systemSilentFrames) / RecordingSession.sampleRate
+    }
 }
 
 public struct RecordingResult: Sendable, Hashable {
@@ -76,6 +104,40 @@ public struct RecordingResult: Sendable, Hashable {
     /// Vrai quand micro et système occupent chacun leur canal : la diarisation peut alors
     /// traiter les deux voies séparément, sans que l'écho ne fusionne les locuteurs.
     public let isChannelSeparated: Bool
+}
+
+/// Ce que la session demande au système : autorisations, micro, son du système, disque.
+///
+/// Les tests remplacent chaque accès par un double : aucun d'eux ne doit ouvrir le micro,
+/// capter le son du système ni présenter une demande d'autorisation.
+struct CaptureEnvironment: Sendable {
+    var requestMicrophone: @Sendable () async -> CapturePermissions.Status
+    var requestScreenRecording: @Sendable () -> CapturePermissions.Status
+    /// Faux dans les tests : le moteur d'entrée reste fermé et les blocs du micro viennent du
+    /// test lui-même.
+    var opensMicrophone: Bool
+    var makeSystemSource: @Sendable () -> any SystemAudioSource
+    /// Place utilisable, purgeable comprise : c'est elle qui dit si une capture tiendra.
+    var availableCapacity: @Sendable (URL) -> Int64?
+    /// Place réellement libre, relue quand une écriture échoue pour dire si le disque est
+    /// plein : la place purgeable peut rester confortable à cet instant.
+    var freeCapacity: @Sendable (URL) -> Int64?
+    var writeProbe: (@Sendable (Int) throws -> Void)?
+    /// Attente avant chaque relance du flux système, multipliée par le rang de la tentative.
+    var systemRecoveryDelay: Duration
+    /// Intervalle entre deux relevés de la place restante pendant la capture.
+    var diskCheckInterval: TimeInterval
+
+    static let live = CaptureEnvironment(
+        requestMicrophone: { await CapturePermissions.requestMicrophone() },
+        requestScreenRecording: { CapturePermissions.requestScreenRecording() },
+        opensMicrophone: true,
+        makeSystemSource: { SystemAudioCapture(sampleRate: RecordingSession.sampleRate) },
+        availableCapacity: { RecordingSession.availableCapacity(near: $0) },
+        freeCapacity: { RecordingSession.freeCapacity(near: $0) },
+        writeProbe: nil,
+        systemRecoveryDelay: .seconds(1),
+        diskCheckInterval: 10)
 }
 
 /// Enregistrement micro et audio système, écrit directement au format exploitable par les
@@ -105,13 +167,30 @@ public actor RecordingSession {
     /// Le tap sert un bloc toutes les 85 ms environ à 48 kHz : une demi-seconde tranche sans
     /// ambiguïté entre un moteur qui tourne et un périphérique réellement perdu.
     private static let deliveryGrace: Duration = .milliseconds(500)
+    /// En dessous de cette durée d'enregistrement possible, le disque serait plein avant la
+    /// fin de la première minute : la capture ne démarre pas.
+    static let minimumFreeSeconds: Double = 60
 
     private let destination: URL
     private let sources: CaptureSources
     private let deviceID: AudioDeviceID?
+    private let environment: CaptureEnvironment
 
     private var engine: AVAudioEngine?
-    private var systemCapture: SystemAudioCapture?
+    private var systemCapture: (any SystemAudioSource)?
+    /// Rang du flux système en cours : un flux remplacé par une relance peut encore signaler
+    /// sa fin, qui ne concerne alors plus la session.
+    private var systemGeneration = 0
+    private var systemRestart: Task<Void, Never>?
+    /// Posé dès l'entrée dans `stop()`. Une reprise du micro ou une relance du flux système
+    /// en attente reprend la main pendant les suspensions de l'arrêt : sans ce drapeau, elle
+    /// rouvrait une source que plus personne n'aurait refermée.
+    private var isStopping = false
+    /// Posé pendant `start()`, qui se suspend devant les demandes d'autorisation : un second
+    /// appel arrivé entre-temps aurait ouvert une seconde capture sur le même fichier et
+    /// remplacé le verrou de veille de la première.
+    private var isStarting = false
+    private var lastDiskCheck = Date.distantPast
     private var writer: StereoWriter?
     /// Verrou de veille tenu pendant toute la session.
     private var activity: ActivityGuard.Token?
@@ -136,12 +215,26 @@ public actor RecordingSession {
     private var liveSampleHandler: (@Sendable ([Float]) -> Void)?
 
     public init(destination: URL, sources: CaptureSources, deviceID: AudioDeviceID? = nil) {
+        self.init(destination: destination, sources: sources, deviceID: deviceID, environment: .live)
+    }
+
+    init(
+        destination: URL, sources: CaptureSources, deviceID: AudioDeviceID? = nil,
+        environment: CaptureEnvironment
+    ) {
         self.destination = destination
         self.sources = sources
         self.deviceID = deviceID
+        self.environment = environment
     }
 
     public var currentState: State { state }
+
+    /// Vrai tant que la capture tourne et que son arrêt n'a pas commencé.
+    private var isCapturing: Bool {
+        guard case .recording = state else { return false }
+        return !isStopping
+    }
 
     /// Bilan de ce qui a été capté depuis le début de la session.
     public var captureDiagnostics: CaptureDiagnostics { diagnostics }
@@ -161,12 +254,15 @@ public actor RecordingSession {
 
     public func onLiveSamples(_ handler: @escaping @Sendable ([Float]) -> Void) {
         liveSampleHandler = handler
+        writer?.collectsMix = true
     }
 
     // MARK: - Démarrage
 
     public func start() async throws {
-        guard case .idle = state else { return }
+        guard case .idle = state, !isStarting else { return }
+        isStarting = true
+        defer { isStarting = false }
 
         // Une capture système seule ne fait pas tourner l'entrée audio : rien n'empêche alors
         // le Mac de s'endormir au milieu d'une réunion. Le verrou est posé avant les
@@ -185,18 +281,30 @@ public actor RecordingSession {
             }
         }
 
+        // Un fichier déjà présent ou un disque plein ne se règlent pas dans une fenêtre
+        // d'autorisation : ces deux refus passent avant toute demande à l'utilisateur.
+        guard !FileManager.default.fileExists(atPath: destination.path) else {
+            throw TranscriberError.invalidOperation(Self.fileExistsMessage(for: destination))
+        }
+        let available = environment.availableCapacity(destination)
+        if let available,
+            Double(available) < Self.minimumFreeSeconds * Self.bytesPerSecond(for: sources)
+        {
+            throw TranscriberError.invalidOperation(Self.diskFullMessage(available: available))
+        }
+
         // Les autorisations avant tout le reste : refusées, elles ne provoquent aucune erreur
         // au démarrage de la capture, seulement un fichier silencieux qu'il faudrait ensuite
         // effacer à la main.
         if sources.microphone {
-            let status = await CapturePermissions.requestMicrophone()
+            let status = await environment.requestMicrophone()
             guard status == .granted else {
                 throw TranscriberError.invalidOperation(
                     CapturePermissions.microphoneRefusalMessage())
             }
         }
         if sources.systemAudio {
-            guard CapturePermissions.requestScreenRecording() == .granted else {
+            guard environment.requestScreenRecording() == .granted else {
                 throw TranscriberError.invalidOperation(CapturePermissions.screenRefusalMessage())
             }
         }
@@ -205,26 +313,25 @@ public actor RecordingSession {
             at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         let writer = try StereoWriter(
-            url: destination, sampleRate: Self.sampleRate, stereo: sources.isStereoSplit)
+            url: destination, sampleRate: Self.sampleRate, stereo: sources.isStereoSplit,
+            writeProbe: environment.writeProbe)
+        writer.collectsMix = liveSampleHandler != nil
         self.writer = writer
         diagnostics = CaptureDiagnostics()
+        diagnostics.remainingDiskSeconds = available.map {
+            Double($0) / Self.bytesPerSecond(for: sources)
+        }
+        lastDiskCheck = Date()
 
         startCaptureDrain()
 
         do {
-            if sources.microphone {
+            if sources.microphone, environment.opensMicrophone {
                 try startMicrophone(writer: writer, deviceID: deviceID)
                 startHardwareWatch()
             }
             if sources.systemAudio {
-                let feed = captureFeed
-                let capture = SystemAudioCapture(sampleRate: Self.sampleRate)
-                try await capture.start { samples, level, time in
-                    feed?.yield(.system(samples: samples, level: level, time: time))
-                } onFailure: { [weak self] message in
-                    Task { await self?.noteSystemFailure(message) }
-                }
-                systemCapture = capture
+                systemCapture = try await startSystemAudio()
             }
         } catch {
             await abandonStart()
@@ -244,6 +351,20 @@ public actor RecordingSession {
                 processIdentifier: ProcessInfo.processInfo.processIdentifier,
                 isChannelSeparated: sources.isStereoSplit, hasMicrophone: sources.microphone,
                 hasSystemAudio: sources.systemAudio))
+    }
+
+    /// Démarre une source du son du système et la branche sur la file des blocs.
+    private func startSystemAudio() async throws -> any SystemAudioSource {
+        systemGeneration += 1
+        let generation = systemGeneration
+        let feed = captureFeed
+        let source = environment.makeSystemSource()
+        try await source.start { samples, level, time in
+            feed?.yield(.system(samples: samples, level: level, time: time))
+        } onFailure: { [weak self] error in
+            Task { await self?.handleSystemStop(error, generation: generation) }
+        }
+        return source
     }
 
     /// Ouvre la file des blocs et son unique consommateur. Un seul lecteur suffit à garantir
@@ -397,7 +518,8 @@ public actor RecordingSession {
         // Un moteur en marche signale lui-même ses changements de configuration. Ici on ne
         // s'intéresse qu'au cas où il n'y a plus de moteur : sinon, brancher un casque
         // couperait le son au lieu de le rétablir.
-        guard case .recording = state, sources.microphone, engine == nil else { return }
+        guard isCapturing, sources.microphone, environment.opensMicrophone, engine == nil
+        else { return }
         await recoverFromDeviceChange()
     }
 
@@ -422,28 +544,26 @@ public actor RecordingSession {
     }
 
     private func handleConfigurationChange() async {
-        guard case .recording = state, sources.microphone else { return }
+        guard isCapturing, sources.microphone else { return }
         let observed = engine
         let framesBefore = diagnostics.microphoneFrames
         try? await Task.sleep(for: Self.deliveryGrace)
 
-        let isRecording: Bool
-        if case .recording = state { isRecording = true } else { isRecording = false }
         let outcome = Self.configurationChangeOutcome(
             framesBefore: framesBefore, framesAfter: diagnostics.microphoneFrames,
-            isRecording: isRecording, sameEngine: engine === observed)
+            isRecording: isCapturing, sameEngine: engine === observed)
         guard outcome == .recover else { return }
         await recoverFromDeviceChange()
     }
 
     private func recoverFromDeviceChange() async {
-        guard case .recording = state, let writer else { return }
+        guard isCapturing, let writer else { return }
         stopMicrophone()
         noteMicrophoneInterruption()
 
         for attempt in 0..<Self.recoveryAttempts {
             if attempt > 0 { try? await Task.sleep(for: Self.recoveryDelay) }
-            guard case .recording = state, self.writer === writer else { return }
+            guard isCapturing, self.writer === writer else { return }
             let target = Self.recoveryDeviceID(
                 pinned: deviceID, available: AudioDevices.inputs().map(\.id),
                 fallback: AudioDevices.defaultInputDeviceID())
@@ -488,8 +608,62 @@ public actor RecordingSession {
     }
 
     /// Le flux système s'est arrêté de lui-même (écran débranché, veille, erreur de
-    /// ScreenCaptureKit). Personne ne lisait cette panne : l'enregistrement continuait sans
-    /// son et l'arriéré du micro grossissait en mémoire.
+    /// ScreenCaptureKit).
+    ///
+    /// Il n'était jamais relancé, alors que le micro a ses reprises : la voix des participants
+    /// distants manquait jusqu'à la fin de la réunion. La session relance donc le flux, avec un
+    /// contenu partageable relu à neuf et l'écran principal du moment. Un arrêt demandé par
+    /// l'utilisateur, lui, n'est pas contredit.
+    func handleSystemStop(_ error: any Error, generation: Int) async {
+        // Un flux déjà remplacé peut encore signaler sa fin : elle ne concerne plus la session.
+        guard generation == systemGeneration else { return }
+        let message = error.localizedDescription
+        guard isCapturing, sources.systemAudio else {
+            noteSystemFailure(message)
+            return
+        }
+        diagnostics.systemInterruptedAt = Date()
+        levels.system = 0
+        publishLevels()
+        // Pendant la relance, la voie système ne doit pas retenir l'écriture du micro. Elle se
+        // rouvre au premier bloc du nouveau flux, qui se recale par son horodatage.
+        writer?.closeRight()
+        guard SystemAudioCapture.canRestart(after: error) else {
+            noteSystemFailure(message)
+            return
+        }
+        guard systemRestart == nil else { return }
+        systemRestart = Task { await self.restartSystemAudio(lastMessage: message) }
+    }
+
+    private func restartSystemAudio(lastMessage: String) async {
+        defer { systemRestart = nil }
+        var message = lastMessage
+        let failed = systemCapture
+        systemCapture = nil
+        await failed?.stop()
+        for attempt in 1...Self.recoveryAttempts {
+            try? await Task.sleep(for: environment.systemRecoveryDelay * attempt)
+            guard isCapturing else { return }
+            do {
+                let source = try await startSystemAudio()
+                // La session a pu s'arrêter pendant le démarrage du flux : il ne doit pas
+                // lui survivre.
+                guard isCapturing else {
+                    await source.stop()
+                    return
+                }
+                systemCapture = source
+                return
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+        noteSystemFailure(message)
+    }
+
+    /// Le flux système est perdu pour de bon. Personne ne lisait cette panne : l'enregistrement
+    /// continuait sans son et l'arriéré du micro grossissait en mémoire.
     func noteSystemFailure(_ message: String) {
         guard diagnostics.systemFailure == nil else { return }
         diagnostics.systemFailure = message
@@ -500,26 +674,95 @@ public actor RecordingSession {
 
     // MARK: - Flux
 
-    private func handleMicrophone(samples: [Float], at time: Double? = nil) {
-        writer?.appendLeft(samples, at: time)
+    func handleMicrophone(samples: [Float], at time: Double? = nil) {
+        let written = writer?.appendLeft(samples, at: time) ?? []
         diagnostics.microphoneFrames += samples.count
-        if !diagnostics.microphoneCarriesSignal, samples.contains(where: { $0 != 0 }) {
+        if let trailing = Self.trailingSilence(of: samples) {
             diagnostics.microphoneCarriesSignal = true
+            diagnostics.microphoneSilentFrames = trailing
+        } else {
+            diagnostics.microphoneSilentFrames += samples.count
         }
         levels.microphone = Self.level(of: samples)
         publishLevels()
-        if !sources.systemAudio { liveSampleHandler?(samples) }
+        afterWrite(written)
     }
 
-    private func handleSystem(samples: [Float], level: Float, at time: Double? = nil) {
-        writer?.appendRight(samples, at: time)
+    func handleSystem(samples: [Float], level: Float, at time: Double? = nil) {
+        let written = writer?.appendRight(samples, at: time) ?? []
         diagnostics.systemFrames += samples.count
-        if !diagnostics.systemCarriesSignal, samples.contains(where: { $0 != 0 }) {
+        if let trailing = Self.trailingSilence(of: samples) {
             diagnostics.systemCarriesSignal = true
+            diagnostics.systemSilentFrames = trailing
+        } else {
+            diagnostics.systemSilentFrames += samples.count
         }
         levels.system = level
         publishLevels()
-        if !sources.microphone { liveSampleHandler?(samples) }
+        afterWrite(written)
+    }
+
+    /// Ce qui suit l'écriture de chaque bloc.
+    private func afterWrite(_ written: [Float]) {
+        // Le direct reçoit ce qui vient d'être écrit, voies mélangées. Il ne recevait que la
+        // source unique d'une capture simple : micro et système enregistrés ensemble, la
+        // configuration des réunions, il restait sur « En attente de parole » de bout en bout.
+        if !written.isEmpty { liveSampleHandler?(written) }
+        // L'échec d'écriture ne remontait qu'à l'arrêt : chronomètre et vumètres tournaient
+        // pendant que plus rien n'arrivait sur le disque.
+        if diagnostics.writeFailure == nil, let failure = writer?.failure {
+            diagnostics.writeFailure = failure.localizedDescription
+            diagnostics.diskFull = isDiskFull(after: failure)
+        }
+        refreshRemainingDiskSpace()
+    }
+
+    /// Vrai quand un échec d'écriture vient du manque de place.
+    ///
+    /// L'erreur ne suffit pas à le dire : sur une image APFS remplie à ras bord, `AVAudioFile`
+    /// lève « com.apple.coreaudio.avfaudio error -40 », un code de position de fichier, et le
+    /// message affiché n'apprenait pas à l'utilisateur que son disque était plein. La place
+    /// est donc relue à l'instant de l'échec : le volume plein annonçait encore 1,15 Mo, soit
+    /// moins d'une minute d'enregistrement, seuil déjà retenu pour refuser un démarrage.
+    func isDiskFull(after error: any Error) -> Bool {
+        if Self.indicatesNoSpace(error) { return true }
+        let readings = [
+            environment.availableCapacity(destination), environment.freeCapacity(destination),
+        ]
+        guard let left = readings.compactMap({ $0 }).min() else { return false }
+        return Double(left) < Self.minimumFreeSeconds * Self.bytesPerSecond(for: sources)
+    }
+
+    /// Erreur qui dit elle-même le manque de place, à quelque niveau qu'elle l'enveloppe.
+    static func indicatesNoSpace(_ error: any Error) -> Bool {
+        var current: NSError? = error as NSError
+        while let error = current {
+            if error.domain == NSPOSIXErrorDomain,
+                error.code == Int(ENOSPC) || error.code == Int(EDQUOT)
+            {
+                return true
+            }
+            if error.domain == NSCocoaErrorDomain, error.code == NSFileWriteOutOfSpaceError {
+                return true
+            }
+            current = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
+    private func refreshRemainingDiskSpace() {
+        let now = Date()
+        guard now.timeIntervalSince(lastDiskCheck) >= environment.diskCheckInterval else { return }
+        lastDiskCheck = now
+        diagnostics.remainingDiskSeconds = environment.availableCapacity(destination).map {
+            Double($0) / Self.bytesPerSecond(for: sources)
+        }
+    }
+
+    /// Trames nulles en fin de bloc, ou nil quand le bloc entier est nul.
+    static func trailingSilence(of samples: [Float]) -> Int? {
+        guard let last = samples.lastIndex(where: { $0 != 0 }) else { return nil }
+        return samples.count - 1 - last
     }
 
     private func publishLevels() {
@@ -530,16 +773,21 @@ public actor RecordingSession {
 
     @discardableResult
     public func stop() async throws -> RecordingResult {
-        guard case .recording = state else {
+        guard isCapturing else {
             throw TranscriberError.invalidOperation(
                 NSLocalizedString(
                     "recording.notRecording", bundle: .module, value: "No recording in progress",
                     comment: ""))
         }
+        isStopping = true
         activity?.release()
         activity = nil
         stopMicrophone()
         stopHardwareWatch()
+        // Une relance du flux système en cours se termine d'abord : elle verra l'arrêt et
+        // refermera ce qu'elle aurait ouvert entre-temps.
+        systemRestart?.cancel()
+        await systemRestart?.value
         await systemCapture?.stop()
         systemCapture = nil
         await drainCaptureFeed()
@@ -553,7 +801,22 @@ public actor RecordingSession {
         for continuation in levelContinuations.values { continuation.finish() }
         levelContinuations.removeAll()
 
-        let duration = try writer?.finish() ?? 0
+        let duration: Double
+        do {
+            duration = try writer?.finish() ?? 0
+        } catch {
+            // Le début est sur le disque. Le marqueur est rendu à la reprise dès maintenant :
+            // posé par ce processus, il n'était proposé qu'au lancement suivant.
+            RecordingRecovery.releaseSession(audio: destination)
+            // La fenêtre et la barre des menus affichent ce message tel quel : celui
+            // d'`AVAudioFile` ne dit pas que le disque est plein, ni que le début est gardé.
+            // Un échec relevé pendant la capture garde le classement fait à cet instant ; seul
+            // un échec de la dernière écriture se classe ici.
+            let diskFull =
+                diagnostics.writeFailure != nil ? diagnostics.diskFull : isDiskFull(after: error)
+            if diskFull { throw TranscriberError.invalidOperation(Self.diskFilledUpMessage()) }
+            throw error
+        }
         // Le fichier est refermé et son en-tête juste : plus rien à reprendre au lancement.
         RecordingRecovery.endSession(audio: destination)
         return RecordingResult(
@@ -562,6 +825,82 @@ public actor RecordingSession {
     }
 
     // MARK: - Utilitaires
+
+    /// Octets écrits par seconde de capture : 16 kHz sur 16 bits, une voie par source.
+    public static func bytesPerSecond(for sources: CaptureSources) -> Double {
+        sampleRate * 2 * (sources.isStereoSplit ? 2 : 1)
+    }
+
+    /// Place disponible, en octets, sur le volume qui recevra `url`.
+    ///
+    /// La place « pour un usage important » compte ce que macOS sait libérer de lui-même
+    /// (caches purgeables) : c'est elle qui dit si un enregistrement tiendra. Un volume qui ne
+    /// la publie pas (disque réseau, certains disques externes) retombe sur la place libre
+    /// brute.
+    static func availableCapacity(near url: URL) -> Int64? {
+        guard
+            let values = try? existingAncestor(of: url)?.resourceValues(forKeys: [
+                .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
+            ])
+        else { return nil }
+        if let important = values.volumeAvailableCapacityForImportantUsage, important > 0 {
+            return important
+        }
+        return values.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    /// Place réellement libre, en octets, sur le volume qui reçoit `url`, sans ce que macOS
+    /// saurait purger : c'est elle qui manque quand une écriture échoue.
+    static func freeCapacity(near url: URL) -> Int64? {
+        guard
+            let values = try? existingAncestor(of: url)?.resourceValues(forKeys: [
+                .volumeAvailableCapacityKey
+            ])
+        else { return nil }
+        return values.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    /// Le fichier n'existe pas encore au démarrage : la place se lit sur le premier dossier
+    /// existant.
+    private static func existingAncestor(of url: URL) -> URL? {
+        var candidate = url.standardizedFileURL
+        while !FileManager.default.fileExists(atPath: candidate.path) {
+            let parent = candidate.deletingLastPathComponent()
+            guard parent.path != candidate.path else { return nil }
+            candidate = parent
+        }
+        return candidate
+    }
+
+    static func fileExistsMessage(for url: URL) -> String {
+        String(
+            format: NSLocalizedString(
+                "recording.fileExists", bundle: .module,
+                value:
+                    "A file named “%@” already exists. Transcriber does not overwrite it, so the recording was not started.",
+                comment: ""), url.lastPathComponent)
+    }
+
+    static func diskFullMessage(available: Int64) -> String {
+        String(
+            format: NSLocalizedString(
+                "recording.diskFull", bundle: .module,
+                value:
+                    "There is not enough free space on the disk to record (%@ left). Free up some space, then try again.",
+                comment: ""),
+            ByteCountFormatter.string(fromByteCount: available, countStyle: .file))
+    }
+
+    /// Erreur d'un arrêt après que le disque s'est rempli pendant la capture. Le début reste
+    /// sur le disque avec son marqueur : la reprise le propose, avec le bouton « Add to
+    /// Library » de sa feuille.
+    static func diskFilledUpMessage() -> String {
+        NSLocalizedString(
+            "recording.diskFilledUp", bundle: .module,
+            value:
+                "The disk became full during the recording, so its end could not be saved. What was recorded until then is kept, and Transcriber will offer to add it to the library. Free up some space before recording again.",
+            comment: "")
+    }
 
     /// Instant de capture d'un bloc, ramené à l'horloge hôte, la seule que partagent le tap
     /// d'entrée et ScreenCaptureKit.
@@ -659,6 +998,7 @@ final class StereoWriter: @unchecked Sendable {
     private var origin: Double?
     private var writtenFrames: Int = 0
     private var writeFailure: Error?
+    private var mixEnabled = false
 
     init(
         url: URL, sampleRate: Double, stereo: Bool, silenceTolerance: TimeInterval = 3,
@@ -674,7 +1014,6 @@ final class StereoWriter: @unchecked Sendable {
             AVLinearPCMIsBigEndianKey: false,
             AVLinearPCMIsNonInterleaved: false,
         ]
-        try? FileManager.default.removeItem(at: url)
         guard
             let format = AVAudioFormat(
                 commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: channels,
@@ -689,26 +1028,67 @@ final class StereoWriter: @unchecked Sendable {
         self.stereo = stereo
         self.silenceTolerance = silenceTolerance
         self.writeProbe = writeProbe
-        self.file = try AVAudioFile(
-            forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32,
-            interleaved: false)
+
+        // L'écrivain supprimait tout fichier présent avant d'écrire : deux captures visant le
+        // même nom effaçaient la première sans un mot. Le nom est donc réservé par `O_EXCL`,
+        // qui échoue si le fichier existe sans laisser d'intervalle entre le test et la
+        // création ; `AVAudioFile` remplace ensuite ce fichier vide, qui est le nôtre.
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+        if descriptor < 0, errno == EEXIST {
+            throw TranscriberError.invalidOperation(RecordingSession.fileExistsMessage(for: url))
+        }
+        if descriptor >= 0 { close(descriptor) }
+        do {
+            self.file = try AVAudioFile(
+                forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32,
+                interleaved: false)
+        } catch {
+            // Le fichier réservé est vide : le laisser bloquerait ce nom sans rien contenir.
+            if descriptor >= 0 { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+    }
+
+    /// Vrai quand le texte en direct attend ce qui s'écrit : chaque ajout rend alors le
+    /// mélange mono des trames qu'il vient de poser sur le disque.
+    var collectsMix: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return mixEnabled
+        }
+        set {
+            lock.lock()
+            mixEnabled = newValue
+            lock.unlock()
+        }
+    }
+
+    /// Échec d'écriture, dès qu'il s'est produit.
+    var failure: (any Error)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return writeFailure
     }
 
     /// Ajoute un bloc micro. `time` est l'instant de capture sur l'horloge hôte ; sans lui,
-    /// le bloc se range à la suite de la voie.
-    func appendLeft(_ samples: [Float], at time: Double? = nil) {
+    /// le bloc se range à la suite de la voie. Rend le mélange des trames écrites quand
+    /// `collectsMix` est vrai.
+    @discardableResult
+    func appendLeft(_ samples: [Float], at time: Double? = nil) -> [Float] {
         lock.lock()
         append(samples, to: &left, at: time)
         lock.unlock()
-        drain()
+        return drain()
     }
 
     /// Ajoute un bloc système, avec la même base de temps que la voie micro.
-    func appendRight(_ samples: [Float], at time: Double? = nil) {
+    @discardableResult
+    func appendRight(_ samples: [Float], at time: Double? = nil) -> [Float] {
         lock.lock()
         append(samples, to: &right, at: time)
         lock.unlock()
-        drain()
+        return drain()
     }
 
     /// Déclare la voie micro terminée : sa source ne livrera plus rien.
@@ -788,12 +1168,14 @@ final class StereoWriter: @unchecked Sendable {
     /// Le verrou couvre l'écriture : les deux voies sont alimentées depuis le même acteur,
     /// la section critique n'est donc jamais disputée, et `writtenFrames` doit rester
     /// solidaire des tampons pour que la trame absolue d'un bloc garde son sens.
-    private func drain(flushing: Bool = false) {
+    @discardableResult
+    private func drain(flushing: Bool = false) -> [Float] {
         lock.lock()
         defer { lock.unlock() }
+        var mixed: [Float] = []
         while writeFailure == nil {
             let available = writableCount(flushing: flushing, now: Date())
-            guard available > 0 else { return }
+            guard available > 0 else { return mixed }
             let count = min(available, Self.chunk)
             // Le tampon est alloué avant que les échantillons ne soient consommés : un échec
             // d'allocation emportait tout l'arriéré.
@@ -805,7 +1187,7 @@ final class StereoWriter: @unchecked Sendable {
                     NSLocalizedString(
                         "recording.invalidRecordingFormat", bundle: .module,
                         value: "Invalid recording format", comment: ""))
-                return
+                return mixed
             }
             buffer.frameLength = AVAudioFrameCount(count)
             fill(buffer, count: count)
@@ -814,12 +1196,29 @@ final class StereoWriter: @unchecked Sendable {
                 try file?.write(from: buffer)
             } catch {
                 // Compter des trames qui ne sont pas sur le disque donnerait une durée
-                // mensongère : on s'arrête là et l'erreur remonte par `finish()`.
+                // mensongère : on s'arrête là, l'erreur est lisible par `failureDescription`
+                // pendant la capture et remonte par `finish()` à l'arrêt.
                 writeFailure = error
                 file = nil
-                return
+                return mixed
             }
             writtenFrames += count
+            if mixEnabled { appendMix(of: buffer, count: count, to: &mixed) }
+        }
+        return mixed
+    }
+
+    /// Mélange mono des trames d'un tampon. Les deux voies sont moyennées, comme à la lecture
+    /// d'un fichier à deux voies, ce qui garde le mélange dans l'intervalle permis.
+    private func appendMix(of buffer: AVAudioPCMBuffer, count: Int, to mixed: inout [Float]) {
+        guard let channels = buffer.floatChannelData else { return }
+        if stereo {
+            let left = channels[0]
+            let right = channels[1]
+            mixed.reserveCapacity(mixed.count + count)
+            for index in 0..<count { mixed.append((left[index] + right[index]) * 0.5) }
+        } else {
+            mixed.append(contentsOf: UnsafeBufferPointer(start: channels[0], count: count))
         }
     }
 

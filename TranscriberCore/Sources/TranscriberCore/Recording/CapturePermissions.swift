@@ -17,6 +17,25 @@ public enum CapturePermissions {
         case denied
     }
 
+    /// Autorisation que l'utilisateur règle lui-même dans Réglages Système.
+    public enum Kind: Sendable, Hashable {
+        case microphone
+        case screenRecording
+
+        /// Volet de Réglages Système où se règle cette autorisation.
+        public var settingsURL: URL? {
+            switch self {
+            case .microphone:
+                return URL(
+                    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+            case .screenRecording:
+                return URL(
+                    string:
+                        "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+            }
+        }
+    }
+
     // MARK: - Microphone
 
     public static var microphone: Status {

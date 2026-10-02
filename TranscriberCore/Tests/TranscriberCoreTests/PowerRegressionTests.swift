@@ -61,6 +61,54 @@ final class PowerRegressionTests: XCTestCase {
             "un chemin de sortie oublié laisserait sinon le Mac incapable de dormir")
     }
 
+    /// Une capture tuée par le système laisserait un fichier ouvert : la garantie ne doit pas
+    /// dépendre de la composition d'un masque d'options qu'on ne relit pas.
+    func testRecordingHoldPreventsAutomaticAndSuddenTermination() {
+        XCTAssertTrue(ActivityGuard.holdOptions.contains(.automaticTerminationDisabled))
+        XCTAssertTrue(ActivityGuard.holdOptions.contains(.suddenTerminationDisabled))
+        XCTAssertTrue(ActivityGuard.holdOptions.contains(.idleSystemSleepDisabled))
+    }
+
+    func testKeepAliveTokensAreCountedApartFromSleepLocks() {
+        let sleepLocks = ActivityGuard.activeCount
+        let before = ActivityGuard.keepAliveCount
+
+        let token = ActivityGuard.keepAlive(.callWatch)
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before + 1)
+        XCTAssertEqual(
+            ActivityGuard.activeCount, sleepLocks,
+            "attendre un appel ne doit pas empêcher le Mac de dormir")
+
+        token.release()
+        token.release()
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before)
+    }
+
+    /// Rien ne retenait l'application au repos : sans fenêtre, macOS s'autorise à la quitter
+    /// de lui-même, et le démarrage automatique cesserait sans un message.
+    func testCallWatchKeepsTheAppAliveUntilItStops() {
+        let before = ActivityGuard.keepAliveCount
+        let monitor = MicrophoneActivityMonitor(source: FakeInputActivity(), handler: { _ in })
+
+        monitor.start()
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before + 1)
+        monitor.start()
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before + 1, "un second départ ne double rien")
+
+        monitor.stop()
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before)
+    }
+
+    func testForgottenCallWatchReleasesItsKeepAlive() {
+        let before = ActivityGuard.keepAliveCount
+        do {
+            let monitor = MicrophoneActivityMonitor(source: FakeInputActivity(), handler: { _ in })
+            monitor.start()
+            XCTAssertEqual(ActivityGuard.keepAliveCount, before + 1)
+        }
+        XCTAssertEqual(ActivityGuard.keepAliveCount, before)
+    }
+
     /// Mesure externe : le verrou doit être visible par le système, pas seulement par notre
     /// compteur. `pmset -g assertions` liste les assertions du processus courant sans
     /// privilège particulier. Le cas est ignoré là où l'outil n'existe pas.

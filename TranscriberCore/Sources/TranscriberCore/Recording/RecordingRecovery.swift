@@ -57,6 +57,16 @@ public enum RecordingRecovery {
 
     static let markerExtension = "recording-session"
 
+    /// Captures que ce processus écrit en ce moment, désignées par leur fichier.
+    ///
+    /// Le PID du marqueur ne distingue pas, dans ce processus, une capture en cours d'une
+    /// capture que l'arrêt n'a pas pu refermer. Les distinguer en réécrivant le marqueur
+    /// échouait dans le cas même qui rend la reprise nécessaire : sur un disque plein,
+    /// l'écriture atomique (fichier temporaire puis renommage) demande de la place, et le
+    /// marqueur gardait le PID du processus vivant. La liste vit donc en mémoire : rendre une
+    /// capture à la reprise n'écrit plus rien sur le disque.
+    private static let activeCaptures = ActiveCaptures()
+
     // MARK: - Marqueur
 
     public static func markerURL(forAudio audio: URL) -> URL {
@@ -66,20 +76,34 @@ public enum RecordingRecovery {
     /// Pose le marqueur. Un échec d'écriture n'interrompt pas la capture : mieux vaut
     /// enregistrer sans filet que refuser d'enregistrer.
     public static func beginSession(_ marker: Marker) {
+        if marker.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+            activeCaptures.insert(marker.audioPath)
+        }
         guard let data = try? JSONEncoder().encode(marker) else { return }
         try? data.write(to: markerURL(forAudio: marker.audioURL), options: .atomic)
     }
 
     /// Retire le marqueur : la capture s'est terminée normalement.
     public static func endSession(audio: URL) {
+        activeCaptures.remove(audio.path)
         try? FileManager.default.removeItem(at: markerURL(forAudio: audio))
+    }
+
+    /// Rend à la reprise une capture que ce processus n'a pas pu refermer (échec d'écriture à
+    /// l'arrêt), sans attendre le lancement suivant.
+    ///
+    /// Le marqueur reste tel quel sur le disque : ce processus cesse simplement de la compter
+    /// parmi ses captures en cours, et le balayage la tient dès lors pour abandonnée. Un autre
+    /// processus la verra abandonnée à la sortie de celui-ci.
+    public static func releaseSession(audio: URL) {
+        activeCaptures.remove(audio.path)
     }
 
     // MARK: - Balayage
 
     /// Enregistrements abandonnés trouvés dans l'espace de travail.
     ///
-    /// Un marqueur dont le processus vit encore est ignoré : c'est une capture en cours,
+    /// Un marqueur dont le processus écrit encore est ignoré : c'est une capture en cours,
     /// pas une épave. Un marqueur sans fichier, ou dont le fichier ne porte aucune trame
     /// exploitable, est nettoyé au passage plutôt que proposé à l'utilisateur.
     public static func pendingRecoveries(in workspace: Workspace) -> [Pending] {
@@ -97,15 +121,27 @@ public enum RecordingRecovery {
                 try? FileManager.default.removeItem(at: markerURL)
                 continue
             }
-            // Le processus tourne encore : la capture est en cours ailleurs.
-            if isProcessAlive(marker.processIdentifier) { continue }
+            if mayStillBeWriting(marker) { continue }
 
             let audio = marker.audioURL
             guard FileManager.default.fileExists(atPath: audio.path) else {
                 try? FileManager.default.removeItem(at: markerURL)
                 continue
             }
-            guard let duration = try? repairWaveHeader(at: audio), duration > 0.5 else {
+            let duration: Double
+            do {
+                duration = try repairWaveHeader(at: audio)
+            } catch is TranscriberError {
+                // Ni WAV ni en-tête lisible : rien qu'une reprise saurait restaurer.
+                duration = 0
+            } catch {
+                // Fichier impossible à ouvrir ou à réécrire : disque plein, volume en lecture
+                // seule, droits. L'échec dit que la réparation n'a pas pu se faire, pas que
+                // l'audio manque ; tout effacer ici perdait l'enregistrement que la reprise
+                // existe pour sauver. Le marqueur reste pour un prochain balayage.
+                continue
+            }
+            guard duration > 0.5 else {
                 // Un fichier réduit à son en-tête ne porte rien à restaurer.
                 try? FileManager.default.removeItem(at: markerURL)
                 try? FileManager.default.removeItem(at: audio)
@@ -239,12 +275,76 @@ public enum RecordingRecovery {
         return fallback
     }
 
+    /// Vrai quand le processus qui a posé le marqueur peut encore écrire le fichier : réparer
+    /// l'en-tête d'un fichier en cours d'écriture le corromprait.
+    ///
+    /// Un PID se recycle. Après une coupure de courant ou un plantage du système, celui d'une
+    /// capture coupée revient souvent à un service lancé au démarrage, qui vit toute la
+    /// session ; dans ce processus même, il peut être celui d'une instance précédente. Le
+    /// marqueur passait alors pour une capture en cours, et l'enregistrement n'était jamais
+    /// proposé. Un processus né après le début de la capture, ou une capture antérieure au
+    /// démarrage du Mac, désignent donc un marqueur abandonné.
+    static func mayStillBeWriting(_ marker: Marker) -> Bool {
+        let pid = marker.processIdentifier
+        if pid == ProcessInfo.processInfo.processIdentifier {
+            return activeCaptures.contains(marker.audioPath)
+        }
+        guard isProcessAlive(pid) else { return false }
+        return !isRecycled(
+            captureStartedAt: marker.startedAt, processStartedAt: startDate(of: pid),
+            bootedAt: bootDate())
+    }
+
+    /// Vrai quand le processus vivant qui porte le PID du marqueur ne peut pas être celui qui
+    /// a commencé la capture.
+    ///
+    /// Les marges couvrent un réglage de l'horloge entre deux relevés. Prendre à tort une
+    /// capture vivante pour une épave corromprait son fichier, l'erreur inverse ne fait que
+    /// retarder la reprise : le doute laisse le marqueur en place.
+    static func isRecycled(
+        captureStartedAt: Date, processStartedAt: Date?, bootedAt: Date?
+    ) -> Bool {
+        // Une capture antérieure au démarrage du Mac est morte avec lui, quelle que soit sa
+        // durée : ce cas couvre aussi une capture trop brève pour la règle suivante.
+        if let bootedAt, captureStartedAt < bootedAt.addingTimeInterval(-10) { return true }
+        // Le processus qui écrit une capture existait avant elle.
+        if let processStartedAt, processStartedAt > captureStartedAt.addingTimeInterval(60) {
+            return true
+        }
+        return false
+    }
+
     /// `kill(pid, 0)` ne tue rien : il dit si le processus existe et si nous pouvons le
     /// signaler. `ESRCH` signifie qu'il a disparu, `EPERM` qu'il vit sous un autre compte.
     static func isProcessAlive(_ pid: Int32) -> Bool {
         guard pid > 0 else { return false }
         if kill(pid, 0) == 0 { return true }
         return errno == EPERM
+    }
+
+    /// Naissance d'un processus. `sysctl` la donne pour tout processus, y compris ceux de
+    /// root, quand `proc_pidinfo` refuse ces derniers (EPERM, relevé sur `launchd` et
+    /// `coreaudiod`) : or ce sont eux qui reprennent les PID au démarrage.
+    static func startDate(of pid: pid_t) -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.size
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&name, u_int(name.count), &info, &size, nil, 0) == 0,
+            size == MemoryLayout<kinfo_proc>.size
+        else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        return Date(
+            timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
+    }
+
+    private static func bootDate() -> Date? {
+        var boot = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0, boot.tv_sec > 0 else {
+            return nil
+        }
+        return Date(
+            timeIntervalSince1970: Double(boot.tv_sec) + Double(boot.tv_usec) / 1_000_000)
     }
 
     private static func littleEndian32(_ slice: Data) -> UInt32 {
@@ -265,5 +365,30 @@ public enum RecordingRecovery {
             UInt8(value & 0xFF), UInt8((value >> 8) & 0xFF), UInt8((value >> 16) & 0xFF),
             UInt8((value >> 24) & 0xFF),
         ]
+    }
+
+    /// Ensemble partagé par toutes les sessions du processus. Swift 6 refuse une variable
+    /// statique mutable : l'état vit dans une instance immuable qui le protège elle-même.
+    private final class ActiveCaptures: @unchecked Sendable {
+        private let lock = NSLock()
+        private var paths: Set<String> = []
+
+        func insert(_ path: String) {
+            lock.withLock { _ = paths.insert(Self.key(path)) }
+        }
+
+        func remove(_ path: String) {
+            lock.withLock { _ = paths.remove(Self.key(path)) }
+        }
+
+        func contains(_ path: String) -> Bool {
+            lock.withLock { paths.contains(Self.key(path)) }
+        }
+
+        /// Le marqueur garde le chemin tel que la session l'a écrit ; la forme normalisée
+        /// évite qu'un `..` ou une barre finale ne fasse manquer la correspondance.
+        private static func key(_ path: String) -> String {
+            URL(fileURLWithPath: path).standardizedFileURL.path
+        }
     }
 }

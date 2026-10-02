@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "Zugriff auf das Mikrofon verweigert. Erlaube Transcriber den Zugriff unter Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ Mikrofon.";
 "permission.screen.denied" = "Aufnahme des Systemaudios verweigert. Erlaube Transcriber die Aufnahme unter Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ Bildschirmaufnahme und starte die App danach neu.";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "Die Aufnahme kann nicht mehr auf den Datenträger geschrieben werden (%@). Was bis dahin aufgenommen wurde, bleibt erhalten: Beende die Aufnahme.";
+"captureAlert.diskAlmostFull" = "Der Datenträger ist fast voll: Es bleiben noch etwa %@ Aufnahmezeit.";
+"captureAlert.microphoneLost" = "Das Mikrofon ist verloren gegangen und konnte nicht fortgesetzt werden. Die Aufnahme läuft ohne es weiter.";
+"captureAlert.microphoneStalledAfterDeviceChange" = "Das Mikrofon liefert seit dem Gerätewechsel keine Daten mehr.";
+"captureAlert.microphoneStalled" = "Das Mikrofon liefert keine Daten mehr.";
+"captureAlert.microphoneNoSamples" = "Das Mikrofon liefert keine Audiodaten. Prüfe das ausgewählte Gerät.";
+"captureAlert.microphoneSilent" = "Das Mikrofon liefert nur Stille. Prüfe die Berechtigung unter Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ Mikrofon und das ausgewählte Gerät.";
+"captureAlert.systemFailed" = "Die Aufnahme des Systemtons wurde beendet: %@";
+"captureAlert.systemNoSamples" = "Es kommt kein Systemaudio an. Prüfe die Berechtigung zur Bildschirmaufnahme, beende dann die App und öffne sie erneut.";
+"captureAlert.systemStalled" = "Es kommt kein Systemton mehr an.";
+"captureAlert.systemSilentSinceStart" = "Seit Beginn der Aufnahme ist kein Systemton angekommen. Wenn andere Teilnehmende sprechen, prüfe die Bildschirmaufnahme unter Systemeinstellungen ▸ Datenschutz & Sicherheit.";
+"captureAlert.diskFull" = "Der Datenträger ist voll, die Aufnahme kann nicht mehr geschrieben werden. Was bis dahin aufgenommen wurde, bleibt erhalten: Beende die Aufnahme und gib dann Speicherplatz frei.";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "Der automatische Start bei Beginn eines Anrufs erfordert macOS 14.2 oder neuer.";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "Kanal %d";
 "channel.microphone" = "Mikrofon";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "Mikrofoneingang kann nicht konvertiert werden";
 "recording.noAudioInput" = "Kein Audioeingang verfügbar";
 "recording.notRecording" = "Keine laufende Aufnahme";
+"recording.fileExists" = "Eine Datei namens „%@“ ist bereits vorhanden. Transcriber überschreibt sie nicht, deshalb wurde die Aufnahme nicht gestartet.";
+"recording.diskFull" = "Auf dem Datenträger ist nicht genug Speicherplatz für eine Aufnahme frei (noch %@). Gib Speicherplatz frei und versuche es dann erneut.";
+"recording.diskFilledUp" = "Der Datenträger ist während der Aufnahme voll geworden, deshalb konnte das Ende nicht gesichert werden. Was bis dahin aufgenommen wurde, bleibt erhalten, und Transcriber bietet an, es zur Mediathek hinzuzufügen. Gib Speicherplatz frei, bevor du erneut aufnimmst.";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "Ungültiges Aufzeichnungsformat";

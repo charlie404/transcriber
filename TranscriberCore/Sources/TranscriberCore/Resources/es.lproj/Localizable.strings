@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "Acceso al micrófono denegado. Autoriza Transcriber en Ajustes del Sistema ▸ Privacidad y seguridad ▸ Micrófono.";
 "permission.screen.denied" = "Captura del audio del sistema denegada. Autoriza Transcriber en Ajustes del Sistema ▸ Privacidad y seguridad ▸ Grabación de pantalla y vuelve a abrir la app.";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "La grabación ya no se puede escribir en el disco (%@). Lo captado hasta ese momento se conserva: detén la grabación.";
+"captureAlert.diskAlmostFull" = "El disco está casi lleno: quedan unos %@ de grabación.";
+"captureAlert.microphoneLost" = "Se ha perdido el micrófono y no se ha podido reanudar. La grabación continúa sin él.";
+"captureAlert.microphoneStalledAfterDeviceChange" = "El micrófono ha dejado de entregar muestras tras el cambio de dispositivo.";
+"captureAlert.microphoneStalled" = "El micrófono ha dejado de entregar muestras.";
+"captureAlert.microphoneNoSamples" = "El micrófono no entrega ninguna muestra. Comprueba el dispositivo seleccionado.";
+"captureAlert.microphoneSilent" = "El micrófono solo entrega silencio. Comprueba su permiso en Ajustes del Sistema ▸ Privacidad y seguridad ▸ Micrófono, y el dispositivo seleccionado.";
+"captureAlert.systemFailed" = "La captura del audio del sistema se ha detenido: %@";
+"captureAlert.systemNoSamples" = "No llega audio del sistema. Comprueba el permiso de grabación de pantalla y, después, sal de la app y vuelve a abrirla.";
+"captureAlert.systemStalled" = "El audio del sistema ha dejado de llegar.";
+"captureAlert.systemSilentSinceStart" = "No se ha recibido ningún sonido del sistema desde que empezó la grabación. Si otros participantes están hablando, comprueba Grabación de pantalla en Ajustes del Sistema ▸ Privacidad y seguridad.";
+"captureAlert.diskFull" = "El disco está lleno, así que la grabación ya no se puede escribir. Lo captado hasta ese momento se conserva: detén la grabación y, después, libera espacio.";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "Para iniciar automáticamente al empezar una llamada se necesita macOS 14.2 o posterior.";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "Canal %d";
 "channel.microphone" = "Micrófono";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "no se puede convertir la entrada del micrófono";
 "recording.noAudioInput" = "no hay ninguna entrada de audio disponible";
 "recording.notRecording" = "no hay ninguna grabación en curso";
+"recording.fileExists" = "Ya existe un archivo llamado «%@». Transcriber no lo sobrescribe, así que la grabación no se ha iniciado.";
+"recording.diskFull" = "No hay suficiente espacio libre en el disco para grabar (quedan %@). Libera espacio y vuelve a intentarlo.";
+"recording.diskFilledUp" = "El disco se ha llenado durante la grabación, así que el final no se ha podido guardar. Lo grabado hasta ese momento se conserva, y Transcriber ofrecerá añadirlo a la biblioteca. Libera espacio antes de volver a grabar.";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "formato de captura no válido";

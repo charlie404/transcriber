@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "Microphone access denied. Allow Transcriber in System Settings ▸ Privacy & Security ▸ Microphone.";
 "permission.screen.denied" = "System audio capture denied. Allow Transcriber in System Settings ▸ Privacy & Security ▸ Screen Recording, then relaunch the app.";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "The recording can no longer be written to the disk (%@). What was captured until then is kept: stop the recording.";
+"captureAlert.diskAlmostFull" = "The disk is almost full: about %@ of recording left.";
+"captureAlert.microphoneLost" = "The microphone was lost and could not be resumed. Recording continues without it.";
+"captureAlert.microphoneStalledAfterDeviceChange" = "The microphone stopped delivering samples after the device changed.";
+"captureAlert.microphoneStalled" = "The microphone has stopped delivering samples.";
+"captureAlert.microphoneNoSamples" = "The microphone is not delivering any samples. Check the selected device.";
+"captureAlert.microphoneSilent" = "The microphone is delivering only silence. Check its permission in System Settings ▸ Privacy & Security ▸ Microphone, and the selected device.";
+"captureAlert.systemFailed" = "System audio capture stopped: %@";
+"captureAlert.systemNoSamples" = "No system audio is coming through. Check the screen recording permission, then quit and reopen the app.";
+"captureAlert.systemStalled" = "System audio has stopped coming through.";
+"captureAlert.systemSilentSinceStart" = "No system sound has been received since the recording started. If other participants are speaking, check Screen Recording in System Settings ▸ Privacy & Security.";
+"captureAlert.diskFull" = "The disk is full, so the recording can no longer be written. What was captured until then is kept: stop the recording, then free up some space.";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "Starting automatically when a call begins requires macOS 14.2 or later.";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "Channel %d";
 "channel.microphone" = "Microphone";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "Cannot convert the microphone input";
 "recording.noAudioInput" = "No audio input available";
 "recording.notRecording" = "No recording in progress";
+"recording.fileExists" = "A file named “%@” already exists. Transcriber does not overwrite it, so the recording was not started.";
+"recording.diskFull" = "There is not enough free space on the disk to record (%@ left). Free up some space, then try again.";
+"recording.diskFilledUp" = "The disk became full during the recording, so its end could not be saved. What was recorded until then is kept, and Transcriber will offer to add it to the library. Free up some space before recording again.";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "Invalid capture format";

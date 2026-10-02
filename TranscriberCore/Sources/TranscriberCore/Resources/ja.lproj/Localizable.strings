@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "マイクへのアクセスが拒否されました。システム設定 ▸ プライバシーとセキュリティ ▸ マイクで、Transcriberを許可してください。";
 "permission.screen.denied" = "システムオーディオの収録が拒否されました。システム設定 ▸ プライバシーとセキュリティ ▸ 画面収録でTranscriberを許可し、アプリを再起動してください。";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "録音をディスクに書き込めなくなりました（%@）。ここまでに収録した分は保持されます。録音を停止してください。";
+"captureAlert.diskAlmostFull" = "ディスクの空きがほとんどありません。録音できるのは残り約%@です。";
+"captureAlert.microphoneLost" = "マイクが失われ、再開できませんでした。録音はマイクなしで続行します。";
+"captureAlert.microphoneStalledAfterDeviceChange" = "デバイスの変更後、マイクからデータが届かなくなりました。";
+"captureAlert.microphoneStalled" = "マイクからデータが届かなくなりました。";
+"captureAlert.microphoneNoSamples" = "マイクから音声データがまったく届いていません。選択中のデバイスを確認してください。";
+"captureAlert.microphoneSilent" = "マイクから無音しか届いていません。システム設定 ▸ プライバシーとセキュリティ ▸ マイクでアクセス許可を確認し、選択中のデバイスも確認してください。";
+"captureAlert.systemFailed" = "システムオーディオの収録が停止しました：%@";
+"captureAlert.systemNoSamples" = "システムオーディオが取り込まれていません。画面収録の許可を確認し、アプリを終了してから開き直してください。";
+"captureAlert.systemStalled" = "システムオーディオが届かなくなりました。";
+"captureAlert.systemSilentSinceStart" = "録音を開始してから、システムの音がまったく届いていません。ほかの参加者が話している場合は、システム設定 ▸ プライバシーとセキュリティ ▸ 画面収録を確認してください。";
+"captureAlert.diskFull" = "ディスクがいっぱいのため、録音を書き込めなくなりました。ここまでに収録した分は保持されます。録音を停止してから、空き容量を増やしてください。";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "通話開始時の自動録音には macOS 14.2 以降が必要です。";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "チャンネル%d";
 "channel.microphone" = "マイク";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "マイク入力を変換できません";
 "recording.noAudioInput" = "利用できるオーディオ入力がありません";
 "recording.notRecording" = "録音中ではありません";
+"recording.fileExists" = "「%@」という名前のファイルがすでにあります。Transcriberは上書きしないため、録音を開始しませんでした。";
+"recording.diskFull" = "録音に必要な空き容量がディスクにありません（残り%@）。空き容量を増やしてから、もう一度お試しください。";
+"recording.diskFilledUp" = "録音中にディスクがいっぱいになったため、最後の部分を保存できませんでした。それまでに収録した分は保持されており、Transcriberがライブラリへの追加を提案します。もう一度録音する前に、空き容量を増やしてください。";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "無効なキャプチャフォーマット";

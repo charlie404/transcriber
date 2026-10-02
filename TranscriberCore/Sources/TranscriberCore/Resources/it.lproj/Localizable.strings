@@ -171,6 +171,23 @@
 "permission.microphone.denied" = "Accesso al microfono negato. Autorizza Transcriber in Impostazioni di Sistema ▸ Privacy e sicurezza ▸ Microfono.";
 "permission.screen.denied" = "Acquisizione dell’audio di sistema negata. Autorizza Transcriber in Impostazioni di Sistema ▸ Privacy e sicurezza ▸ Registrazione schermo, poi riavvia l’app.";
 
+/* Recording/CaptureWatch.swift */
+"captureAlert.writeFailed" = "La registrazione non può più essere scritta sul disco (%@). Quanto acquisito fino a quel momento viene conservato: interrompi la registrazione.";
+"captureAlert.diskAlmostFull" = "Il disco è quasi pieno: restano circa %@ di registrazione.";
+"captureAlert.microphoneLost" = "Il microfono è stato perso e non è stato possibile riprenderlo. La registrazione continua senza di esso.";
+"captureAlert.microphoneStalledAfterDeviceChange" = "Il microfono non fornisce più campioni dopo il cambio di dispositivo.";
+"captureAlert.microphoneStalled" = "Il microfono non fornisce più campioni.";
+"captureAlert.microphoneNoSamples" = "Il microfono non trasmette alcun campione audio. Verifica il dispositivo selezionato.";
+"captureAlert.microphoneSilent" = "Il microfono trasmette solo silenzio. Verifica la sua autorizzazione in Impostazioni di Sistema ▸ Privacy e sicurezza ▸ Microfono e il dispositivo selezionato.";
+"captureAlert.systemFailed" = "L'acquisizione dell'audio di sistema si è interrotta: %@";
+"captureAlert.systemNoSamples" = "Non arriva alcun audio di sistema. Verifica l’autorizzazione alla registrazione dello schermo, poi esci dall’app e riaprila.";
+"captureAlert.systemStalled" = "L'audio di sistema non arriva più.";
+"captureAlert.systemSilentSinceStart" = "Dall’inizio della registrazione non è arrivato alcun suono di sistema. Se altri partecipanti stanno parlando, verifica Registrazione schermo in Impostazioni di Sistema ▸ Privacy e sicurezza.";
+"captureAlert.diskFull" = "Il disco è pieno, quindi la registrazione non può più essere scritta. Quanto acquisito fino a quel momento viene conservato: interrompi la registrazione, poi libera spazio.";
+
+/* Recording/MicrophoneActivityMonitor.swift */
+"callMonitor.requiresNewerSystem" = "L’avvio automatico all’inizio di una chiamata richiede macOS 14.2 o versioni successive.";
+
 /* Recording/RecordingSession.swift */
 "channel.generic" = "Canale %d";
 "channel.microphone" = "Microfono";
@@ -179,6 +196,9 @@
 "recording.microphoneConversionFailed" = "Impossibile convertire l’ingresso del microfono";
 "recording.noAudioInput" = "Nessun ingresso audio disponibile";
 "recording.notRecording" = "Nessuna registrazione in corso";
+"recording.fileExists" = "Esiste già un file chiamato “%@”. Transcriber non lo sovrascrive, quindi la registrazione non è stata avviata.";
+"recording.diskFull" = "Non c’è abbastanza spazio libero sul disco per registrare (restano %@). Libera spazio, poi riprova.";
+"recording.diskFilledUp" = "Il disco si è riempito durante la registrazione, quindi non è stato possibile salvarne la fine. Quanto registrato fino a quel momento viene conservato, e Transcriber proporrà di aggiungerlo alla libreria. Libera spazio prima di registrare di nuovo.";
 
 /* Recording/SystemAudioCapture.swift */
 "recording.invalidCaptureFormat" = "Formato di acquisizione non valido";

@@ -26,6 +26,18 @@ public final class ActivityGuard: @unchecked Sendable {
         case downloading = "Transcriber: downloading a model"
     }
 
+    /// Ce qui oblige l'application à rester ouverte alors qu'aucune fenêtre ne la montre.
+    ///
+    /// Avec `NSSupportsAutomaticTermination`, macOS s'autorise à quitter de lui-même une
+    /// application sans fenêtre visible, et rien ne retenait celle-ci au repos. Si cela
+    /// arrivait pendant l'attente d'un appel ou la surveillance d'un dossier, l'icône
+    /// disparaîtrait et la réunion suivante ne serait pas enregistrée, sans un message.
+    /// Motifs en anglais, pour les outils de diagnostic.
+    public enum KeepAliveReason: String, Sendable, CaseIterable {
+        case callWatch = "Transcriber: waiting for a call to record"
+        case folderWatch = "Transcriber: watching a folder for new files"
+    }
+
     /// Jeton à relâcher pour rendre la machine à sa veille.
     ///
     /// `release()` est idempotent et `deinit` sert de filet : un chemin de sortie oublié
@@ -34,9 +46,11 @@ public final class ActivityGuard: @unchecked Sendable {
     public final class Token: @unchecked Sendable {
         private let lock = NSLock()
         private var activity: NSObjectProtocol?
+        private let counter: Counter
 
-        init(activity: NSObjectProtocol) {
+        fileprivate init(activity: NSObjectProtocol, counter: Counter) {
             self.activity = activity
+            self.counter = counter
         }
 
         public func release() {
@@ -46,7 +60,7 @@ public final class ActivityGuard: @unchecked Sendable {
             lock.unlock()
             guard let held else { return }
             ProcessInfo.processInfo.endActivity(held)
-            ActivityGuard.decrement()
+            counter.decrement()
         }
 
         deinit { release() }
@@ -54,7 +68,7 @@ public final class ActivityGuard: @unchecked Sendable {
 
     /// Compteur partagé. Swift 6 refuse une variable statique mutable : l'état vit donc dans
     /// une instance immuable qui protège elle-même son compte.
-    private final class Counter: @unchecked Sendable {
+    fileprivate final class Counter: @unchecked Sendable {
         private let lock = NSLock()
         private var held = 0
 
@@ -78,6 +92,17 @@ public final class ActivityGuard: @unchecked Sendable {
     }
 
     private static let counter = Counter()
+    private static let keepAliveCounter = Counter()
+
+    /// Options d'une activité qui retient la machine éveillée.
+    ///
+    /// `.userInitiated` comprend déjà la désactivation des terminaisons automatique et
+    /// soudaine ; elles sont nommées quand même, parce qu'une capture tuée par le système
+    /// laisserait un fichier ouvert, et que cette garantie ne doit pas dépendre de la
+    /// composition d'un masque qu'on ne relit pas.
+    public static let holdOptions: ProcessInfo.ActivityOptions = [
+        .userInitiated, .automaticTerminationDisabled, .suddenTerminationDisabled,
+    ]
 
     /// Retient la machine éveillée jusqu'au relâchement du jeton rendu.
     ///
@@ -85,14 +110,28 @@ public final class ActivityGuard: @unchecked Sendable {
     /// ou plusieurs fichiers en file, posent chacun leur activité.
     public static func hold(_ reason: Reason) -> Token {
         let activity = ProcessInfo.processInfo.beginActivity(
-            options: .userInitiated, reason: reason.rawValue)
+            options: holdOptions, reason: reason.rawValue)
         counter.increment()
-        return Token(activity: activity)
+        return Token(activity: activity, counter: counter)
+    }
+
+    /// Empêche macOS de quitter l'application de lui-même jusqu'au relâchement du jeton.
+    ///
+    /// Seule la terminaison automatique est suspendue : ni la veille ni l'App Nap ne sont
+    /// retenues, une attente de plusieurs jours ne doit rien coûter à la batterie.
+    /// L'activité équivaut à `disableAutomaticTermination`, mais rend un objet qu'on ne peut
+    /// pas oublier de relâcher.
+    public static func keepAlive(_ reason: KeepAliveReason) -> Token {
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: .automaticTerminationDisabled, reason: reason.rawValue)
+        keepAliveCounter.increment()
+        return Token(activity: activity, counter: keepAliveCounter)
     }
 
     /// Nombre de jetons vivants. Sert aux tests : la fuite d'un jeton ne se voit pas autrement
     /// depuis le processus lui-même.
     public static var activeCount: Int { counter.count }
 
-    fileprivate static func decrement() { counter.decrement() }
+    /// Nombre de jetons de maintien en vie.
+    public static var keepAliveCount: Int { keepAliveCounter.count }
 }
