@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentatie, stemafdrukken en VBx-clustering. De standaard diarisatie-engine.";
 "model.parakeet.details" = "25 Europese talen, waaronder Nederlands. Ingebouwde interpunctie, hoofdlettergebruik en tijdstempels per woord. Hallucineert vrijwel nooit bij stiltes.";
 "model.parakeetV2.details" = "Engelstalige versie, sneller bij puur Engels.";
-"model.vad.details" = "Spraakdetectie: stiltes kunnen vóór de transcriptie worden overgeslagen, voor een snellere verwerking.";
+"model.vad.details" = "Spraakdetectie: laat passages zonder spraak vóór de transcriptie weg.";
 "model.caveat.greekSigma" = "Grieks: het model schrijft nooit de slot-sigma (ς), waardoor woorden als ‘τους’ als ‘του’ verschijnen.";
 "model.languages.single" = "Transcribeert alleen: %@.";
 "model.languages.best" = "Het nauwkeurigst in: %@.";

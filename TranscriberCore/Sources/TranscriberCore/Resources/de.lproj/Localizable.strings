@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentierung, Stimmabdrücke und VBx-Gruppierung. Die Standard-Engine für die Diarisierung.";
 "model.parakeet.details" = "25 europäische Sprachen, darunter Französisch. Zeichensetzung, Groß-/Kleinschreibung und Zeitstempel auf Wortebene von Haus aus. Halluziniert bei Stille praktisch nie.";
 "model.parakeetV2.details" = "Version nur für Englisch, schneller bei reinem Englisch.";
-"model.vad.details" = "Sprachaktivitätserkennung: Stille kann vor der Transkription übersprungen werden, das beschleunigt die Verarbeitung.";
+"model.vad.details" = "Sprachaktivitätserkennung: lässt Stellen ohne Sprache vor der Transkription aus.";
 "model.caveat.greekSigma" = "Griechisch: Das Modell schreibt nie das Schluss-Sigma (ς), sodass Wörter wie „τους“ als „του“ erscheinen.";
 "model.languages.single" = "Transkribiert nur: %@.";
 "model.languages.best" = "Am genauesten in: %@.";

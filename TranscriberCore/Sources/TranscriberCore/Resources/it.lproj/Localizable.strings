@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentazione, impronte vocali e raggruppamento VBx. Il motore di diarizzazione predefinito.";
 "model.parakeet.details" = "25 lingue europee, incluso il francese. Punteggiatura, maiuscole e marche temporali per parola native. Quasi nessuna allucinazione sui silenzi.";
 "model.parakeetV2.details" = "Versione solo inglese, più rapida sull’inglese puro.";
-"model.vad.details" = "Rilevamento del parlato: consente di ignorare i silenzi prima della trascrizione, per un’elaborazione più rapida.";
+"model.vad.details" = "Rilevamento del parlato: mette da parte i passaggi senza parlato prima della trascrizione.";
 "model.caveat.greekSigma" = "Greco: il modello non scrive mai il sigma finale (ς), quindi parole come «τους» diventano «του».";
 "model.languages.single" = "Trascrive solo: %@.";
 "model.languages.best" = "Più preciso in: %@.";

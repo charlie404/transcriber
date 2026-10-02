@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentación, huellas vocales y agrupamiento VBx. El motor de diarización por omisión.";
 "model.parakeet.details" = "25 idiomas europeos, incluido el francés. Puntuación, mayúsculas y marcas de tiempo por palabra de forma nativa. Casi no alucina en los silencios.";
 "model.parakeetV2.details" = "Versión solo para inglés, más rápida con inglés puro.";
-"model.vad.details" = "Detección de voz: permite omitir los silencios antes de la transcripción para acelerar el procesamiento.";
+"model.vad.details" = "Detección de voz: aparta los pasajes sin voz antes de la transcripción.";
 "model.caveat.greekSigma" = "Griego: el modelo nunca escribe la sigma final (ς), así que palabras como «τους» salen como «του».";
 "model.languages.single" = "Solo transcribe: %@.";
 "model.languages.best" = "Más preciso en: %@.";

@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentation, voice embeddings and VBx clustering. The default diarization engine.";
 "model.parakeet.details" = "25 European languages including French. Native punctuation, casing and word-level timestamps. Almost no hallucination on silence.";
 "model.parakeetV2.details" = "English-only version, faster on pure English.";
-"model.vad.details" = "Speech detection: lets silence be skipped before transcription, for faster processing.";
+"model.vad.details" = "Speech detection: sets aside the passages without speech before transcription.";
 "model.caveat.greekSigma" = "Greek: the model never writes the final sigma (ς), so words such as “τους” come out as “του”.";
 "model.languages.single" = "Transcribes %@ only.";
 "model.languages.best" = "Most accurate in %@.";

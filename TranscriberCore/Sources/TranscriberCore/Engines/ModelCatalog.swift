@@ -380,7 +380,7 @@ public enum ModelCatalog {
                 details: NSLocalizedString(
                     "model.vad.details", bundle: .module,
                     value:
-                        "Speech detection: lets silence be skipped before transcription, for faster processing.",
+                        "Speech detection: sets aside the passages without speech before transcription.",
                     comment: ""),
                 languages: nil,
                 manifest: .voiceActivity),

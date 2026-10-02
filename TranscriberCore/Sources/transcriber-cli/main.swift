@@ -110,7 +110,7 @@ let usage = """
       --voice-threshold <0-1>   Minimum similarity to reuse a known person
       --no-voice-library        Do not match the known voices
       --remove-fillers          Remove the filler words
-      --skip-silence            Skip the silences (faster transcription)
+      --skip-silence            Set aside the passages without speech before transcribing
       --no-language-repair      Do not retry the passages that drifted into another language
       --repair-fragment <s>     Longest passage retried in one piece (default 6)
       --repair-threshold <0-1>  Share of a segment that must look foreign to retry it

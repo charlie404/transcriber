@@ -81,7 +81,7 @@
 "model.diarizer.details" = "Segmentation, empreintes vocales et regroupement VBx. Le moteur de diarisation par défaut.";
 "model.parakeet.details" = "25 langues européennes dont le français. Ponctuation, majuscules et horodatage au mot. N'hallucine pratiquement pas sur les silences.";
 "model.parakeetV2.details" = "Version anglophone, plus rapide sur de l'anglais pur.";
-"model.vad.details" = "Détection de parole : permet de retirer les silences avant la transcription pour aller plus vite.";
+"model.vad.details" = "Détection de parole : écarte les passages sans parole avant la transcription.";
 "model.caveat.greekSigma" = "Grec : le modèle n'écrit jamais le sigma final (ς), si bien que des mots comme « τους » sortent en « του ».";
 "model.languages.single" = "Transcrit uniquement : %@.";
 "model.languages.best" = "Plus précis en : %@.";

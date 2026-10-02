@@ -81,7 +81,7 @@
 "model.diarizer.details" = "分段、声纹嵌入和 VBx 聚类。默认的说话人分离引擎。";
 "model.parakeet.details" = "支持 25 种欧洲语言，包括法语。原生支持标点、大小写和逐字时间戳。在静音处几乎不会产生幻觉。";
 "model.parakeetV2.details" = "纯英语版本，处理纯英语内容更快。";
-"model.vad.details" = "语音检测：可在转写前跳过静音，加快处理速度。";
+"model.vad.details" = "语音检测：在转写前剔除没有语音的段落。";
 "model.caveat.greekSigma" = "希腊语：该模型从不写出词尾的 sigma（ς），因此“τους”这类词会变成“του”。";
 "model.languages.single" = "仅转写%@。";
 "model.languages.best" = "准确度最高的语言：%@。";
