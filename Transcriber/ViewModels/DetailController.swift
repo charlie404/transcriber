@@ -115,7 +115,7 @@ final class DetailController {
         guard !processingNow, let recording else { return }
         document?.commitPendingEdit(undoManager: undoManager)
         let edits = model.manualEditSummary(of: recordingId)
-        if edits.isEmpty {
+        if edits?.isEmpty == true {
             model.enqueue(recording)
         } else {
             pendingReprocess = ReprocessWarning(kind: .reprocess, edits: edits)
@@ -129,7 +129,7 @@ final class DetailController {
         guard !processingNow, hasTranscript else { return }
         document?.commitPendingEdit(undoManager: undoManager)
         let edits = model.manualEditSummary(of: recordingId)
-        if edits.isEmpty {
+        if edits?.isEmpty == true {
             startRediarization(choice: nil)
         } else {
             pendingReprocess = ReprocessWarning(kind: .rediarize(choice: nil), edits: edits)

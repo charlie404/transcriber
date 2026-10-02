@@ -47,7 +47,8 @@ extension AppModel {
         if isMenuBarRecording || isMenuBarStopping {
             await stopMenuBarRecording(offeringRecovery: false)
         }
-        if recorder.isRecording, let result = await recorder.stop() { importRecording(result) }
+        // L'arrêt importe l'enregistrement ; s'il est déjà en cours, il est attendu.
+        if recorder.isRecording { _ = await recorder.stop() }
     }
 
     // MARK: - Barre des menus

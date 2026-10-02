@@ -19,7 +19,8 @@ struct ReprocessWarning: Identifiable {
 
     let id = UUID()
     let kind: Kind
-    let edits: [(kind: ManualEdit.Kind, count: Int)]
+    /// Nil quand la base n'a pas pu dire quelles corrections porte la transcription.
+    let edits: [(kind: ManualEdit.Kind, count: Int)]?
 
     var title: String {
         switch kind {
@@ -54,7 +55,12 @@ struct ReprocessWarning: Identifiable {
         let kept = String(
             localized:
                 "The current version is kept: More ▸ Restore Previous Version brings it back.")
-        return [Self.correctionsLine(edits), consequence, kept].joined(separator: "\n\n")
+        let corrections =
+            edits.map(Self.correctionsLine)
+            ?? String(
+                localized:
+                    "Transcriber could not read which corrections this transcript carries, so it asks before replacing it.")
+        return [corrections, consequence, kept].joined(separator: "\n\n")
     }
 
     /// « Corrections de cette transcription : 2 corrections de texte et 1 nom de locuteur. »
@@ -64,7 +70,9 @@ struct ReprocessWarning: Identifiable {
         return String(localized: "Corrections in this transcript: \(list).")
     }
 
-    private static func phrase(for kind: ManualEdit.Kind, count: Int) -> String {
+    /// Nom d'une sorte de correction, partagé avec les confirmations de la bibliothèque : une
+    /// correction se nomme pareil dans les deux.
+    static func phrase(for kind: ManualEdit.Kind, count: Int) -> String {
         switch kind {
         case .text: return String(localized: "\(count) text corrections")
         case .speakerName: return String(localized: "\(count) speaker names")

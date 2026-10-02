@@ -7,7 +7,7 @@ enum WelcomeWindow {
     static let id = "welcome"
 }
 
-/// Accueil du premier lancement (D3-02, D3-21, G2-06).
+/// Accueil du premier lancement.
 ///
 /// Sur un Mac neuf, le premier fichier déposé déclenchait en silence un téléchargement d'un
 /// demi-gigaoctet sous une barre figée à « Diarisation 45 % », puis une trentaine de secondes
@@ -75,7 +75,7 @@ struct WelcomeView: View {
                 )
                 fact(
                     "lock.shield",
-                    "Everything runs on this Mac. Your recordings and transcripts are not sent anywhere."
+                    "Everything runs on this Mac. Your recordings and transcripts stay on it, unless you turn on an external analysis service, which tells you where it sends them."
                 )
                 fact(
                     "arrow.down.circle",

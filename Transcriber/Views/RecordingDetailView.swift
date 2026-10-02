@@ -96,6 +96,17 @@ struct RecordingDetailView: View {
         controller?.document?.flushExportRefresh()
     }
 
+    /// Avant un déplacement de l'espace de travail : la saisie en cours est écrite, et une
+    /// analyse ou une réponse en cours est arrêtée. Terminée pendant la copie, elle écrivait
+    /// son résultat dans l'ancienne base, mise à la corbeille à la fin du déplacement, et
+    /// l'utilisateur la croyait enregistrée. Arrêtée, elle se relance une fois le déplacement
+    /// fini, la question restant dans son fil.
+    private func prepareForWorkspaceMove() {
+        writePendingInput()
+        controller?.document?.stopAnalysis()
+        controller?.document?.stopAnswer()
+    }
+
     /// Même écriture à la fin de l'application, note du coffre comprise, sur le fil principal.
     ///
     /// `rename` et le regroupement des corrections réécrivent la note hors du fil principal,
@@ -165,7 +176,7 @@ struct RecordingDetailView: View {
         if let draft = titleDraft, draft.recordingId != recordingId { titleDraft = nil }
         if moveWatch == nil {
             let view = self
-            moveWatch = WorkspaceMoveWatch(model: model) { view.writePendingInput() }
+            moveWatch = WorkspaceMoveWatch(model: model) { view.prepareForWorkspaceMove() }
         }
         let controller: DetailController
         if let existing = self.controller {

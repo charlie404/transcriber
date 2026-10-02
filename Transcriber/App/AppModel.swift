@@ -184,6 +184,8 @@ final class AppModel {
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
         self.workspace = settings.workspace
+        recorder.onFinished = { [weak self] result in self?.importRecording(result) }
+        recorder.onLiveTranscriptionEnded = { [weak self] in self?.applyEngineSettingsIfNeeded() }
         start()
     }
 

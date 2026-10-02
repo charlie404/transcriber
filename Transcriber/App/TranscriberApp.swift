@@ -54,7 +54,6 @@ struct TranscriberApp: App {
         .defaultSize(width: 1440, height: 900)
         .commands {
             TranscriberCommands(model: model)
-            ShellCommands(model: model)
             SupportCommands(model: model)
         }
 
@@ -74,14 +73,21 @@ struct TranscriberApp: App {
         //
         // Une capture de barre des menus garde l'icône tant qu'elle tourne : la masquer
         // retirait le seul bouton qui l'arrête, et l'enregistrement continuait sans trace
-        // visible. Une capture lancée par un appel fait donc apparaître l'icône rouge même
-        // quand elle est masquée.
+        // visible. Une capture lancée par un appel fait donc apparaître l'icône d'enregistrement
+        // même quand elle est masquée.
         MenuBarExtra(
             "Transcriber",
             systemImage: model.isRecordingAnywhere ? "record.circle.fill" : "waveform",
             isInserted: Binding(
                 get: { model.settings.showMenuBarExtra || model.isMenuBarCaptureActive },
-                set: { model.settings.showMenuBarExtra = $0 })
+                // SwiftUI rappelle ce setter au lancement, sans geste de l'utilisateur, avec la
+                // valeur déjà en place : l'assigner écrivait le réglage dans les préférences à
+                // chaque lancement. Seul un vrai changement (icône retirée à la souris) l'écrit.
+                set: { inserted in
+                    let shown = model.settings.showMenuBarExtra || model.isMenuBarCaptureActive
+                    guard inserted != shown else { return }
+                    model.settings.showMenuBarExtra = inserted
+                })
         ) {
             MenuBarView()
                 .environment(model)
@@ -143,6 +149,14 @@ struct TranscriberCommands: Commands {
             Button("Import Folder…") { importFromMenu(.folders) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(!model.isLibraryAvailable)
+            // Rangé avec les deux autres imports, et non grisé quand le réglage est coupé :
+            // la feuille qu'il ouvre dit quel réglage activer. Il ramène la fenêtre principale,
+            // qui porte la feuille, même si elle n'a jamais été montrée.
+            Button("Import from a URL…") {
+                showLibraryWindow()
+                model.presentStreamImport = true
+            }
+            .disabled(!model.isLibraryAvailable)
             Divider()
             Menu("Export Selection") {
                 ForEach(ExportFormat.allCases.filter { !$0.isBinary }) { format in
@@ -236,7 +250,7 @@ struct TranscriberCommands: Commands {
                 model.sidebarSelection = .recorder
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
-            // L'import par adresse est dans le menu Fichier (`ShellCommands`).
+            // L'import par adresse est dans le menu Fichier, avec les deux autres imports.
             Divider()
             // La file efface ses travaux annulés de la base.
             Button("Cancel All") { model.cancelAll() }

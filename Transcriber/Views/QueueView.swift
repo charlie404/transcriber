@@ -173,7 +173,9 @@ struct FailureLine: View {
         Text(message)
             .font(.caption)
             .foregroundStyle(.orange)
-            .lineLimit(3)
+            // Trois lignes dans une rangée de liste ; le volet de détail, seul à rendre le
+            // message sélectionnable, le montre entier (FFmpeg absent, modèle manquant…).
+            .lineLimit(selectable ? nil : 3)
             .fixedSize(horizontal: false, vertical: true)
     }
 

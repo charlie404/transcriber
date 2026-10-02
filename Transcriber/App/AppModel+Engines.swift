@@ -36,9 +36,17 @@ extension AppModel {
     /// du document affichait l'ancien modèle jusqu'à la relance. La file reçoit un nouveau
     /// pipeline pour les travaux qui démarreront ensuite ; le fichier en cours garde le sien,
     /// libéré à sa fin.
+    ///
+    /// Pendant une capture avec texte en direct, le changement attend la fin de celui-ci : le
+    /// direct emprunte le moteur de transcription du pipeline, et la file libère tout de suite
+    /// un pipeline retiré quand elle est vide. Le moteur était alors démonté en pleine capture,
+    /// rechargé à la tranche suivante (une seconde et demie, mémoire doublée par le
+    /// préchargement du nouveau), et une tranche en cours de décodage pouvait arrêter le direct.
+    /// La fin du direct rappelle cette fonction (`RecordingModel.onLiveTranscriptionEnded`).
     func applyEngineSettingsIfNeeded() {
         guard let store, let queue = jobQueue,
-            engineConfiguration != EngineConfiguration(settings)
+            engineConfiguration != EngineConfiguration(settings),
+            !recorder.isLiveTranscribing
         else { return }
         let pipeline = makePipeline(store: store)
         self.pipeline = pipeline

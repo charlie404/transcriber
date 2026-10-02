@@ -290,9 +290,9 @@ struct RecorderView: View {
                 .tint(recorder.isRecording ? .red : .accentColor)
                 .disabled(
                     (!recorder.sources.microphone && !recorder.sources.systemAudio)
-                        || model.isMenuBarRecording || recorder.state == .preparing)
+                        || model.isMenuBarCaptureActive || recorder.state == .preparing)
                 .help(
-                    model.isMenuBarRecording
+                    model.isMenuBarCaptureActive
                         ? String(localized: "A recording started from the menu bar is running.")
                         : String(localized: "Start or stop the recording"))
 
@@ -384,9 +384,9 @@ struct RecorderView: View {
 
     private func toggle() async {
         if recorder.isRecording {
+            // L'enregistrement est importé par l'arrêt lui-même (`RecordingModel.onFinished`).
             if let result = await recorder.stop() {
                 lastResult = result
-                model.importRecording(result)
             } else if case .failed = recorder.state {
                 // Le début de la capture est sur le disque : le proposer tout de suite, au lieu
                 // de le laisser au balayage du lancement suivant.
@@ -394,9 +394,10 @@ struct RecorderView: View {
                 model.offerRecoveryAfterFailedStop()
             }
         } else {
-            // Une capture depuis la barre des menus tourne peut-etre deja : deux sessions
-            // sur le meme micro ecriraient deux fichiers rivaux.
-            guard !model.isMenuBarRecording else { return }
+            // Une capture de la barre des menus peut tourner, démarrer ou refermer son
+            // fichier : deux sessions sur le même micro écriraient deux fichiers rivaux, et
+            // l'échec de son arrêt ouvrirait la reprise par-dessus celle-ci.
+            guard !model.isMenuBarCaptureActive else { return }
             if recorder.sources.systemAudio {
                 recorder.refreshPermissions()
                 if recorder.screenPermission != .granted {

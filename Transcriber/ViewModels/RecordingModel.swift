@@ -78,6 +78,19 @@ final class RecordingModel {
     private var liveFeed: AsyncStream<[Float]>.Continuation?
     private var watchTask: Task<Void, Never>?
     private var listensForDevices = false
+    /// Arrêt en cours : un second appel l'attend au lieu de rendre la main aussitôt.
+    private var stopTask: Task<RecordingResult?, Never>?
+
+    /// Reçoit l'enregistrement refermé, une fois, avant que `stop()` rende la main.
+    ///
+    /// L'import se faisait chez l'appelant de `stop()`. Un ⌘Q pendant la fermeture du fichier
+    /// appelait `stop()` une seconde fois, qui rendait nil aussitôt : l'application quittait
+    /// avant la fin de l'écriture, et le premier appelant n'avait pas toujours le temps
+    /// d'importer. L'import fait partie de l'arrêt, que tous les appelants attendent.
+    var onFinished: (@MainActor (RecordingResult) -> Void)?
+
+    /// Prévenu quand le texte en direct cesse d'emprunter le moteur du pipeline.
+    var onLiveTranscriptionEnded: (@MainActor () -> Void)?
 
     var isRecording: Bool {
         if case .recording = state { return true }
@@ -218,6 +231,12 @@ final class RecordingModel {
 
     /// Arrête l'enregistrement et renvoie le fichier produit, nil si l'arrêt a échoué.
     func stop() async -> RecordingResult? {
+        if let stopTask {
+            // Le premier appelant reçoit le résultat ; celui-ci attend seulement la fin de
+            // l'écriture et de l'import.
+            _ = await stopTask.value
+            return nil
+        }
         guard let session, isRecording else { return nil }
         levelTask?.cancel()
         timerTask?.cancel()
@@ -228,17 +247,24 @@ final class RecordingModel {
         self.session = nil
         levels = CaptureLevels()
         elapsed = 0
-        do {
-            let result = try await session.stop()
-            state = .idle
-            return result
-        } catch {
-            // `stop` lève quand une écriture a échoué en cours de route (disque plein, volume
-            // débranché). Avaler l'erreur laissait croire à un enregistrement réussi alors que
-            // le fichier est tronqué.
-            state = .failed(error.localizedDescription)
-            return nil
+        let task = Task { @MainActor [weak self] () -> RecordingResult? in
+            do {
+                let result = try await session.stop()
+                self?.state = .idle
+                self?.onFinished?(result)
+                return result
+            } catch {
+                // `stop` lève quand une écriture a échoué en cours de route (disque plein,
+                // volume débranché). Avaler l'erreur laissait croire à un enregistrement réussi
+                // alors que le fichier est tronqué.
+                self?.state = .failed(error.localizedDescription)
+                return nil
+            }
         }
+        stopTask = task
+        let result = await task.value
+        stopTask = nil
+        return result
     }
 
     private func observeLevels(_ session: RecordingSession) {
@@ -335,6 +361,8 @@ final class RecordingModel {
         liveFeed = nil
         liveFeedTask?.cancel()
         liveFeedTask = nil
+        guard isLiveTranscribing else { return }
         isLiveTranscribing = false
+        onLiveTranscriptionEnded?()
     }
 }

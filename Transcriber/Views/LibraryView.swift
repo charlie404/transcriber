@@ -218,7 +218,10 @@ struct LibraryView: View {
             } message: {
                 Text(LibraryConfirmations.audioMessage(
                     ownership: model.audioOwnership(of: audioTargets),
-                    single: audioTargets.count == 1))
+                    single: audioTargets.count == 1,
+                    needingWorkingCopy: PlaybackSource.needingWorkingCopy(
+                        audioTargets.compactMap { model.recording(id: $0) }
+                    ).count))
             }
     }
 
@@ -779,23 +782,8 @@ enum LibraryConfirmations {
     /// Corrections dans l'ordre et avec les mots de la confirmation du volet de détail
     /// (`ReprocessWarning`), dans la langue de l'interface.
     private static func corrections(_ edits: [(kind: ManualEdit.Kind, count: Int)]) -> String {
-        ListFormatter.localizedString(byJoining: edits.map { phrase(for: $0.kind, count: $0.count) })
-    }
-
-    /// Mêmes clés que `ReprocessWarning`, qui garde sa version privée : une correction se
-    /// nomme pareil dans les deux confirmations.
-    private static func phrase(for kind: ManualEdit.Kind, count: Int) -> String {
-        switch kind {
-        case .text: return String(localized: "\(count) text corrections")
-        case .speakerName: return String(localized: "\(count) speaker names")
-        case .personLink: return String(localized: "\(count) speakers linked to a person")
-        case .speakerMerge: return String(localized: "\(count) speaker merges")
-        case .speakerSplit: return String(localized: "\(count) speaker splits")
-        case .reassignment: return String(localized: "\(count) reassigned segments")
-        case .segmentSplit: return String(localized: "\(count) split segments")
-        case .segmentMerge: return String(localized: "\(count) merged segments")
-        case .review: return String(localized: "\(count) passages marked as reviewed")
-        }
+        ListFormatter.localizedString(
+            byJoining: edits.map { ReprocessWarning.phrase(for: $0.kind, count: $0.count) })
     }
 }
 

@@ -55569,59 +55569,6 @@
         }
       }
     },
-    "Everything runs on this Mac. Your recordings and transcripts are not sent anywhere.": {
-      "comment": "Welcome window, second fact.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles läuft auf diesem Mac. Deine Aufnahmen und Transkripte werden nirgendwohin gesendet."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo se hace en este Mac. Tus grabaciones y transcripciones no se envían a ninguna parte."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout se passe sur ce Mac. Vos enregistrements et vos transcriptions ne sont envoyés nulle part."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tutto avviene su questo Mac. Le tue registrazioni e trascrizioni non vengono inviate da nessuna parte."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべての処理はこのMacで行われます。録音や文字起こしがどこかに送信されることはありません。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles gebeurt op deze Mac. Je opnamen en transcripten worden nergens naartoe gestuurd."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tudo é feito neste Mac. Suas gravações e transcrições não são enviadas a lugar nenhum."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一切都在这台 Mac 上完成。你的录音和文字稿不会发送到任何地方。"
-          }
-        }
-      }
-    },
     "The network is used to download the models once, and for what you ask for. Settings ▸ Privacy lists every case.": {
       "comment": "Welcome window, third fact.",
       "localizations": {
@@ -63853,6 +63800,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在完成录音…"
+          }
+        }
+      }
+    },
+    "Everything runs on this Mac. Your recordings and transcripts stay on it, unless you turn on an external analysis service, which tells you where it sends them.": {
+      "comment": "Welcome window, privacy line. An external analysis service is an optional setting (Settings ▸ Analysis) that sends transcripts to a provider.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles läuft auf diesem Mac. Deine Aufnahmen und Transkripte bleiben darauf, außer du aktivierst einen externen Analysedienst, der dir sagt, wohin er sie sendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo se hace en este Mac. Tus grabaciones y transcripciones se quedan en él, salvo que actives un servicio de análisis externo, que te indica adónde las envía."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout se passe sur ce Mac. Vos enregistrements et vos transcriptions y restent, sauf si vous activez un service d'analyse externe, qui vous dit où il les envoie."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto avviene su questo Mac. Le tue registrazioni e trascrizioni restano qui, a meno che tu non attivi un servizio di analisi esterno, che ti dice dove le invia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての処理はこのMacで行われます。録音や文字起こしはこのMacに残ります。外部分析サービスをオンにした場合を除きます。その場合は送信先が表示されます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles gebeurt op deze Mac. Je opnamen en transcripten blijven erop, tenzij je een externe analysedienst inschakelt, die je zegt waarheen hij ze stuurt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo é feito neste Mac. Suas gravações e transcrições ficam nele, a menos que você ative um serviço de análise externo, que informa para onde as envia."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一切都在这台 Mac 上完成。你的录音和文字稿会留在这台 Mac 上，除非你开启外部分析服务；开启时会告诉你发送到哪里。"
+          }
+        }
+      }
+    },
+    "Transcriber could not read which corrections this transcript carries, so it asks before replacing it.": {
+      "comment": "Confirmation before reprocessing a transcript, shown when the database could not be read to list the user's corrections.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber konnte nicht lesen, welche Korrekturen dieses Transkript enthält, und fragt deshalb, bevor es ersetzt wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber no ha podido leer qué correcciones tiene esta transcripción, así que pregunta antes de sustituirla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber n'a pas pu lire quelles corrections porte cette transcription : il demande donc avant de la remplacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber non è riuscito a leggere quali correzioni contiene questa trascrizione, quindi chiede prima di sostituirla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この文字起こしに含まれる修正を読み取れなかったため、置き換える前に確認します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber kon niet lezen welke correcties dit transcript bevat en vraagt daarom eerst voordat het wordt vervangen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Transcriber não conseguiu ler quais correções esta transcrição tem, por isso pergunta antes de substituí-la."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber 无法读取这份文字稿包含哪些修改，因此在替换前先征求你的确认。"
           }
         }
       }

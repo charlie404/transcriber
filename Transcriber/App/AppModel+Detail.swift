@@ -23,11 +23,13 @@ extension AppModel {
 
     /// Corrections que porte la transcription, dans l'ordre où la confirmation les cite. Le
     /// statut du fichier n'y entre pas (`ReprocessRules`).
-    func manualEditSummary(of recordingId: Int64) -> [(kind: ManualEdit.Kind, count: Int)] {
-        guard let store,
-            let edits = try? ReprocessRules.editsToConfirm(recordingId: recordingId, in: store)
-        else { return [] }
-        return edits
+    ///
+    /// Nil quand la base ne répond pas : l'appelant demande alors confirmation, comme la
+    /// bibliothèque. Une liste vide, rendue pour une erreur, faisait retraiter sans question
+    /// un fichier dont on ne savait rien.
+    func manualEditSummary(of recordingId: Int64) -> [(kind: ManualEdit.Kind, count: Int)]? {
+        guard let store else { return nil }
+        return try? ReprocessRules.editsToConfirm(recordingId: recordingId, in: store)
     }
 
     func previousTranscripts(of recordingId: Int64) -> [TranscriptSnapshot] {

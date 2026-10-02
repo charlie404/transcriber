@@ -408,7 +408,7 @@ struct DiarizationSettingsSheet: View {
     private func request() {
         controller.document?.commitPendingEdit(undoManager: controller.undoManager)
         let edits = model.manualEditSummary(of: controller.recordingId)
-        if edits.isEmpty {
+        if edits?.isEmpty == true {
             start()
         } else {
             warning = ReprocessWarning(kind: .rediarize(choice: options), edits: edits)
