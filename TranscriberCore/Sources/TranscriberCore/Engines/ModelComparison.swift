@@ -86,7 +86,7 @@ public struct ModelComparison: Sendable {
         let confidences = output.words.map(\.confidence)
         return Side(
             modelId: modelId,
-            modelName: await engine.displayName,
+            modelName: engine.displayName,
             text: output.text,
             wordCount: output.words.count,
             averageConfidence: confidences.isEmpty

@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "questa cartella appartiene allo spazio di lavoro di Transcriber, i cui file sono già nella libreria";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "L’audio normalizzato è stato eliminato. Importa di nuovo il file.";
 "pipeline.recordingIdentifier" = "identificativo della registrazione";
 "pipeline.recordingNotFound" = "registrazione %lld";
+"progress.activity.preparingModels" = "Preparazione dei modelli";
+"progress.activity.groupingVoices" = "Raggruppamento delle voci";
+"progress.activity.detectingSpeech" = "Rilevamento del parlato";
+"progress.activity.checkingLanguage" = "Verifica della lingua";
+"pipeline.enhancementFailed" = "Impossibile normalizzare il volume e ridurre il rumore (%@). È stato usato l'audio originale.";
+"pipeline.silenceSkippingFailed" = "Impossibile ignorare i silenzi (%@). È stato trascritto l'intero file.";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Motore audio non disponibile";

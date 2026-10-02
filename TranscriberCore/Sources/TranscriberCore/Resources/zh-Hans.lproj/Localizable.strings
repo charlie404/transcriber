@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "此文件夹属于 Transcriber 的工作区，其中的文件已在资料库中";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "标准化音频已被删除，需要重新导入文件。";
 "pipeline.recordingIdentifier" = "录音标识符";
 "pipeline.recordingNotFound" = "录音 %lld";
+"progress.activity.preparingModels" = "正在准备模型";
+"progress.activity.groupingVoices" = "正在归类声音";
+"progress.activity.detectingSpeech" = "正在检测语音";
+"progress.activity.checkingLanguage" = "正在检查语言";
+"pipeline.enhancementFailed" = "无法进行响度标准化和降噪（%@）。已使用原始音频。";
+"pipeline.silenceSkippingFailed" = "无法跳过静音（%@）。已转写整个文件。";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "音频引擎不可用";

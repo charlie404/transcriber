@@ -417,6 +417,26 @@ public final class AppDatabase: Sendable {
             }
         }
 
+        // MARK: Lot C2 (traitement) : file de traitement persistée
+        // La file ne vivait qu'en mémoire : ⌘Q ou un plantage au milieu d'un lot de vingt
+        // fichiers n'en laissait proposer qu'un à la reprise, et les dix-neuf autres gardaient
+        // l'horloge « en attente » sans plus jamais être traités. Une ligne par travail en
+        // file, emportée avec l'enregistrement qu'elle désigne.
+        // Nom et schéma à garder tels quels : des passes de tests de développement ont pu
+        // appliquer cette migration à une bibliothèque réelle. `ifNotExists` couvre le cas où
+        // elle serait renommée malgré tout : une base portant déjà la table échouerait sinon
+        // sur elle, et ne recevrait plus aucune migration suivante.
+        migrator.registerMigration("rel-c2-jobQueue") { db in
+            try db.create(table: "queuedJob", options: .ifNotExists) { t in
+                t.primaryKey("recordingId", .integer)
+                    .references("recording", onDelete: .cascade)
+                t.column("kind", .text).notNull()
+                t.column("rank", .integer).notNull()
+                t.column("options", .blob)
+                t.column("enqueuedAt", .datetime).notNull()
+            }
+        }
+
         return migrator
     }
 

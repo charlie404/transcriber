@@ -63,6 +63,14 @@ public enum RecordingStatus: String, Codable, Sendable {
     case done
     case failed
     case cancelled
+
+    // Ajout du lot C2 (traitement). Un fichier muet, ou de musique, se terminait en échec
+    // avec un message moteur en anglais, ou en « terminé » sans aucun segment, que le volet
+    // affichait « Pas encore transcrit » en invitant à relancer pour le même résultat. Ni
+    // l'un ni l'autre n'est vrai : le traitement a abouti et n'a trouvé personne. La colonne
+    // est un texte libre, la valeur nouvelle ne demande aucune migration.
+    /// Traitement mené à son terme sans aucune parole trouvée : ni mot ni tour de parole.
+    case noSpeech
 }
 
 // MARK: - Recording

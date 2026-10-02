@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "dieser Ordner gehört zum Arbeitsbereich von Transcriber, dessen Dateien bereits in der Mediathek sind";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "Das normalisierte Audio wurde gelöscht. Importiere die Datei erneut.";
 "pipeline.recordingIdentifier" = "Kennung der Aufnahme";
 "pipeline.recordingNotFound" = "Aufnahme %lld";
+"progress.activity.preparingModels" = "Modelle vorbereiten";
+"progress.activity.groupingVoices" = "Stimmen gruppieren";
+"progress.activity.detectingSpeech" = "Sprache erkennen";
+"progress.activity.checkingLanguage" = "Sprache prüfen";
+"pipeline.enhancementFailed" = "Lautstärkeanpassung und Rauschunterdrückung konnten nicht angewendet werden (%@). Das Originalaudio wurde verwendet.";
+"pipeline.silenceSkippingFailed" = "Stille konnte nicht übersprungen werden (%@). Die gesamte Datei wurde transkribiert.";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Audio-Engine nicht verfügbar";

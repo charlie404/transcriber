@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "deze map hoort bij de werkruimte van Transcriber, waarvan de bestanden al in de bibliotheek staan";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "De genormaliseerde audio is verwijderd. Importeer het bestand opnieuw.";
 "pipeline.recordingIdentifier" = "identificatie van de opname";
 "pipeline.recordingNotFound" = "opname %lld";
+"progress.activity.preparingModels" = "Modellen voorbereiden";
+"progress.activity.groupingVoices" = "Stemmen groeperen";
+"progress.activity.detectingSpeech" = "Spraak detecteren";
+"progress.activity.checkingLanguage" = "Taal controleren";
+"pipeline.enhancementFailed" = "Luidheid normaliseren en ruis verminderen is niet gelukt (%@). De originele audio is gebruikt.";
+"pipeline.silenceSkippingFailed" = "Stiltes overslaan is niet gelukt (%@). Het hele bestand is getranscribeerd.";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Audio-engine niet beschikbaar";

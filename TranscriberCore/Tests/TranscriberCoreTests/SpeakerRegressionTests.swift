@@ -925,7 +925,11 @@ final class SpeakerRegressionTests: XCTestCase {
         try await pipeline.process(recordingId: id, options: options) { _ in }
 
         let replaced = try XCTUnwrap(store.loadDocument(recordingId: id))
-        XCTAssertNotEqual(replaced.speakers.first?.resolvedName, "Inès")
+        // Le nom suit le locuteur d'une version à l'autre (report par recouvrement temporel),
+        // mais la correction de texte, elle, est remplacée par la nouvelle transcription :
+        // seul l'instantané la rend.
+        XCTAssertEqual(replaced.speakers.first?.resolvedName, "Inès")
+        XCTAssertNotEqual(replaced.segments.first?.text, "Bonjour Inès")
         XCTAssertFalse(try store.hasManualEdits(recordingId: id), "la nouvelle version ne porte aucune correction")
         let snapshots = store.transcriptSnapshots(recordingId: id)
         XCTAssertEqual(snapshots.count, 1)

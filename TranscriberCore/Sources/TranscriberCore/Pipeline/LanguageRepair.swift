@@ -122,6 +122,11 @@ public enum LanguageRepair {
     /// dans une autre langue sans que cela en fasse la sienne. La langue n'est retenue que si
     /// elle est nettement majoritaire, faute de quoi le document est probablement bilingue et
     /// il vaut mieux ne rien reprendre.
+    ///
+    /// Chaque segment est classé par `LanguageDetector`, restreint aux langues que les modèles
+    /// produisent et qui reconnaît les cinq langues que le système ignore : laissé libre, le
+    /// reconnaisseur classait un document lituanien en slovaque, et la reprise abîmait alors
+    /// un texte juste.
     public static func dominantLanguage(
         of segments: [TranscriptMerger.MergedSegment], minimumShare: Double = 0.6
     ) -> String? {
@@ -130,10 +135,11 @@ public enum LanguageRepair {
         for segment in segments {
             let words = segment.words.count
             guard words >= 8, !segment.isInaudible else { continue }
-            guard let classification = classify(segment.text, constraints: nil),
+            let trimmed = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 12, let classification = LanguageDetector.identify(trimmed),
                 classification.confidence >= 0.5
             else { continue }
-            weights[classification.language, default: 0] += words
+            weights[LanguageDetector.baseCode(classification.language), default: 0] += words
             total += words
         }
         guard total > 0 else { return nil }
@@ -286,6 +292,15 @@ public enum LanguageRepair {
         guard dominant != driftLanguage else {
             outcome.dominantLanguage = dominant
             outcome.abandonedReason = "document déjà dans la langue de dérive"
+            return (segments, outcome)
+        }
+        // Le jugement d'une dérive repose sur le reconnaisseur du système, contraint à la
+        // langue du document et à l'anglais. Pour une langue qu'il ignore, il prendrait
+        // chaque phrase pour de l'anglais : mesuré en lituanien, la reprise faisait passer un
+        // énoncé de 2 à 7 mots erronés. Mieux vaut ne rien reprendre.
+        guard LanguageDetector.isVerifiable(dominant) else {
+            outcome.dominantLanguage = dominant
+            outcome.abandonedReason = "langue que le détecteur du système ne reconnaît pas"
             return (segments, outcome)
         }
         outcome.dominantLanguage = dominant

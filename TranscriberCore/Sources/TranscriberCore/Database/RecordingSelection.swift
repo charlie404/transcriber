@@ -78,7 +78,9 @@ public enum RecordingSelection {
         var running: [Int64] = []
         for id in ids {
             switch status[id] {
-            case .done: done.append(id)
+            // Un fichier traité sans parole trouvée l'a été jusqu'au bout : le refaire, à
+            // réglages égaux, rendrait le même vide.
+            case .done, .noSpeech: done.append(id)
             case .processing: running.append(id)
             case .pending, .failed, .cancelled, nil: toTranscribe.append(id)
             }

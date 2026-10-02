@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "esta pasta pertence ao espaço de trabalho do Transcriber, cujos arquivos já estão na biblioteca";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "O áudio normalizado foi apagado. Importe o arquivo novamente.";
 "pipeline.recordingIdentifier" = "identificador da gravação";
 "pipeline.recordingNotFound" = "gravação %lld";
+"progress.activity.preparingModels" = "Preparando os Modelos";
+"progress.activity.groupingVoices" = "Agrupando as Vozes";
+"progress.activity.detectingSpeech" = "Detectando a Fala";
+"progress.activity.checkingLanguage" = "Verificando o Idioma";
+"pipeline.enhancementFailed" = "Não foi possível normalizar o volume e reduzir o ruído (%@). O áudio original foi usado.";
+"pipeline.silenceSkippingFailed" = "Não foi possível ignorar os silêncios (%@). O arquivo inteiro foi transcrito.";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Mecanismo de áudio indisponível";

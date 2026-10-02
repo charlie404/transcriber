@@ -70,12 +70,17 @@ public struct DiarizationOptions: Sendable, Hashable, Codable {
 
     public static let `default` = DiarizationOptions()
 
+    /// Le tour minimal vaut 0,5 s par défaut. Quand le réglage n'atteignait pas le moteur, le
+    /// plancher effectif était d'une seconde ; mesuré sur trois réunions AMI, 0,5 s garde les
+    /// répliques brèves (« oui », « d'accord ») sans dégrader aucune des trois : mots des tours
+    /// de moins de 1,5 s bien attribués 26/33, 13/32 et 61/118 contre 22, 13 et 54, mots mal
+    /// attribués 2,5, 3,5 et 5,5 % contre 2,7, 3,5 et 6,0 %. À 0,2 s, une réunion reculait.
     public init(
         numberOfSpeakers: Int? = nil,
         minSpeakers: Int? = nil,
         maxSpeakers: Int? = nil,
         clusteringThreshold: Double = 0.6,
-        minDurationOn: Double = 0.2,
+        minDurationOn: Double = 0.5,
         minDurationOff: Double = 0.5
     ) {
         self.numberOfSpeakers = numberOfSpeakers
@@ -84,6 +89,27 @@ public struct DiarizationOptions: Sendable, Hashable, Codable {
         self.clusteringThreshold = clusteringThreshold
         self.minDurationOn = minDurationOn
         self.minDurationOff = minDurationOff
+    }
+
+    /// Durée sous laquelle un tour de parole est écarté, telle que le diariseur l'applique et
+    /// que l'aplatissement des tours superposés la reprend. Une seule source, pour que le
+    /// réglage atteigne les deux endroits où il compte.
+    public var minimumTurnDuration: Double { max(0, minDurationOn) }
+}
+
+/// Avancement rapporté par un moteur : la fraction faite, et le travail en cours quand
+/// cette fraction ne peut pas avancer seule.
+///
+/// La diarisation ne publie rien entre la fin de la segmentation et la fin du regroupement
+/// des voix : une centaine de secondes pour six heures d'audio, barre figée vers 42 %. Une
+/// fraction seule ne peut pas dire « je travaille » pendant ce temps, une activité le peut.
+public struct EngineProgress: Sendable, Hashable {
+    public var fraction: Double
+    public var activity: PipelineProgress.Activity?
+
+    public init(fraction: Double, activity: PipelineProgress.Activity? = nil) {
+        self.fraction = fraction
+        self.activity = activity
     }
 }
 
@@ -94,6 +120,10 @@ public struct DiarizationOptions: Sendable, Hashable, Codable {
 public protocol TranscriptionEngine: Sendable {
     var identifier: String { get }
     var displayName: String { get }
+    /// Vrai quand les modèles sont chargés : le prochain appel ne paiera ni chargement ni
+    /// compilation. Le traitement s'en sert pour annoncer cette attente plutôt que de
+    /// laisser la barre figée sur « Préparation » une trentaine de secondes.
+    var isPrepared: Bool { get async }
     func prepare() async throws
     /// - Parameters:
     ///   - audioURL: fichier WAV normalisé 16 kHz mono produit par le prétraitement.
@@ -117,12 +147,46 @@ public protocol TranscriptionEngine: Sendable {
 public protocol DiarizationEngine: Sendable {
     var identifier: String { get }
     var displayName: String { get }
+    var isPrepared: Bool { get async }
     func prepare() async throws
     /// - Parameter audioURL: fichier WAV normalisé 16 kHz mono produit par le prétraitement.
+    /// - Returns: les tours de parole, éventuellement superposés quand deux voix parlent en
+    ///   même temps. Une liste vide dit qu'aucune parole n'a été trouvée : ce n'est pas une
+    ///   erreur, un mémo de trois secondes peut porter du texte que la diarisation ne voit pas.
     func diarize(
         audioURL: URL,
         options: DiarizationOptions,
         progress: @Sendable @escaping (Double) -> Void
     ) async throws -> [DiarizedSegment]
+    /// Même travail, avec l'activité en cours quand la fraction ne peut pas avancer.
+    func diarize(
+        audioURL: URL,
+        options: DiarizationOptions,
+        report: @Sendable @escaping (EngineProgress) -> Void
+    ) async throws -> [DiarizedSegment]
     func release() async
+}
+
+extension TranscriptionEngine {
+    /// Un moteur qui ne sait pas le dire est tenu pour prêt : annoncer une préparation qui
+    /// n'a pas lieu serait pire que ne rien annoncer.
+    public var isPrepared: Bool {
+        get async { true }
+    }
+}
+
+extension DiarizationEngine {
+    public var isPrepared: Bool {
+        get async { true }
+    }
+
+    public func diarize(
+        audioURL: URL,
+        options: DiarizationOptions,
+        report: @Sendable @escaping (EngineProgress) -> Void
+    ) async throws -> [DiarizedSegment] {
+        try await diarize(
+            audioURL: audioURL, options: options,
+            progress: { report(EngineProgress(fraction: $0)) })
+    }
 }

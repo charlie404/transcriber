@@ -558,6 +558,8 @@ struct RecordingRow: View {
             Image(systemName: "slash.circle").foregroundStyle(.secondary)
         case .pending:
             Image(systemName: "clock").foregroundStyle(.secondary)
+        case .noSpeech:
+            Image(systemName: "waveform.slash").foregroundStyle(.secondary)
         }
     }
 

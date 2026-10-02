@@ -27,6 +27,25 @@ public enum TranscriptMerger {
         }
     }
 
+    /// Règle de coupure des segments.
+    public enum Segmentation: Sendable, Hashable {
+        /// Coupure en fin de phrase : à une pause, seulement après une phrase finie ou au-delà
+        /// de deux secondes ; à la longueur maximale, après la dernière phrase finie. C'est la
+        /// forme qu'on lit. Mesuré sur trois réunions AMI, les segments coupés au milieu d'une
+        /// phrase et suivis d'une minuscule passent de 18, 12 et 27 à 4, 1 et 3.
+        case sentences
+        /// Coupure à chaque pause de plus de `maxPause`, et au mot qui fait déborder. La
+        /// reprise de langue juge une dérive segment par segment : une phrase anglaise noyée
+        /// dans un long segment français ne franchirait plus son seuil.
+        case pauses
+    }
+
+    /// Pause au-delà de laquelle un segment se coupe même au milieu d'une phrase. En deçà,
+    /// une pause ne coupe qu'après une fin de phrase : coupée à chaque pause de plus de
+    /// 1,2 s, une phrase hésitante se retrouvait sur deux paragraphes dans l'éditeur et dans
+    /// les exports, le second commençant par une minuscule.
+    static let sentenceBreakPause: Double = 2.0
+
     /// Segment fusionné, prêt à être persisté.
     public struct MergedSegment: Sendable, Hashable {
         public var speakerLabel: String?
@@ -73,16 +92,59 @@ public enum TranscriptMerger {
         return overlaps.sorted { $0.start < $1.start }
     }
 
+    /// Ramène des tours superposés à des tours exclusifs : un seul locuteur à la fois.
+    ///
+    /// Reprise exacte de ce que faisait le diariseur avant de rendre les superpositions :
+    /// chaque tour commence au plus tôt à la fin du précédent, et ce qu'il en reste sous la
+    /// durée minimale disparaît. L'attribution des mots est ainsi inchangée ; seule la
+    /// détection des voix superposées gagne les tours d'origine. Les calculs se font en
+    /// simple précision, comme dans le diariseur, pour que les tours limites tombent du même
+    /// côté du plancher.
+    public static func exclusiveTurns(_ turns: [DiarizedSegment], minimumDuration: Double)
+        -> [DiarizedSegment]
+    {
+        let ordered = turns.sorted { $0.start < $1.start }
+        var result: [DiarizedSegment] = []
+        let floor = Float(minimumDuration)
+        for turn in ordered {
+            var start = Float(turn.start)
+            let end = Float(turn.end)
+            if let previous = result.last, start < Float(previous.end) {
+                start = Float(previous.end)
+            }
+            guard start < end else { continue }
+            let duration = end - start
+            guard duration >= floor else { continue }
+            let original = end - Float(turn.start)
+            let scale = original > 0 ? duration / original : 1
+            result.append(
+                DiarizedSegment(
+                    speakerLabel: turn.speakerLabel, start: Double(start), end: Double(end),
+                    quality: Double(max(0, min(1, Float(turn.quality) * scale))),
+                    embedding: turn.embedding))
+        }
+        return result
+    }
+
     /// Attribue chaque mot au locuteur qui recouvre le mieux sa durée, puis regroupe.
+    ///
+    /// - Parameters:
+    ///   - diarization: tours exclusifs, un seul locuteur à la fois, qui décident de
+    ///     l'attribution.
+    ///   - overlapTurns: tours d'origine, éventuellement superposés, qui disent où deux voix
+    ///     parlent ensemble. Absents, les tours d'attribution en tiennent lieu.
     public static func merge(
         words: [TranscribedWord],
         diarization: [DiarizedSegment],
-        options: Options = .default
+        overlapTurns: [DiarizedSegment]? = nil,
+        options: Options = .default,
+        segmentation: Segmentation = .sentences
     ) -> [MergedSegment] {
-        var segments = mergeCore(words: words, diarization: diarization, options: options)
+        var segments = mergeCore(
+            words: words, diarization: diarization, options: options, segmentation: segmentation)
 
         // DIA-12 · Marquage des passages où deux voix se superposent.
-        let overlaps = detectOverlaps(diarization)
+        let overlaps = detectOverlaps(overlapTurns ?? diarization)
         if !overlaps.isEmpty {
             for index in segments.indices {
                 segments[index].hasOverlap = overlaps.contains {
@@ -91,47 +153,132 @@ public enum TranscriptMerger {
             }
         }
 
-        // ASR-12 · Un tour de parole détecté sans aucun mot reconnu est signalé comme
-        // inaudible plutôt que passé sous silence.
-        if !words.isEmpty {
-            for turn in diarization where turn.duration >= options.minInaudibleDuration {
-                // Le critère est l'absence totale de mot reconnu sur le tour de parole :
-                // un passage simplement clairsemé reste une transcription valide.
-                let hasWords = words.contains { word in
-                    let center = (word.start + word.end) / 2
-                    return center >= turn.start && center <= turn.end
-                }
-                guard !hasWords else { continue }
-                segments.append(
-                    MergedSegment(
-                        speakerLabel: turn.speakerLabel, start: turn.start, end: turn.end,
-                        text: inaudibleMarker, words: [], averageConfidence: 0,
-                        speakerQuality: turn.quality, hasOverlap: false, isInaudible: true))
-            }
-            segments.sort { $0.start < $1.start }
-        }
+        // ASR-12 · De la parole détectée sans aucun mot reconnu est signalée comme
+        // inaudible plutôt que passée sous silence.
+        segments.append(
+            contentsOf: inaudibleStretches(
+                words: words, diarization: diarization, minimumDuration: options.minInaudibleDuration))
+        segments.sort { $0.start < $1.start }
         return segments
     }
 
     public static let inaudibleMarker = "[inaudible]"
 
+    /// Plages de parole diarisée où aucun mot n'a été reconnu.
+    ///
+    /// Le critère portait sur le tour entier : un tour qui contenait un seul mot passait pour
+    /// transcrit, et le modèle qui s'arrête avant la fin d'une phrase laissait cinq secondes
+    /// de parole disparaître sans trace. On marque donc aussi le début et la fin d'un tour
+    /// restés sans mot, et un fichier sans aucun mot voit ses tours marqués plutôt que rendus
+    /// en segments vides. Les trous entre deux mots d'un même tour ne le sont pas : le
+    /// diariseur y recolle des silences jusqu'à deux secondes selon le réglage « Silence
+    /// minimal », et un silence n'est pas une parole perdue. Un passage simplement clairsemé
+    /// reste une transcription valide : seul un trou d'au moins `minimumDuration` compte.
+    static func inaudibleStretches(
+        words: [TranscribedWord], diarization: [DiarizedSegment], minimumDuration: Double
+    ) -> [MergedSegment] {
+        let ordered = words.sorted { $0.start < $1.start }
+        var found: [MergedSegment] = []
+        var cursor = 0
+        for turn in diarization.sorted(by: { $0.start < $1.start })
+        where turn.duration >= minimumDuration {
+            // Mots dont le centre tombe dans le tour, les tours étant triés comme les mots.
+            while cursor < ordered.count, center(of: ordered[cursor]) < turn.start {
+                cursor += 1
+            }
+            var inside: [TranscribedWord] = []
+            var index = cursor
+            while index < ordered.count, center(of: ordered[index]) <= turn.end {
+                inside.append(ordered[index])
+                index += 1
+            }
+            guard let firstStart = inside.map(\.start).min(), let lastEnd = inside.map(\.end).max()
+            else {
+                found.append(marker(turn: turn, start: turn.start, end: turn.end))
+                continue
+            }
+            if firstStart - turn.start >= minimumDuration {
+                found.append(marker(turn: turn, start: turn.start, end: firstStart))
+            }
+            if turn.end - lastEnd >= minimumDuration {
+                found.append(marker(turn: turn, start: lastEnd, end: turn.end))
+            }
+        }
+        return found
+    }
+
+    private static func center(of word: TranscribedWord) -> Double {
+        (word.start + word.end) / 2
+    }
+
+    private static func marker(turn: DiarizedSegment, start: Double, end: Double) -> MergedSegment {
+        MergedSegment(
+            speakerLabel: turn.speakerLabel, start: start, end: end,
+            text: inaudibleMarker, words: [], averageConfidence: 0,
+            speakerQuality: turn.quality, hasOverlap: false, isInaudible: true)
+    }
+
+    /// Ponctuation qui ouvre ce qui suit plutôt qu'elle ne ferme ce qui précède.
+    static let openingPunctuation: Set<Character> = [
+        "«", "(", "[", "{", "¿", "¡", "“", "‘", "„", "‚", "–", "\u{2014}", "-",
+    ]
+
+    /// Jeton fait uniquement de ponctuation, comme le « ? » détaché par la typographie
+    /// française.
+    static func isPunctuationOnly(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy { $0.isPunctuation || $0.isSymbol }
+    }
+
+    /// Le texte se termine-t-il sur une fin de phrase ? Un guillemet ou une parenthèse
+    /// fermante peuvent suivre le point, séparés par une espace en typographie française.
+    static func endsSentence(_ text: String) -> Bool {
+        let trimmed = text.reversed().drop { "»”’\")]}".contains($0) || $0.isWhitespace }
+        guard let last = trimmed.first else { return false }
+        return ".?!…。？！".contains(last)
+    }
+
+    /// Le texte se termine-t-il au moins sur une fin de proposition ?
+    static func endsClause(_ text: String) -> Bool {
+        let trimmed = text.reversed().drop { "»”’\")]}".contains($0) || $0.isWhitespace }
+        guard let last = trimmed.first else { return false }
+        return ".?!…。？！,;:،、，".contains(last)
+    }
+
+    /// Jeton qui se rattache au mot précédent : ponctuation seule, sauf celle qui ouvre.
+    static func attachesToPrevious(_ text: String) -> Bool {
+        isPunctuationOnly(text) && !(text.first.map { openingPunctuation.contains($0) } ?? false)
+    }
+
+    /// Couper après `index` laisse-t-il une phrase entière ? Le jeton suivant ne doit pas être
+    /// une ponctuation qui appartient au mot coupé, et la fin s'apprécie sur les derniers mots
+    /// joints, pour voir le point qui précède un guillemet fermant détaché.
+    static func closes(
+        _ words: [TranscribedWord], at index: Int, test: (String) -> Bool
+    ) -> Bool {
+        guard words.indices.contains(index) else { return false }
+        if index + 1 < words.count, attachesToPrevious(words[index + 1].text) { return false }
+        return test(joinWords(Array(words[max(0, index - 2)...index])))
+    }
+
+    private struct Assignment {
+        var word: TranscribedWord
+        var label: String?
+        var quality: Double
+    }
+
     private static func mergeCore(
         words: [TranscribedWord],
         diarization: [DiarizedSegment],
-        options: Options
+        options: Options,
+        segmentation: Segmentation
     ) -> [MergedSegment] {
-        guard !words.isEmpty else {
-            // Pas de parole reconnue : on conserve tout de même les tours de parole détectés,
-            // pour que l'utilisateur voie la structure et puisse relancer une transcription.
-            return diarization.map {
-                MergedSegment(
-                    speakerLabel: $0.speakerLabel, start: $0.start, end: $0.end, text: "",
-                    words: [], averageConfidence: 0, speakerQuality: $0.quality)
-            }
-        }
+        // Sans mot reconnu, il n'y a rien à regrouper : les tours de parole détectés sont
+        // marqués comme inaudibles par l'appelant, au lieu de segments au texte vide qui
+        // passaient pour une transcription.
+        guard !words.isEmpty else { return [] }
 
         let turns = diarization.sorted { $0.start < $1.start }
-        var assignments: [(word: TranscribedWord, label: String?, quality: Double)] = []
+        var assignments: [Assignment] = []
         assignments.reserveCapacity(words.count)
 
         var searchIndex = 0
@@ -167,15 +314,17 @@ public enum TranscriptMerger {
             }
 
             if bestOverlap > 0 {
-                assignments.append((word, bestLabel, bestQuality))
+                assignments.append(Assignment(word: word, label: bestLabel, quality: bestQuality))
             } else {
                 // Mot hors de tout tour de parole : rattaché au plus proche, qualité dégradée.
-                assignments.append((word, fallbackLabel, 0.3))
+                assignments.append(Assignment(word: word, label: fallbackLabel, quality: 0.3))
             }
         }
 
         // Lissage : un mot isolé attribué à un autre locuteur entre deux voisins identiques
-        // est presque toujours une erreur de frontière.
+        // est presque toujours une erreur de frontière. Mesuré sur trois réunions AMI, ne
+        // lisser que les mots que le tour retenu couvre à moins de moitié ne gagnait aucun mot
+        // bien attribué : la règle reste entière.
         if assignments.count >= 3 {
             for i in 1..<(assignments.count - 1) {
                 let previous = assignments[i - 1].label
@@ -190,54 +339,101 @@ public enum TranscriptMerger {
             }
         }
 
+        // Un jeton de ponctuation seule appartient au mot qu'il ponctue. Horodaté à cheval sur
+        // la frontière de deux tours, le « ? » d'une question passait au locuteur suivant, qui
+        // ouvrait sa réponse par un point d'interrogation pendant que la question perdait le
+        // sien, et les sous-titres affichaient « Speaker 2 : ? » seul à l'écran.
+        for i in assignments.indices where isPunctuationOnly(assignments[i].word.text) {
+            let opening = assignments[i].word.text.first.map { openingPunctuation.contains($0) } ?? false
+            let source = opening ? i + 1 : i - 1
+            guard assignments.indices.contains(source) else { continue }
+            assignments[i].label = assignments[source].label
+            assignments[i].quality = assignments[source].quality
+        }
+
         // Regroupement en segments.
         var segments: [MergedSegment] = []
         var currentWords: [TranscribedWord] = []
-        var currentLabel: String??
         var currentQuality: [Double] = []
+        var currentLabel: String??
 
-        func flush() {
-            guard let first = currentWords.first, let last = currentWords.last else { return }
-            let confidences = currentWords.map(\.confidence)
-            let text = joinWords(currentWords)
-            guard !text.isEmpty else {
-                currentWords.removeAll()
-                currentQuality.removeAll()
-                return
-            }
+        func emit(_ words: ArraySlice<TranscribedWord>, _ qualities: ArraySlice<Double>, label: String?) {
+            guard let first = words.first, let last = words.last else { return }
+            let list = Array(words)
+            let text = joinWords(list)
+            guard !text.isEmpty else { return }
+            let confidences = list.map(\.confidence)
             segments.append(
                 MergedSegment(
-                    speakerLabel: currentLabel ?? nil,
+                    speakerLabel: label,
                     start: first.start,
                     end: last.end,
                     text: text,
-                    words: currentWords,
+                    words: list,
                     averageConfidence: confidences.isEmpty
                         ? 1 : confidences.reduce(0, +) / Double(confidences.count),
-                    speakerQuality: currentQuality.isEmpty
-                        ? 1 : currentQuality.reduce(0, +) / Double(currentQuality.count)))
+                    speakerQuality: qualities.isEmpty
+                        ? 1 : qualities.reduce(0, +) / Double(qualities.count)))
+        }
+
+        func flushAll() {
+            emit(currentWords[...], currentQuality[...], label: currentLabel ?? nil)
             currentWords.removeAll()
             currentQuality.removeAll()
         }
 
+        /// Coupe le segment trop long après sa dernière fin de phrase, à défaut après sa
+        /// dernière fin de proposition, et garde la suite pour le segment suivant. Couper au
+        /// mot qui fait déborder laissait une phrase sur deux paragraphes. La coupure reste
+        /// dans les deux derniers tiers : couper après trois mots laisserait un reste presque
+        /// aussi long, qui déborderait à son tour au milieu d'une phrase.
+        func flushAtBestBoundary() {
+            let candidates = (currentWords.count / 3)..<(currentWords.count - 1)
+            let cut =
+                candidates.last(where: { closes(currentWords, at: $0, test: endsSentence) })
+                ?? candidates.last(where: { closes(currentWords, at: $0, test: endsClause) })
+            guard let cut else {
+                flushAll()
+                return
+            }
+            emit(currentWords[...cut], currentQuality[...cut], label: currentLabel ?? nil)
+            currentWords.removeSubrange(...cut)
+            currentQuality.removeSubrange(...cut)
+        }
+
+        let hardPause = max(sentenceBreakPause, options.maxPause)
         for assignment in assignments {
-            let sameSpeaker = currentLabel == nil || currentLabel! == assignment.label
-            let pause = currentWords.last.map { assignment.word.start - $0.end } ?? 0
-            let duration = currentWords.first.map { assignment.word.end - $0.start } ?? 0
-            let length = currentWords.reduce(0) { $0 + $1.text.count + 1 }
-
-            let breaks =
-                !sameSpeaker || pause > options.maxPause || duration > options.maxSegmentDuration
-                || length > options.maxSegmentCharacters
-
-            if breaks, !currentWords.isEmpty {
-                flush()
+            let word = assignment.word
+            // Une ponctuation seule ne commence jamais un segment : elle reste avec le mot
+            // qu'elle termine, quelle que soit la règle qui couperait ici.
+            if !currentWords.isEmpty, !attachesToPrevious(word.text) {
+                let sameSpeaker = currentLabel! == assignment.label
+                let pause = word.start - currentWords[currentWords.count - 1].end
+                let breaksAtPause: Bool
+                switch segmentation {
+                case .pauses:
+                    breaksAtPause = pause > options.maxPause
+                case .sentences:
+                    breaksAtPause =
+                        pause > hardPause
+                        || (pause > options.maxPause
+                            && closes(currentWords, at: currentWords.count - 1, test: endsSentence))
+                }
+                if !sameSpeaker || breaksAtPause {
+                    flushAll()
+                } else {
+                    let duration = word.end - currentWords[0].start
+                    let length = currentWords.reduce(0) { $0 + $1.text.count + 1 }
+                    if duration > options.maxSegmentDuration || length > options.maxSegmentCharacters {
+                        if segmentation == .sentences { flushAtBestBoundary() } else { flushAll() }
+                    }
+                }
             }
             if currentWords.isEmpty { currentLabel = .some(assignment.label) }
-            currentWords.append(assignment.word)
+            currentWords.append(word)
             currentQuality.append(assignment.quality)
         }
-        flush()
+        flushAll()
 
         return segments
     }

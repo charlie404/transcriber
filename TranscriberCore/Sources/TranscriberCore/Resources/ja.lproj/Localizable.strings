@@ -266,9 +266,14 @@
 "import.workspaceFolder" = "このフォルダはTranscriberのワークスペースの一部で、その中のファイルはすでにライブラリにあります";
 
 /* Pipeline/TranscriptionPipeline.swift */
-"pipeline.normalizedAudioMissing" = "正規化済みの音声が削除されています。ファイルを読み込み直してください。";
 "pipeline.recordingIdentifier" = "録音の識別子";
 "pipeline.recordingNotFound" = "録音%lld";
+"progress.activity.preparingModels" = "モデルを準備中";
+"progress.activity.groupingVoices" = "声をグループ化中";
+"progress.activity.detectingSpeech" = "音声を検出中";
+"progress.activity.checkingLanguage" = "言語を確認中";
+"pipeline.enhancementFailed" = "音量の正規化とノイズ低減を適用できませんでした（%@）。元の音声を使用しました。";
+"pipeline.silenceSkippingFailed" = "無音をスキップできませんでした（%@）。ファイル全体を文字起こししました。";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "オーディオエンジンを利用できません";

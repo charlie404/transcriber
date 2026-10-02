@@ -74,6 +74,11 @@ public struct SpeechTimeline: Sendable, Hashable, Codable {
 /// PRE-02 · Détection d'activité vocale : les silences sont retirés avant la transcription,
 /// ce qui réduit le temps de traitement et, avec un décodeur génératif, les hallucinations.
 /// Les horodatages sont ensuite replacés sur la timeline d'origine.
+///
+/// Tout se fait en flux. Le fichier était chargé entier, puis recopié en tranches par le
+/// détecteur : deux copies de l'audio à la fois, soit 2,15 Go d'empreinte pour trois heures
+/// contre 1,24 Go sans l'option, et 3,77 Go pour six heures. La détection lit désormais le
+/// fichier par blocs, et l'écriture relit la source plage par plage.
 public enum SpeechCompactor {
 
     /// Écrit un WAV ne contenant que la parole et renvoie la table de correspondance.
@@ -81,12 +86,13 @@ public enum SpeechCompactor {
     public static func compact(
         audioURL: URL,
         destination: URL,
-        minimumGain: Double = 0.1
+        minimumGain: Double = 0.1,
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> SpeechTimeline? {
-        let samples = try AudioNormalizer.loadSamples(audioURL)
-        guard !samples.isEmpty else { return nil }
-        let sampleRate = Double(AudioNormalizer.targetSampleRate)
-        let totalDuration = Double(samples.count) / sampleRate
+        let reader = try MonoBlockReader(url: audioURL)
+        guard reader.length > 0 else { return nil }
+        let sampleRate = reader.sampleRate
+        let totalDuration = Double(reader.length) / sampleRate
 
         let manager: VadManager
         do {
@@ -103,8 +109,15 @@ public enum SpeechCompactor {
                         comment: ""), error.localizedDescription))
         }
 
+        // Mêmes tranches, dans le même ordre et avec le même état que le traitement d'un
+        // tableau entier par le détecteur : les probabilités, donc les passages retenus, sont
+        // identiques à ceux d'autrefois.
+        let results = try await probabilities(
+            reader: reader, manager: manager, progress: progress)
+
         // Les tronçons restent sous la fenêtre du modèle de transcription.
-        let segments = try await manager.segmentSpeech(samples, config: .default)
+        let segments = await manager.segmentSpeech(
+            from: results, totalSamples: reader.length, config: .default)
         guard !segments.isEmpty else { return nil }
 
         let speechDuration = segments.reduce(0) { $0 + $1.duration }
@@ -112,9 +125,66 @@ public enum SpeechCompactor {
         // Compacter ne vaut la peine que si l'on retire une part significative de silence.
         guard ratio < 1 - minimumGain else { return nil }
 
-        var spans: [SpeechTimeline.Span] = []
-        var compactCursor: Double = 0
+        let ranges = segments.map { segment in
+            (
+                start: max(0, Int(segment.startTime * sampleRate)),
+                end: min(reader.length, Int(segment.endTime * sampleRate))
+            )
+        }
+        let spans = try writeSpeech(ranges, from: reader, to: destination)
+        guard !spans.isEmpty else { return nil }
+        return SpeechTimeline(spans: spans, keptRatio: ratio)
+    }
 
+    /// Probabilité de parole de chaque tranche du détecteur, lue bloc par bloc.
+    private static func probabilities(
+        reader: MonoBlockReader, manager: VadManager,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [VadResult] {
+        let chunk = VadManager.chunkSize
+        // La découpe en segments ne lit que la probabilité : un même état vide, partagé,
+        // évite de garder 1,3 Ko d'état par tranche, 55 Mo pour trois heures.
+        let placeholder = VadState.initial()
+        var state = await manager.makeStreamState()
+        var results: [VadResult] = []
+        results.reserveCapacity(reader.length / chunk + 1)
+        var pending: [Float] = []
+        pending.reserveCapacity(chunk * 2)
+        var position = 0
+
+        func feed(_ piece: [Float]) async throws {
+            let result = try await manager.processStreamingChunk(piece, state: state)
+            state = result.state
+            results.append(
+                VadResult(
+                    probability: result.probability, isVoiceActive: result.probability >= 0.5,
+                    processingTime: 0, outputState: placeholder))
+        }
+
+        while position < reader.length {
+            try Task.checkCancellation()
+            let block = try reader.read(from: position, count: chunk * 64)
+            guard !block.isEmpty else { break }
+            position += block.count
+            pending.append(contentsOf: block)
+            var offset = 0
+            while pending.count - offset >= chunk {
+                try await feed(Array(pending[offset..<(offset + chunk)]))
+                offset += chunk
+            }
+            pending.removeFirst(offset)
+            progress?(Double(position) / Double(reader.length))
+        }
+        // La dernière tranche, plus courte, est complétée par le détecteur comme autrefois.
+        if !pending.isEmpty { try await feed(pending) }
+        return results
+    }
+
+    /// Écrit les passages de parole bout à bout, en relisant la source plage par plage.
+    static func writeSpeech(
+        _ ranges: [(start: Int, end: Int)], from reader: MonoBlockReader, to destination: URL
+    ) throws -> [SpeechTimeline.Span] {
+        let sampleRate = reader.sampleRate
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: sampleRate,
@@ -139,32 +209,73 @@ public enum SpeechCompactor {
                     comment: ""))
         }
 
-        for segment in segments {
-            let startSample = max(0, Int(segment.startTime * sampleRate))
-            let endSample = min(samples.count, Int(segment.endTime * sampleRate))
-            guard endSample > startSample else { continue }
-            let count = endSample - startSample
-
-            guard
-                let buffer = AVAudioPCMBuffer(
-                    pcmFormat: format, frameCapacity: AVAudioFrameCount(count))
-            else { continue }
-            buffer.frameLength = AVAudioFrameCount(count)
-            samples.withUnsafeBufferPointer { source in
-                buffer.floatChannelData?[0].update(
-                    from: source.baseAddress! + startSample, count: count)
+        var spans: [SpeechTimeline.Span] = []
+        var compactCursor: Double = 0
+        let blockSize = 1 << 18
+        for range in ranges where range.end > range.start {
+            var position = range.start
+            while position < range.end {
+                let samples = try reader.read(from: position, count: min(blockSize, range.end - position))
+                guard !samples.isEmpty,
+                    let buffer = AVAudioPCMBuffer(
+                        pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
+                else { break }
+                buffer.frameLength = AVAudioFrameCount(samples.count)
+                samples.withUnsafeBufferPointer { source in
+                    buffer.floatChannelData?[0].update(from: source.baseAddress!, count: samples.count)
+                }
+                try file.write(from: buffer)
+                position += samples.count
             }
-            try file.write(from: buffer)
-
+            let count = range.end - range.start
             let duration = Double(count) / sampleRate
             spans.append(
                 SpeechTimeline.Span(
-                    compactStart: compactCursor, originalStart: Double(startSample) / sampleRate,
+                    compactStart: compactCursor, originalStart: Double(range.start) / sampleRate,
                     duration: duration))
             compactCursor += duration
         }
+        return spans
+    }
+}
 
-        guard !spans.isEmpty else { return nil }
-        return SpeechTimeline(spans: spans, keptRatio: ratio)
+/// Lecture par blocs d'un fichier normalisé, ses voies mélangées comme le fait
+/// `AudioNormalizer.loadSamples`, sans jamais tenir le fichier entier en mémoire.
+final class MonoBlockReader {
+    let url: URL
+    let length: Int
+    let sampleRate: Double
+    private let file: AVAudioFile
+    private let channels: Int
+
+    init(url: URL) throws {
+        self.url = url
+        file = try AVAudioFile(forReading: url)
+        length = Int(file.length)
+        sampleRate = file.processingFormat.sampleRate
+        channels = Int(file.processingFormat.channelCount)
+    }
+
+    /// Lit au plus `count` trames à partir de `start`, voies mélangées.
+    func read(from start: Int, count: Int) throws -> [Float] {
+        let available = min(count, length - start)
+        guard available > 0,
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(available))
+        else { return [] }
+        file.framePosition = AVAudioFramePosition(start)
+        try file.read(into: buffer, frameCount: AVAudioFrameCount(available))
+        let frames = Int(buffer.frameLength)
+        guard frames > 0, let data = buffer.floatChannelData else { return [] }
+        var mixed = Array(UnsafeBufferPointer(start: data[0], count: frames))
+        guard channels > 1 else { return mixed }
+        // Même ordre d'opérations que le chargement complet : somme des voies, puis échelle.
+        for channel in 1..<channels {
+            let source = data[channel]
+            for index in 0..<frames { mixed[index] += source[index] }
+        }
+        let scale = 1 / Float(channels)
+        for index in 0..<frames { mixed[index] *= scale }
+        return mixed
     }
 }

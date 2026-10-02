@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Post-traitement du texte : lexique personnalisé (ASR-07), règles de remplacement (ASR-08)
@@ -31,8 +32,11 @@ public enum TextPostProcessor {
         /// la langue du transcript (voir `fillersByLanguage`).
         public var fillers: [String]
 
+        /// « bref » en est absent : c'est aussi un adjectif (« un bref échange », « soyez
+        /// bref »), que le retrait faisait disparaître. Une locution comme « voilà quoi » n'y
+        /// figure pas non plus, le filtre comparant mot à mot.
         public static let frenchFillers = [
-            "euh", "euhh", "heu", "hum", "bah", "ben", "hein", "bref", "voilà quoi",
+            "euh", "euhh", "heu", "hum", "bah", "ben", "hein",
         ]
 
         /// Hésitations propres à chaque langue, indexées par le code ISO 639-1 en minuscules.
@@ -120,11 +124,42 @@ public enum TextPostProcessor {
         }
     }
 
-    /// - Parameter language: langue du transcript, qui décide de la liste d'hésitations.
-    ///   Absente ou inconnue, aucune hésitation n'est retirée : l'API publique ne privilégie
-    ///   aucune langue, un appelant qui veut le français le demande explicitement.
+    /// Post-traitement complet, celui du traitement : le lexique y est arbitré par le
+    /// correcteur orthographique du système, dans la langue du transcript.
+    ///
+    /// Le correcteur est un objet d'AppKit dont aucune documentation ne garantit l'emploi hors
+    /// du fil principal, où l'éditeur de l'application s'en sert aussi : il n'est consulté que
+    /// là, et seulement pour les mots qu'une entrée du lexique pourrait réécrire.
+    ///
+    /// - Parameter language: langue du transcript, qui décide de la liste d'hésitations et du
+    ///   dictionnaire. Absente ou inconnue, aucune hésitation n'est retirée et tout mot passe
+    ///   pour connu : l'API publique ne privilégie aucune langue, pas même celle de
+    ///   l'interface, qui n'a rien à voir avec celle du fichier.
     public static func apply(
         _ options: Options, to words: [TranscribedWord], language: String? = nil
+    ) async -> [TranscribedWord] {
+        guard !options.lexicon.isEmpty else {
+            return apply(options, to: words, language: language, isKnownWord: { _ in true })
+        }
+        let queries = dictionaryQueries(options, in: words)
+        let known = await LanguageDictionary.knownWords(among: queries, language: language)
+        return apply(options, to: words, language: language, isKnownWord: { known.contains($0) })
+    }
+
+    /// Version synchrone, sans correcteur : tout mot y passe pour connu, si bien que le
+    /// lexique n'y rétablit que la casse et les accents d'un nom écrit avec sa majuscule.
+    /// Le traitement emploie la version asynchrone.
+    public static func apply(
+        _ options: Options, to words: [TranscribedWord], language: String? = nil
+    ) -> [TranscribedWord] {
+        apply(options, to: words, language: language, isKnownWord: { _ in true })
+    }
+
+    /// - Parameter isKnownWord: le mot appartient-il à la langue du texte ? Voir
+    ///   `closestLexiconEntry`.
+    static func apply(
+        _ options: Options, to words: [TranscribedWord], language: String?,
+        isKnownWord: (String) -> Bool
     ) -> [TranscribedWord] {
         guard !options.isIdentity else { return words }
         var result = words
@@ -142,7 +177,9 @@ public enum TextPostProcessor {
             let entries = options.lexicon.filter { !$0.isEmpty }
             result = result.map { word in
                 var word = word
-                if let corrected = closestLexiconEntry(for: word.text, in: entries) {
+                if let corrected = closestLexiconEntry(
+                    for: word.text, in: entries, isKnownWord: isKnownWord)
+                {
                     word.text = preservingTrailingPunctuation(of: word.text, replacedBy: corrected)
                 }
                 return word
@@ -185,26 +222,71 @@ public enum TextPostProcessor {
 
     // MARK: - Lexique
 
+    /// Longueur minimale d'une entrée pour qu'un mot mal transcrit puisse y être ramené. En
+    /// deçà, une lettre de différence suffit à tomber sur un vrai mot : avec « Léa » ou
+    /// « Luc » au lexique, chaque « les » et chaque « lui » étaient réécrits.
+    static let minimumFuzzyEntryLength = 6
+
     /// Corrige un mot vers une entrée du lexique si la ressemblance est forte et sans ambiguïté.
-    static func closestLexiconEntry(for word: String, in lexicon: [String]) -> String? {
+    ///
+    /// Le lexique sert à imposer des noms propres et du jargon, l'usage que l'aide recommande :
+    /// y mettre les prénoms des participants réécrivait les mots courants qui leur
+    /// ressemblent, « cette année » en « cette Anne », « ce matin » en « ce Martin ». Deux
+    /// règles l'empêchent. Un mot que la langue connaît n'est jamais ramené vers une entrée
+    /// voisine, seul un mot inconnu (« Kubernetis ») peut l'être. Et un mot connu écrit en
+    /// minuscules garde sa forme même s'il égale une entrée à la casse près : « pierre » reste
+    /// une pierre avec « Pierre » au lexique.
+    ///
+    /// - Parameter isKnownWord: le mot appartient-il à la langue du texte ? Sans
+    ///   dictionnaire pour cette langue, la réponse doit être oui : mieux vaut laisser un nom
+    ///   mal écrit que remplacer un vrai mot.
+    static func closestLexiconEntry(
+        for word: String, in lexicon: [String], isKnownWord: (String) -> Bool
+    ) -> String? {
         let stripped = word.trimmingCharacters(in: CharacterSet.punctuationCharacters)
         let candidate = normalize(stripped)
         guard candidate.count >= 3 else { return nil }
+        let capitalized = stripped.first?.isUppercase == true
         for entry in lexicon where normalize(entry) == candidate {
-            return entry == stripped ? nil : entry
+            if entry == stripped { return nil }
+            if !capitalized, isKnownWord(stripped) { return nil }
+            return entry
         }
         var best: (entry: String, distance: Int)?
         for entry in lexicon {
             let target = normalize(entry)
-            guard abs(target.count - candidate.count) <= 2,
+            guard target.count >= minimumFuzzyEntryLength,
+                abs(target.count - candidate.count) <= 2,
                 target.first == candidate.first
             else { continue }
             let distance = levenshtein(candidate, target)
+            // Deux lettres d'écart dès sept lettres : « Sarkosi » pour « Sarkozy ». Le risque
+            // de cette tolérance, ramener un vrai mot vers un nom, est écarté par le
+            // dictionnaire, qui seul autorise la correction.
             let tolerance = target.count >= 7 ? 2 : 1
             guard distance <= tolerance else { continue }
             if distance < (best?.distance ?? Int.max) { best = (entry, distance) }
         }
-        return best?.entry
+        // Le dictionnaire n'est consulté qu'en présence d'une entrée voisine : l'interroger pour
+        // chaque mot d'un document de trois heures coûterait des dizaines de milliers d'appels.
+        guard let best, !isKnownWord(stripped) else { return nil }
+        return best.entry
+    }
+
+    /// Mots sur lesquels `closestLexiconEntry` interrogera le dictionnaire, à lui soumettre
+    /// d'un bloc avant de corriger.
+    static func dictionaryQueries(_ options: Options, in words: [TranscribedWord]) -> Set<String> {
+        let entries = options.lexicon.filter { !$0.isEmpty }
+        guard !entries.isEmpty else { return [] }
+        var asked: Set<String> = []
+        for word in words {
+            // Répondre « inconnu » mène chaque mot aussi loin qu'il peut aller : toute question
+            // que la correction pourrait poser est ainsi posée ici.
+            _ = closestLexiconEntry(
+                for: word.text, in: entries,
+                isKnownWord: { asked.insert($0); return false })
+        }
+        return asked
     }
 
     static func preservingTrailingPunctuation(of original: String, replacedBy replacement: String)
@@ -251,5 +333,44 @@ public enum TextPostProcessor {
             swap(&previous, &current)
         }
         return previous[b.count]
+    }
+}
+
+/// Mots que la langue du texte connaît, d'après le correcteur orthographique du système.
+///
+/// Le correcteur sert d'arbitre au lexique : il sait que « année », « matin » ou « pierre »
+/// sont des mots, et que « Kubernetis » n'en est pas un. Pour une langue sans dictionnaire
+/// installé (estonien, letton, maltais), ou un texte dont la langue n'a pas été établie, il
+/// ne sait rien dire : tout mot passe alors pour connu, ce qui ne laisse au lexique que les
+/// corrections de casse et d'accents des noms.
+///
+/// Sur l'acteur principal : `NSSpellChecker` est un objet d'AppKit partagé avec les vues de
+/// texte de l'application, et aucune documentation ne garantit son emploi hors du fil
+/// principal.
+@MainActor
+enum LanguageDictionary {
+
+    /// Les mots de `words` que le dictionnaire de `language` connaît.
+    static func knownWords(among words: Set<String>, language: String?) -> Set<String> {
+        guard !words.isEmpty, let language, let code = spellCheckerLanguage(for: language) else {
+            return words
+        }
+        let checker = NSSpellChecker.shared
+        return words.filter { word in
+            checker.checkSpelling(
+                of: word, startingAt: 0, language: code, wrap: false,
+                inSpellDocumentWithTag: 0, wordCount: nil
+            ).location == NSNotFound
+        }
+    }
+
+    /// Code de dictionnaire du correcteur pour une langue, nil quand aucun ne convient.
+    static func spellCheckerLanguage(for code: String) -> String? {
+        let base = code.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init)
+            ?? code
+        let available = NSSpellChecker.shared.availableLanguages
+        if available.contains(code) { return code }
+        if available.contains(base) { return base }
+        return available.sorted().first { $0.hasPrefix(base + "_") }
     }
 }

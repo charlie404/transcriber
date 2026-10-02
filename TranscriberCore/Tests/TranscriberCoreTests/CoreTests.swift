@@ -69,7 +69,10 @@ final class TranscriptMergerTests: XCTestCase {
         let turns = [DiarizedSegment(speakerLabel: "S1", start: 0, end: 3)]
         let merged = TranscriptMerger.merge(words: [], diarization: turns)
         XCTAssertEqual(merged.count, 1)
-        XCTAssertEqual(merged[0].text, "")
+        // Le tour est gardé, marqué inaudible : un segment au texte vide passait pour une
+        // transcription.
+        XCTAssertEqual(merged[0].text, TranscriptMerger.inaudibleMarker)
+        XCTAssertTrue(merged[0].isInaudible)
     }
 }
 
@@ -209,16 +212,18 @@ final class TextPostProcessorTests: XCTestCase {
         }
     }
 
-    func testLexiconCorrectsCloseSpelling() {
+    func testLexiconCorrectsCloseSpelling() async {
         let words = [TranscribedWord(text: "kubernetes", start: 0, end: 1)]
         let options = TextPostProcessor.Options(lexicon: ["Kubernetes"])
-        XCTAssertEqual(TextPostProcessor.apply(options, to: words).first?.text, "Kubernetes")
+        let result = await TextPostProcessor.apply(options, to: words, language: "en")
+        XCTAssertEqual(result.first?.text, "Kubernetes")
     }
 
-    func testLexiconKeepsTrailingPunctuation() {
+    func testLexiconKeepsTrailingPunctuation() async {
         let words = [TranscribedWord(text: "kubernets,", start: 0, end: 1)]
         let options = TextPostProcessor.Options(lexicon: ["Kubernetes"])
-        XCTAssertEqual(TextPostProcessor.apply(options, to: words).first?.text, "Kubernetes,")
+        let result = await TextPostProcessor.apply(options, to: words, language: "en")
+        XCTAssertEqual(result.first?.text, "Kubernetes,")
     }
 
     func testLexiconLeavesUnrelatedWords() {

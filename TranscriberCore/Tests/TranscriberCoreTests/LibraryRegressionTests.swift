@@ -710,6 +710,15 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
         XCTAssertEqual(batch.inProgress, [4])
     }
 
+    /// Un fichier traité sans parole trouvée compte comme terminé : un lot ne le refait pas.
+    func testATranscriptionBatchSetsAsideRecordingsWithoutSpeech() {
+        var silent = Recording(sourcePath: "/tmp/5.wav", title: "silence", status: .noSpeech)
+        silent.id = 5
+        let batch = RecordingSelection.transcriptionBatch(for: [5], in: [silent])
+        XCTAssertEqual(batch.toTranscribe, [])
+        XCTAssertEqual(batch.alreadyTranscribed, [5])
+    }
+
     // MARK: - G2-05 · Observation du document
 
     /// La région observée est constante : un document ouvert avant la fin de son traitement
