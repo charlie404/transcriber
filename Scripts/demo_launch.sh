@@ -19,6 +19,11 @@
 #
 # Usage : Scripts/demo_launch.sh <espace de travail> [--theme system|light|dark]
 #           [--langue system|en|fr|es|de|it|pt-BR|nl|ja|zh-Hans] [--app <Transcriber.app>]
+#           [--accueil]
+#
+#   --accueil ouvre la fenêtre d'accueil du premier lancement ; sans cette option, elle est
+#   tenue pour terminée. La terminer ou la fermer par « Configurer plus tard » écrit sa clé
+#   dans les vraies préférences, que la comparaison de fin signale.
 #
 #   Le script attend que l'application soit quittée (⌘Q) pour faire la comparaison.
 #   L'application par défaut est /Applications/Transcriber.app (ou TRANSCRIBER_APP) :
@@ -34,7 +39,7 @@ SETTINGS_SOURCE="$ROOT/Transcriber/App/AppSettings.swift"
 die() { echo "✗ $*" >&2; exit 1; }
 usage() {
     echo "Usage : Scripts/demo_launch.sh <espace de travail> [--theme system|light|dark]" >&2
-    echo "          [--langue system|en|fr|es|de|it|pt-BR|nl|ja|zh-Hans] [--app <Transcriber.app>]" >&2
+    echo "          [--langue system|en|fr|es|de|it|pt-BR|nl|ja|zh-Hans] [--app <Transcriber.app>] [--accueil]" >&2
     exit 2
 }
 
@@ -42,11 +47,13 @@ WORKSPACE=""
 THEME="system"
 LANGUAGE="system"
 APP="${TRANSCRIBER_APP:-/Applications/Transcriber.app}"
+WELCOME_DONE="YES"
 while [ $# -gt 0 ]; do
     case "$1" in
         --theme) [ $# -ge 2 ] || usage; THEME="$2"; shift 2 ;;
         --langue) [ $# -ge 2 ] || usage; LANGUAGE="$2"; shift 2 ;;
         --app) [ $# -ge 2 ] || usage; APP="$2"; shift 2 ;;
+        --accueil) WELCOME_DONE="NO"; shift ;;
         -h|--help) usage ;;
         -*) usage ;;
         *) [ -z "$WORKSPACE" ] || usage; WORKSPACE="$1"; shift ;;
@@ -162,6 +169,14 @@ override noteExport "<$(hex '{"isEnabled":false,"format":"markdown","fileNameTem
 override lexicon '()'
 # Écrit en toutes lettres plutôt que laissé au défaut : la démonstration n'enregistre rien.
 override automaticCallRecording '<false/>'
+override callRecordingConsentGiven '<false/>'
+# Drapeau de la migration qui retire une seule fois le tour minimal resté à l'ancien défaut :
+# posé ici, la migration ne s'applique pas aux préférences de l'auteur pendant la séance et
+# n'écrit pas son drapeau.
+override minDurationOnDefaultMigrated '<true/>'
+# Accueil du premier lancement (ModelSetup.completedKey) : hors de AppSettings, donc absent de
+# la vérification ci-dessous.
+ARGS+=(-firstLaunchWelcomeCompleted "$WELCOME_DONE")
 
 # Les autres réglages reçoivent une valeur d'un type que l'application ne lit pas (`as? Bool`,
 # `as? Double`, `string(forKey:)` et `data(forKey:)` rendent nil sur un dictionnaire) : elle
