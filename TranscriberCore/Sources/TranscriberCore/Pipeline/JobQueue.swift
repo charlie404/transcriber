@@ -62,7 +62,9 @@ public struct InterruptedJob: Sendable, Hashable, Identifiable {
 /// d'un lot laisse de quoi le reprendre entier (`interruptedJobs(in:)`).
 public actor JobQueue {
 
-    private let pipeline: TranscriptionPipeline
+    /// Variable pour suivre un changement de modèle entre deux fichiers
+    /// (`replacePipeline(with:)`) : chaque travail capture celui en service à son démarrage.
+    private var pipeline: TranscriptionPipeline
     private let store: LibraryStore
     private var items: [JobItem] = []
     private var currentTask: Task<Void, Never>?
@@ -236,6 +238,33 @@ public actor JobQueue {
         return true
     }
 
+    // MARK: - Changement de moteurs entre deux fichiers (lot A3)
+
+    /// Pipelines remplacés pendant qu'un travail tournait avec eux, libérés à sa fin.
+    private var retiredPipelines: [TranscriptionPipeline] = []
+
+    /// Confie les travaux qui démarreront ensuite à un autre pipeline, construit avec un
+    /// autre modèle ou d'autres unités de calcul. Le travail en cours garde le sien jusqu'au
+    /// bout, et l'ancien est libéré dès qu'il ne sert plus.
+    ///
+    /// Les moteurs n'étaient reconstruits qu'une fois la file vide : dans un lot de dix
+    /// fichiers, changer de modèle après le premier laissait les neuf suivants sur l'ancien,
+    /// alors que le réglage annonçait le changement pour le fichier suivant.
+    public func replacePipeline(with newPipeline: TranscriptionPipeline) {
+        retiredPipelines.append(pipeline)
+        pipeline = newPipeline
+        if currentTask == nil { releaseRetiredPipelines() }
+    }
+
+    private func releaseRetiredPipelines() {
+        let retired = retiredPipelines
+        retiredPipelines = []
+        guard !retired.isEmpty else { return }
+        Task.detached {
+            for pipeline in retired { await pipeline.releaseEngines() }
+        }
+    }
+
     // MARK: - Reprise après interruption
 
     /// Travaux laissés en plan par une fermeture ou un plantage, dans l'ordre de la file.
@@ -392,6 +421,7 @@ public actor JobQueue {
         try? store.removeQueuedJobs([recordingId])
         runningId = nil
         currentTask = nil
+        releaseRetiredPipelines()
         publish()
         // Un échec n'arrête pas le lot : on enchaîne sur le fichier suivant.
         startNextIfNeeded()

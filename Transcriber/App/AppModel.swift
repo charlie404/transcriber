@@ -1,11 +1,16 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftUI
 import GRDB
 import TranscriberCore
-import UserNotifications
 
 /// État global de l'application : bibliothèque, file d'attente, moteurs.
+///
+/// Les blocs qui ont grandi vivent dans des extensions à part : moteurs
+/// (`AppModel+Engines`), captures et appels (`AppModel+Capture`), entretien de la
+/// bibliothèque et de l'espace de travail (`AppModel+Maintenance`). L'état stocké reste ici,
+/// une extension ne pouvant pas en déclarer.
 @MainActor
 @Observable
 final class AppModel {
@@ -13,11 +18,21 @@ final class AppModel {
     // MARK: - Infrastructure
 
     let settings: AppSettings
-    private(set) var workspace: Workspace
-    private(set) var store: LibraryStore?
-    private(set) var pipeline: TranscriptionPipeline?
-    private(set) var jobQueue: JobQueue?
-    private(set) var startupError: String?
+    var workspace: Workspace
+    var store: LibraryStore?
+    var pipeline: TranscriptionPipeline?
+    var jobQueue: JobQueue?
+
+    /// Cause d'un démarrage impossible (bibliothèque illisible, disque débranché), avec ses
+    /// issues. Présentée par `StartupProblemView` au-dessus de la fenêtre.
+    var startupProblem: StartupProblem?
+
+    /// Ancien bandeau d'erreur de démarrage, qui affichait le message brut sans issue. Il
+    /// reste nul : `startupProblem` le remplace.
+    var startupError: String? { nil }
+
+    /// Faux tant que la bibliothèque n'est pas ouverte : importer ne ferait rien.
+    var isLibraryAvailable: Bool { store != nil && !isMovingWorkspace }
 
     var speakerOperations: SpeakerOperations? {
         store.map { SpeakerOperations(store: $0) }
@@ -35,9 +50,11 @@ final class AppModel {
         case tag(Int64)
     }
 
-    /// Commande de lecture envoyée par les menus à la vue de détail.
+    /// Commande de lecture envoyée par les menus et la pédale à la vue de détail.
     enum PlaybackCommand: Equatable {
         case toggle
+        /// Pause seulement : la pédale réglée sur « Pause » relançait la lecture arrêtée.
+        case pause
         case skip(Double)
         case rate(Bool)
     }
@@ -114,11 +131,64 @@ final class AppModel {
         let message: String
     }
 
-    private var observationTask: Task<Void, Never>?
-    private var queueTask: Task<Void, Never>?
-    private var searchTask: Task<Void, Never>?
-    private var folderWatcher: FolderWatcher?
-    private var pedal: FootPedalController?
+    @ObservationIgnored var observationTask: Task<Void, Never>?
+    @ObservationIgnored var queueTask: Task<Void, Never>?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+
+    // MARK: - Moteurs (voir AppModel+Engines)
+
+    /// Réglages avec lesquels les moteurs en service ont été construits.
+    @ObservationIgnored var engineConfiguration: EngineConfiguration?
+    /// Dernier remplacement de pipeline confié à la file : les suivants s'enchaînent derrière
+    /// lui, pour que la file finisse sur le dernier réglage choisi.
+    @ObservationIgnored var engineSwapTask: Task<Void, Never>?
+    @ObservationIgnored var memoryPressureSource: DispatchSourceMemoryPressure?
+    @ObservationIgnored var idleReleaseTask: Task<Void, Never>?
+
+    // MARK: - Entretien (voir AppModel+Maintenance)
+
+    @ObservationIgnored var folderWatcher: FolderWatcher?
+    @ObservationIgnored var folderWatchActivity: ActivityGuard.Token?
+    /// Raison pour laquelle la surveillance du dossier ne tourne pas, montrée dans les
+    /// réglages avec ses issues plutôt que par une alerte à chaque lancement.
+    var folderWatchProblem: FolderWatcher.Failure?
+    @ObservationIgnored var pedal: FootPedalController?
+    var pedalStatus: FootPedalController.Status = .stopped
+    var pedalLastButton: Int?
+    @ObservationIgnored var retentionScheduler: NSBackgroundActivityScheduler?
+    /// Dernier passage de la durée de conservation de l'audio, dans cette session.
+    var lastRetention: RetentionRun?
+    var isMovingWorkspace = false
+    /// Avancement de l'indexation sémantique, de 0 à 1.
+    var indexingProgress: Double = 0
+
+    // MARK: - Captures (voir AppModel+Capture)
+
+    /// Porté par le modèle d'application et non par la vue : quitter le volet « Enregistrer »
+    /// détruisait sa vue, donc son @State, donc la session, sans jamais appeler stop().
+    /// Le fichier n'était alors ni vide ni refermé, et l'enregistrement disparaissait
+    /// sans qu'aucun écran ne le signale.
+    let recorder = RecordingModel()
+
+    var isMenuBarRecording = false
+    var menuBarElapsed: Double = 0
+    /// Une capture de barre des menus démarre : elle compte déjà comme une capture.
+    var isMenuBarStarting = false
+    /// La capture de barre des menus en cours a été lancée par un appel.
+    var menuBarStartedByCall = false
+    /// Une fin d'appel arrivée pendant le démarrage de la capture qu'il avait lancée.
+    @ObservationIgnored var menuBarStopRequested = false
+    @ObservationIgnored var menuBarSession: RecordingSession?
+    @ObservationIgnored var menuBarTimer: Task<Void, Never>?
+    @ObservationIgnored var menuBarWatch: Task<Void, Never>?
+    @ObservationIgnored var microphoneMonitor: MicrophoneActivityMonitor?
+    /// Anomalie relevée pendant une capture lancée depuis la barre des menus.
+    var menuBarWarning: String?
+    /// Capture du son du système impossible : l'appel s'enregistre au micro seul.
+    var menuBarFallbackNote: String?
+    /// Échec du dernier démarrage ou du dernier arrêt depuis la barre des menus. Montré dans
+    /// le menu lui-même : l'alerte de la fenêtre principale restait invisible en mode discret.
+    var menuBarError: String?
 
     // MARK: - Initialisation
 
@@ -128,9 +198,11 @@ final class AppModel {
         start()
     }
 
-    private func start() {
-        // Repose avant toute construction de moteur : l'ordre compte, le verrou doit etre
-        // en place avant que FluidAudio ne touche un chargeur.
+    func start() {
+        startupProblem = nil
+        // Avant toute construction de moteur : les modèles vivent dans l'espace de travail,
+        // et l'accord de téléchargement est refusé tant que l'application ne l'a pas donné.
+        ModelCatalog.useModelsDirectory(workspace.modelsDirectory)
         ModelCatalog.setDownloadsAllowed(settings.allowModelDownloads)
         do {
             try workspace.prepare()
@@ -138,18 +210,8 @@ final class AppModel {
             let store = LibraryStore(database: database)
             self.store = store
 
-            let pipeline = TranscriptionPipeline(
-                store: store,
-                workspace: workspace,
-                transcriptionEngine: ParakeetEngine(
-                    modelId: settings.defaultASRModel, computeUnits: settings.computeUnits),
-                diarizationEngine: FluidDiarizationEngine(computeUnits: settings.computeUnits))
-            self.pipeline = pipeline
-            let queue = JobQueue(pipeline: pipeline, store: store)
-            self.jobQueue = queue
-
+            buildEngines(store: store)
             observeLibrary(store)
-            observeQueue(queue)
             restoreInterruptedWork(store)
             restoreAbandonedRecordings()
             startWatchingIfNeeded()
@@ -157,33 +219,46 @@ final class AppModel {
             // processus pour un réglage éteint ne renseignerait personne.
             if settings.allowStreamImport { refreshDownloader() }
             configurePedal()
-            if settings.automaticCallRecording { setAutomaticCallRecording(true) }
+            armCallMonitor(settings.automaticCallRecording)
+            startRetentionSchedule()
+            watchMemoryPressure()
         } catch {
-            startupError = error.localizedDescription
+            startupProblem = StartupProblem(error)
         }
     }
 
-    private func observeLibrary(_ store: LibraryStore) {
+    /// Suit la bibliothèque. Une erreur d'observation l'arrêtait pour de bon : la liste se
+    /// figeait sans plus suivre aucun import. L'abonnement est repris, et l'erreur annoncée
+    /// si elle persiste.
+    func observeLibrary(_ store: LibraryStore) {
         observationTask?.cancel()
         observationTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                for try await values in store.observeRecordings() {
-                    self.recordings = values
+            var failures = 0
+            while !Task.isCancelled {
+                do {
+                    for try await values in store.observeRecordings() {
+                        self?.recordings = values
+                        failures = 0
+                    }
+                    return
+                } catch {
+                    failures += 1
+                    if failures == 3 {
+                        self?.alert = AlertItem(
+                            title: String(localized: "Library unavailable"),
+                            message: error.localizedDescription)
+                    }
+                    try? await Task.sleep(for: .seconds(min(30, 2 * failures)))
                 }
-            } catch {
-                self.alert = AlertItem(
-                    title: String(localized: "Library unavailable"),
-                    message: error.localizedDescription)
             }
         }
     }
 
-    private func observeQueue(_ queue: JobQueue) {
+    func observeQueue(_ queue: JobQueue) {
         queueTask?.cancel()
         queueTask = Task { [weak self] in
-            guard let self else { return }
             for await items in await queue.events() {
+                guard let self else { return }
                 self.jobs = items
                 // La décision « quoi annoncer » vit dans le cœur, où elle est testable :
                 // la file republie sa liste entière à chaque battement, et un échec doit
@@ -191,40 +266,87 @@ final class AppModel {
                 for notice in self.noticeReducer.notices(for: items) {
                     self.notify(notice)
                 }
-                // Une anomalie qui n'a pas fait échouer la transcription, comme un export
-                // automatique impossible, se voit ici : elle ne remplit pas la colonne
-                // d'erreur, qui dirait à tort que le fichier a échoué.
-                for item in items {
-                    guard case .running(let progress) = item.state,
-                        let warning = progress.warning, warning != self.lastProcessingWarning
-                    else { continue }
-                    self.lastProcessingWarning = warning
-                    self.alert = AlertItem(
-                        title: String(localized: "Automatic export failed"), message: warning)
+                self.announceWarnings(in: items)
+                if items.contains(where: { !$0.state.isFinished }) {
+                    self.queueBecameBusy()
+                } else {
+                    self.queueBecameIdle()
                 }
             }
         }
     }
 
-    private var noticeReducer = JobNoticeReducer()
-    /// Dernière anomalie signalée, pour ne pas rouvrir la même alerte à chaque battement.
-    private var lastProcessingWarning: String?
+    @ObservationIgnored private var noticeReducer = JobNoticeReducer()
+    /// Travaux dont les avertissements ont déjà été montrés, un par passage dans la file.
+    @ObservationIgnored private var announcedWarnings: Set<String> = []
 
-    /// Au lancement, un fichier laissé « en traitement » par une interruption est proposé
-    /// à la reprise plutôt que perdu (critère d'acceptation 8).
-    private func restoreInterruptedWork(_ store: LibraryStore) {
-        guard let interrupted = try? store.allRecordings().filter({ $0.status == .processing }),
-            !interrupted.isEmpty
-        else { return }
-        for var recording in interrupted {
-            recording.status = .pending
-            try? store.update(recording)
+    /// Montre les anomalies d'un travail terminé : export automatique impossible, script en
+    /// échec, silences gardés, traitement du son raté.
+    ///
+    /// Elles se lisaient dans la progression, qu'une progression suivante écrase et que la
+    /// file ignore une fois le travail fini : l'alerte se perdait. Elles arrivent désormais
+    /// avec l'état final. Le titre suit leur nature : un script en échec s'annonçait comme un
+    /// export raté.
+    private func announceWarnings(in items: [JobItem]) {
+        var titles: [String] = []
+        var lines: [String] = []
+        for item in items where item.state.isFinished && !item.warnings.isEmpty {
+            let key = "\(item.recordingId)-\(item.enqueuedAt.timeIntervalSinceReferenceDate)"
+            guard announcedWarnings.insert(key).inserted else { continue }
+            titles += item.warnings.map { Self.title(for: $0.kind) }
+            lines.append(([item.title] + item.warnings.map(\.message)).joined(separator: "\n"))
         }
-        interruptedRecordings = interrupted
-        presentResumePrompt = !interrupted.isEmpty
+        guard !lines.isEmpty else { return }
+        let distinct = Array(Set(titles))
+        alert = AlertItem(
+            title: distinct.count == 1
+                ? distinct[0] : String(localized: "Processing finished with warnings"),
+            message: lines.joined(separator: "\n\n"))
     }
 
+    static func title(for kind: ProcessingWarning.Kind) -> String {
+        switch kind {
+        case .noteExport: return String(localized: "Automatic export failed")
+        case .postProcessingScript: return String(localized: "Post-processing script failed")
+        case .silenceSkipping: return String(localized: "Silences were not skipped")
+        case .audioEnhancement: return String(localized: "Audio enhancement failed")
+        }
+    }
+
+    // MARK: - Reprise des travaux interrompus
+
+    /// Travaux laissés en plan par une fermeture ou un plantage, celui qui tournait d'abord.
+    @ObservationIgnored private(set) var interruptedJobs: [InterruptedJob] = []
     var interruptedRecordings: [Recording] = []
+
+    /// Au lancement, toute la file laissée par une interruption est proposée à la reprise :
+    /// seuls les fichiers « en traitement » l'étaient, donc un seul, et ceux qui attendaient
+    /// leur tour restaient en attente pour toujours.
+    private func restoreInterruptedWork(_ store: LibraryStore) {
+        let jobs = (try? JobQueue.interruptedJobs(in: store)) ?? []
+        interruptedJobs = jobs
+        interruptedRecordings = jobs.compactMap { try? store.recording(id: $0.recordingId) }
+        presentResumePrompt = !jobs.isEmpty
+    }
+
+    /// Remet en file les travaux interrompus, dans leur ordre, avec leur nature (traitement
+    /// complet ou nouvelle diarisation) et leurs réglages.
+    func resumeInterruptedWork() {
+        let jobs = interruptedJobs
+        interruptedJobs = []
+        guard !jobs.isEmpty else { return }
+        let fallback = settings.processingOptions
+        withQueue { await $0.restore(jobs, fallbackOptions: fallback) }
+    }
+
+    /// Renonce aux travaux interrompus : chaque fichier retrouve l'état que lui vaut son
+    /// contenu, et un retraitement interrompu garde sa transcription précédente.
+    func dismissInterruptedWork() {
+        let ids = interruptedJobs.map(\.recordingId)
+        interruptedJobs = []
+        guard let store, !ids.isEmpty else { return }
+        try? JobQueue.dismissInterruptedJobs(ids, in: store)
+    }
 
     // MARK: - Enregistrements abandonnés
 
@@ -241,8 +363,10 @@ final class AppModel {
     }
 
     /// Referme la proposition de reprise de traitement et laisse la place à celle des
-    /// enregistrements abandonnés, s'il y en a.
+    /// enregistrements abandonnés, s'il y en a. Des travaux encore proposés à ce moment ont
+    /// été ignorés : ils quittent la file inscrite en base.
     func finishResumePrompt() {
+        dismissInterruptedWork()
         presentResumePrompt = false
         interruptedRecordings = []
         presentRecordingRecovery = !pendingRecoveries.isEmpty
@@ -282,7 +406,11 @@ final class AppModel {
     // MARK: - Import
 
     /// Ajoute à la bibliothèque un enregistrement qui vient d'être capturé.
-    func importRecording(_ result: RecordingResult) {
+    ///
+    /// - Parameter transcribe: vrai pour transcrire quel que soit le réglage « Lancer la
+    ///   transcription dès l'import », comme le demande « Arrêter et transcrire » ; nil pour
+    ///   suivre ce réglage.
+    func importRecording(_ result: RecordingResult, transcribe: Bool? = nil) {
         guard let store else { return }
         var recording = Recording(
             sourcePath: result.url.path,
@@ -301,7 +429,7 @@ final class AppModel {
             recording = try store.insert(recording)
             selection = recording.id
             sidebarSelection = .library
-            if settings.autoStartProcessing { enqueue(recording) }
+            if transcribe ?? settings.autoStartProcessing { enqueue(recording) }
         } catch {
             alert = AlertItem(
                 title: String(localized: "Import failed"), message: error.localizedDescription)
@@ -309,7 +437,13 @@ final class AppModel {
     }
 
     func importFiles(_ urls: [URL]) {
-        guard let store else { return }
+        // Sans bibliothèque ouverte, un dépôt ne faisait rien, sans un mot.
+        guard let store, !isMovingWorkspace else {
+            alert = AlertItem(
+                title: String(localized: "Import failed"),
+                message: String(localized: "The library is not available. Nothing was imported."))
+            return
+        }
         let importer = MediaImporter(store: store, workspace: workspace)
         Task {
             let result = await importer.import(urls)
@@ -449,19 +583,83 @@ final class AppModel {
 
     // MARK: - Traitement
 
-    func enqueue(_ recording: Recording) {
-        guard let jobQueue, let id = recording.id else { return }
+    /// Confie une opération à la file en service. Rien ne part pendant un déplacement de
+    /// l'espace de travail : la file serait arrêtée avec l'ancienne bibliothèque.
+    func withQueue(_ operation: @escaping @Sendable (JobQueue) async -> Void) {
+        guard let jobQueue, !isMovingWorkspace else { return }
+        Task { await operation(jobQueue) }
+    }
+
+    private var queuedOptions: ProcessingOptions {
         var options = settings.processingOptions
         options.resume = true
-        Task { await jobQueue.enqueue(recordingId: id, title: recording.title, options: options) }
+        return options
     }
 
+    /// Met en file un enregistrement, terminé ou non. C'est le geste de « Retraiter » :
+    /// les vues qui l'offrent sur un fichier terminé demandent confirmation avant.
+    func enqueue(_ recording: Recording) {
+        guard let id = recording.id else { return }
+        let options = queuedOptions
+        let title = recording.title
+        withQueue { await $0.enqueue(recordingId: id, title: title, options: options) }
+    }
+
+    /// Met en file et attend que le travail soit arrivé dans la file, pour qui doit en suivre
+    /// l'issue (action Raccourcis). Rend la file qui le porte, nil si aucune ne peut le
+    /// recevoir.
+    ///
+    /// Un travail déjà actif pour ce fichier est gardé tel quel : la file refuse le doublon,
+    /// et c'est celui-là que l'appelant suivra.
+    func enqueueForResult(_ recording: Recording) async -> JobQueue? {
+        guard let id = recording.id, let jobQueue, !isMovingWorkspace else { return nil }
+        await jobQueue.enqueue(recordingId: id, title: recording.title, options: queuedOptions)
+        return jobQueue
+    }
+
+    /// Met en file les enregistrements donnés. Ceux de la feuille de reprise reprennent
+    /// comme ils avaient été demandés (nature, réglages) ; les autres partent avec les
+    /// réglages présents.
     func enqueueAll(_ recordings: [Recording]) {
-        for recording in recordings { enqueue(recording) }
+        let wanted = Set(recordings.compactMap(\.id))
+        let resumed = interruptedJobs.filter { wanted.contains($0.recordingId) }
+        if !resumed.isEmpty {
+            let resumedIds = Set(resumed.map(\.recordingId))
+            interruptedJobs.removeAll { resumedIds.contains($0.recordingId) }
+            let fallback = settings.processingOptions
+            withQueue { await $0.restore(resumed, fallbackOptions: fallback) }
+        }
+        let resumedIds = Set(resumed.map(\.recordingId))
+        for recording in recordings where !resumedIds.contains(recording.id ?? -1) {
+            enqueue(recording)
+        }
     }
 
-    /// Met en file un lot désigné dans la bibliothèque, dans l'ordre reçu.
-    func enqueue(recordingIds: [Int64]) {
+    /// « Transcrire » sur un lot : seuls les fichiers jamais transcrits, en échec ou annulés
+    /// partent. Sélectionner un dossier pour traiter ses fichiers nouveaux retranscrivait
+    /// aussi ceux qui étaient terminés, et leurs corrections disparaissaient. Retraiter ces
+    /// derniers est une autre action (`retranscribe(recordingIds:)`), qui se confirme.
+    @discardableResult
+    func enqueue(recordingIds: [Int64]) -> RecordingSelection.TranscriptionBatch {
+        let batch = RecordingSelection.transcriptionBatch(for: recordingIds, in: recordings)
+        for id in batch.toTranscribe {
+            if let recording = recording(id: id) { enqueue(recording) }
+        }
+        // Un clic qui ne met rien en file doit le dire : sans cela, le geste paraissait sans
+        // effet.
+        if batch.toTranscribe.isEmpty, !batch.alreadyTranscribed.isEmpty {
+            alert = AlertItem(
+                title: String(localized: "Nothing to Transcribe"),
+                message: String(
+                    localized:
+                        "Already transcribed: \(batch.alreadyTranscribed.count). They were left as they are."))
+        }
+        return batch
+    }
+
+    /// Retraite des fichiers déjà transcrits. Leur transcription en place est mise de côté
+    /// par le cœur avant d'être remplacée (`LibraryStore.restoreSnapshot` la rend).
+    func retranscribe(recordingIds: [Int64]) {
         for id in recordingIds {
             if let recording = recording(id: id) { enqueue(recording) }
         }
@@ -482,6 +680,7 @@ final class AppModel {
     }
 
     func clearFinishedJobs() {
+        jobs.removeAll { $0.state.isFinished }
         guard let jobQueue else { return }
         Task { await jobQueue.clearFinished() }
     }
@@ -491,28 +690,32 @@ final class AppModel {
         Task { await jobQueue.move(recordingId: recordingId, to: index) }
     }
 
-    /// DIA-14 · Relance la diarisation seule sur le fichier courant.
+    /// DIA-14 · Relance la diarisation seule avec les réglages choisis dans la feuille.
+    ///
+    /// Elle passait hors de la file : ni progression, ni annulation, et rien n'empêchait un
+    /// retraitement simultané du même fichier.
     func rediarize(recordingId: Int64, options: DiarizationOptions) {
-        guard let pipeline else { return }
-        var processingOptions = settings.processingOptions
-        processingOptions.diarization = options
-        Task {
-            do {
-                try await pipeline.rediarize(
-                    recordingId: recordingId, options: processingOptions, progress: { _ in })
-            } catch {
-                self.alert = AlertItem(
-                    title: String(localized: "Diarization failed"),
-                    message: error.localizedDescription)
-            }
+        enqueueRediarization(recordingId: recordingId, choice: options)
+    }
+
+    /// Relance la diarisation seule avec les réglages que l'enregistrement porte déjà, sans
+    /// rien y inscrire : c'est la commande de menu, qui n'a pas de feuille.
+    func rediarize(recordingId: Int64) {
+        enqueueRediarization(recordingId: recordingId, choice: nil)
+    }
+
+    private func enqueueRediarization(recordingId: Int64, choice: DiarizationOptions?) {
+        let options = queuedOptions
+        let title = recording(id: recordingId)?.title ?? ""
+        withQueue {
+            await $0.enqueueRediarization(
+                recordingId: recordingId, title: title, options: options, choice: choice)
         }
     }
 
     func job(for recordingId: Int64) -> JobItem? {
         jobs.first { $0.recordingId == recordingId }
     }
-
-    // MARK: - Bibliothèque
 
     // MARK: - Organisation (ORG-02, ORG-03)
 
@@ -580,7 +783,12 @@ final class AppModel {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         do {
-            let tag = try store.createTag(name: trimmed)
+            // Une étiquette nouvelle prend une couleur libre de la palette ; une étiquette
+            // existante garde la sienne (`createTag` la rend telle quelle).
+            let color = Tag.nextColorIndex(
+                existing: ((try? store.tagUsage()) ?? tags).map(\.tag.colorIndex),
+                paletteSize: SpeakerPalette.colors.count)
+            let tag = try store.createTag(name: trimmed, colorIndex: color)
             var current = Set(try store.tags(of: recordingId).compactMap(\.id))
             current.insert(tag.id ?? -1)
             try store.setTags(current, on: recordingId)
@@ -639,22 +847,28 @@ final class AppModel {
         let removed = Set(recordingIds)
         let successor = RecordingSelection.successor(
             after: removed, in: visibleRecordings.compactMap(\.id))
-        for id in recordingIds {
-            do {
-                try store.deleteRecording(id: id, workspace: workspace)
-            } catch {
-                alert = AlertItem(
-                    title: String(localized: "Delete failed"), message: error.localizedDescription)
-            }
-        }
         if !selectedRecordingIds.isDisjoint(with: removed) {
             // Laisser la sélection vide obligerait à recliquer avant de pouvoir supprimer la
             // ligne suivante, et viderait le volet de détail à chaque suppression.
             selectedRecordingIds = successor.map { [$0] } ?? []
         }
-        // Les badges de dossiers et d'etiquettes sont des instantanes : sans ce rappel,
-        // ils continuent de compter un enregistrement qui n'existe plus.
-        refreshOrganisation()
+        let queue = jobQueue
+        let workspace = self.workspace
+        Task {
+            // Le travail d'un fichier supprimé quitte la file avant la suppression : il
+            // occupait sinon le Neural Engine plusieurs minutes, puis la file annonçait
+            // l'échec d'un enregistrement qui n'existait plus.
+            await queue?.remove(recordingIds: recordingIds)
+            do {
+                try store.deleteRecordings(ids: recordingIds, workspace: workspace)
+            } catch {
+                self.alert = AlertItem(
+                    title: String(localized: "Delete failed"), message: error.localizedDescription)
+            }
+            // Les badges de dossiers et d'etiquettes sont des instantanes : sans ce rappel,
+            // ils continuent de compter un enregistrement qui n'existe plus.
+            self.refreshOrganisation()
+        }
     }
 
     func rename(recordingId: Int64, title: String) {
@@ -662,9 +876,36 @@ final class AppModel {
         // fichier d'export sans base.
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        guard let store, var recording = try? store.recording(id: recordingId) else { return }
+        guard let store, var recording = try? store.recording(id: recordingId),
+            recording.title != trimmed
+        else { return }
         recording.title = trimmed
         try? store.update(recording)
+        refreshExportedNote(recordingId: recordingId)
+    }
+
+    /// Réécrit la note de l'export automatique d'un enregistrement déjà exporté, sous son
+    /// nom présent.
+    ///
+    /// La note n'était écrite qu'en fin de traitement : renommer l'enregistrement, nommer
+    /// ses locuteurs ou corriger le texte ne changeait ni le fichier ni son nom, contre ce
+    /// que promettent l'aide et le README. À appeler après chacun de ces gestes.
+    func refreshExportedNote(recordingId: Int64) {
+        let settings = self.settings.noteExport
+        guard settings.isEnabled, let pipeline,
+            (try? store?.recording(id: recordingId))?.exportedNotePath != nil
+        else { return }
+        Task.detached {
+            do {
+                try pipeline.reexportNote(recordingId: recordingId, settings: settings)
+            } catch {
+                let message = error.localizedDescription
+                await MainActor.run {
+                    self.alert = AlertItem(
+                        title: String(localized: "Automatic export failed"), message: message)
+                }
+            }
+        }
     }
 
     func updateChannelMode(_ recordingId: Int64?, mode: ChannelMode, audioTrackIndex: Int? = nil) {
@@ -684,6 +925,22 @@ final class AppModel {
 
     func discardAudio(recordingIds: [Int64]) {
         for id in recordingIds { discardAudio(recordingId: id) }
+    }
+
+    // MARK: - Versions précédentes d'une transcription
+
+    /// Rend la version mise de côté avant un retraitement, puis remet l'enregistrement à
+    /// jour pour la recherche par le sens et dans la note exportée, qui ne sont pas dans
+    /// l'instantané. La version remplacée est à son tour mise de côté.
+    @discardableResult
+    func restoreTranscriptSnapshot(recordingId: Int64, snapshotId: String? = nil) throws
+        -> TranscriptSnapshot?
+    {
+        guard let store else { return nil }
+        let restored = try store.restoreSnapshot(recordingId: recordingId, snapshotId: snapshotId)
+        refreshSemanticIndex(recordingIds: [recordingId])
+        refreshExportedNote(recordingId: recordingId)
+        return restored
     }
 
     // MARK: - Analyse locale (section 4.10)
@@ -735,15 +992,23 @@ final class AppModel {
             ? first : second
     }
 
+    /// Moteur qui répondra aux analyses, et ce que devient le contenu envoyé, tirés du même
+    /// choix.
+    ///
+    /// Un seul point de décision pour toutes les surfaces : le badge de la barre latérale, la
+    /// ligne « Répond : » des panneaux et la feuille des noms lisent `privacy`, et ne peuvent
+    /// plus dire « rien ne quitte le Mac » pendant que la transcription part chez un éditeur.
+    var analysisRoute: AnalysisEngine.Route {
+        AnalysisEngine.resolve(
+            configuration: settings.externalIntelligence,
+            systemAvailability: LocalIntelligence.availability)
+    }
+
     /// Moteur qui repondra aux analyses, reglage compris.
     ///
     /// Un seul point de decision pour les quatre fonctions : sans cela, le meme reglage
     /// vaudrait pour le resume et pas pour le compte rendu, ce qui ne se voit pas.
-    var analysisEngine: AnalysisEngine {
-        AnalysisEngine.choice(
-            externalIsEnabled: settings.externalIntelligence.isEnabled,
-            systemAvailability: LocalIntelligence.availability)
-    }
+    var analysisEngine: AnalysisEngine { analysisRoute.engine }
 
     func summarize(_ document: DocumentModel) async throws -> String {
         guard let value = document.document else { return "" }
@@ -860,59 +1125,14 @@ final class AppModel {
         settings.postProcessingScripts[index].isEnabled = enabled
     }
 
-    /// PRI-03 : suppression des audios anciens, transcriptions conservees.
-    func purgeOldAudio() -> String {
-        guard let store, settings.purgeAudioAfterDays > 0 else {
-            return String(localized: "No retention period is set.")
+    /// Thème de toute l'application, alertes, panneaux d'ouverture et barre des menus
+    /// compris : `preferredColorScheme` ne couvrait que les fenêtres qui le posaient.
+    func applyAppearance() {
+        switch settings.theme {
+        case .system: NSApp?.appearance = nil
+        case .light: NSApp?.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
         }
-        do {
-            let count = try store.purgeAudio(
-                olderThan: settings.purgeAudioAfterDays, workspace: workspace)
-            return String(localized: "Audio files deleted: \(count). Transcripts were kept.")
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    /// SET-02 : deplacement de l'archive complete.
-    func moveWorkspace(to newRoot: URL) -> String {
-        let previous = workspace
-        do {
-            let moved = try previous.move(to: newRoot)
-            settings.workspacePath = moved.root.path
-            restart(with: moved, previous: previous)
-            return String(localized: "Workspace moved to \(moved.root.path).")
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    /// EDI-05 : pedale de transcription.
-    func configurePedal() {
-        pedal?.stop()
-        pedal = nil
-        guard settings.pedalEnabled else { return }
-        let controller = FootPedalController(mapping: settings.pedalMapping) { [weak self] action, pressed in
-            guard pressed else { return }
-            Task { @MainActor in
-                switch action {
-                case .play: self?.playbackCommand = .toggle
-                case .pause: self?.playbackCommand = .toggle
-                case .rewind: self?.playbackCommand = .skip(-3)
-                case .forward: self?.playbackCommand = .skip(3)
-                }
-            }
-        }
-        controller.start()
-        pedal = controller
-    }
-
-    private func restart(with newWorkspace: Workspace, previous: Workspace) {
-        observationTask?.cancel()
-        queueTask?.cancel()
-        workspace = newWorkspace
-        start()
-        if let store { try? newWorkspace.repointRecordings(store, from: previous) }
     }
 
     // MARK: - Export par lot (EXP-12)
@@ -920,7 +1140,8 @@ final class AppModel {
     /// Exporte les enregistrements donnes dans un dossier, un fichier par transcription.
     func exportBatch(
         recordingIds: [Int64], format: ExportFormat, options: ExportOptions = .default,
-        template: TemplateExporter.Template? = nil, to directory: URL
+        template: TemplateExporter.Template? = nil, to directory: URL,
+        existingFiles: ExistingFilePolicy = .keep
     ) -> String {
         guard let store else { return "" }
         let documents = recordingIds.compactMap { try? store.loadDocument(recordingId: $0) }
@@ -928,14 +1149,14 @@ final class AppModel {
         guard !documents.isEmpty else { return String(localized: "No transcripts to export.") }
         do {
             let urls = try TranscriptExporter.exportBatch(
-                documents, format: format, options: options, to: directory, template: template)
+                documents, format: format, options: options, to: directory, template: template,
+                existingFiles: existingFiles)
             return String(localized: "Files exported: \(urls.count).")
         } catch {
             return error.localizedDescription
         }
     }
 
-    /// Ouvre un selecteur de dossier puis exporte la selection courante.
     /// Exporte la sélection, ou à défaut ce qui est listé.
     ///
     /// Le menu promet « la sélection » et exportait tout le dossier visible : quelqu'un qui
@@ -949,7 +1170,7 @@ final class AppModel {
             ? visibleRecordings
             : visibleRecordings.filter { $0.id.map(selected.contains) ?? false }
         let ids = candidates.filter { $0.status == .done }.compactMap(\.id)
-        guard !ids.isEmpty else {
+        guard !ids.isEmpty, let store else {
             alert = AlertItem(
                 title: String(localized: "Batch Export"),
                 message: String(localized: "No finished transcript is selected."))
@@ -961,145 +1182,44 @@ final class AppModel {
         panel.canChooseFiles = false
         panel.prompt = String(localized: "Export Here")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let message = exportBatch(recordingIds: ids, format: format, to: url)
+
+        // Un fichier homonyme déjà présent dans le dossier était remplacé sans un mot : une
+        // note écrite à la main, une livraison précédente. On demande.
+        let documents = ids.compactMap { try? store.loadDocument(recordingId: $0) }
+        let existing = TranscriptExporter.existingFiles(for: documents, format: format, in: url)
+        var policy = ExistingFilePolicy.keep
+        if !existing.isEmpty {
+            switch askAboutExistingFiles(existing, in: url) {
+            case .replace: policy = .replace
+            case .keepBoth: policy = .keep
+            case .cancel: return
+            }
+        }
+        let message = exportBatch(recordingIds: ids, format: format, to: url, existingFiles: policy)
         alert = AlertItem(title: String(localized: "Batch Export"), message: message)
     }
 
-    // MARK: - Enregistrement
+    private enum ExistingFilesChoice { case replace, keepBoth, cancel }
 
-    /// Porte par le modele d'application et non par la vue : quitter le volet « Enregistrer »
-    /// detruisait sa vue, donc son @State, donc la session, sans jamais appeler stop().
-    /// Le fichier n'etait alors ni vide ni referme, et l'enregistrement disparaissait
-    /// sans qu'aucun ecran ne le signale.
-    let recorder = RecordingModel()
-
-    /// Vrai des qu'une capture tourne, quelle que soit la surface qui l'a lancee.
-    var isRecordingAnywhere: Bool { recorder.isRecording || isMenuBarRecording }
-
-    /// Referme proprement la capture en cours avant que l'application ne quitte.
-    ///
-    /// Sans cela, ⌘Q pendant un entretien laissait le fichier ouvert : l'audio restait sur
-    /// le disque, mais son en-tête annonçait une longueur nulle et rien en base ne signalait
-    /// son existence. La reprise au lancement suivant le retrouve désormais, mais un arrêt
-    /// propre vaut mieux qu'une réparation : il verse l'enregistrement en bibliothèque avec
-    /// sa durée exacte.
-    func finishRecordingBeforeQuitting() async {
-        if isMenuBarRecording { await stopMenuBarRecording() }
-        if recorder.isRecording, let result = await recorder.stop() { importRecording(result) }
-    }
-
-    // MARK: - Enregistrement depuis la barre des menus (REC-06, REC-08)
-
-    private(set) var isMenuBarRecording = false
-    private(set) var menuBarElapsed: Double = 0
-    private var menuBarSession: RecordingSession?
-    private var menuBarTimer: Task<Void, Never>?
-    private var microphoneMonitor: MicrophoneActivityMonitor?
-
-    /// Anomalie relevee pendant une capture lancee depuis la barre des menus.
-    private(set) var menuBarWarning: String?
-    private var menuBarWatch: Task<Void, Never>?
-
-    func startMenuBarRecording(sources: CaptureSources) async {
-        // Deux sessions concurrentes sur le meme micro produisaient deux fichiers rivaux :
-        // la barre des menus et le volet « Enregistrer » partagent desormais le meme verrou.
-        guard !isRecordingAnywhere else { return }
-        // Meme nom par defaut que la fenetre d'enregistrement : horodatage fige, sans
-        // convention de langue ni calendrier local, et nom de fichier assaini.
-        let destination = workspace.recordingsDirectory
-            .appendingPathComponent(RecordingNaming.defaultFileName() + ".wav")
-
-        let session = RecordingSession(destination: destination, sources: sources)
-        do {
-            try await session.start()
-            menuBarSession = session
-            isMenuBarRecording = true
-            menuBarWarning = nil
-            watchMenuBarCapture(session, sources: sources)
-            let started = Date()
-            menuBarTimer = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 500_000_000)
-                    self?.menuBarElapsed = Date().timeIntervalSince(started)
-                }
-            }
-        } catch {
-            alert = AlertItem(
-                title: String(localized: "Recording failed"), message: error.localizedDescription)
+    private func askAboutExistingFiles(_ files: [URL], in folder: URL) -> ExistingFilesChoice {
+        let names = files.prefix(5).map(\.lastPathComponent).joined(separator: "\n")
+        let more = files.count > 5 ? "\n…" : ""
+        let alert = NSAlert()
+        alert.messageText = String(
+            localized: "Files with the same name already exist in “\(folder.lastPathComponent)”: \(files.count)")
+        alert.informativeText =
+            names + more + "\n\n"
+            + String(
+                localized:
+                    "Replace overwrites these files. Keep Both leaves them untouched and numbers the new files.")
+        alert.addButton(withTitle: String(localized: "Keep Both"))
+        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return .keepBoth
+        case .alertSecondButtonReturn: return .replace
+        default: return .cancel
         }
-    }
-
-    func stopMenuBarRecording() async {
-        guard let session = menuBarSession else { return }
-        menuBarTimer?.cancel()
-        menuBarWatch?.cancel()
-        isMenuBarRecording = false
-        menuBarElapsed = 0
-        menuBarSession = nil
-        do {
-            importRecording(try await session.stop())
-        } catch {
-            // Une ecriture qui a echoue en cours de route rend le fichier tronque : sans
-            // cette alerte, la barre des menus se contentait de ne rien importer.
-            alert = AlertItem(
-                title: String(localized: "Recording failed"), message: error.localizedDescription)
-        }
-        menuBarWarning = nil
-    }
-
-    /// Une capture sans fenetre n'a aucun vumetre pour trahir un micro muet ou un flux mort :
-    /// on releve donc les diagnostics et on les remonte dans le menu.
-    private func watchMenuBarCapture(_ session: RecordingSession, sources: CaptureSources) {
-        menuBarWatch?.cancel()
-        menuBarWatch = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                let report = await session.captureDiagnostics
-                guard let self, self.isMenuBarRecording else { return }
-                var problems: [String] = []
-                if sources.microphone, report.microphoneRecoveryFailed {
-                    problems.append(
-                        String(
-                            localized:
-                                "The microphone was lost and could not be resumed. Recording continues without it."
-                        ))
-                } else if sources.microphone, !report.microphoneCarriesSignal,
-                    report.microphoneFrames == 0
-                {
-                    problems.append(
-                        String(
-                            localized:
-                                "The microphone is not delivering any samples. Check the selected device."
-                        ))
-                }
-                if sources.systemAudio, let failure = report.systemFailure {
-                    problems.append(
-                        String(
-                            format: String(localized: "System audio capture stopped: %@"), failure))
-                }
-                self.menuBarWarning = problems.isEmpty ? nil : problems.joined(separator: " · ")
-            }
-        }
-    }
-
-    /// REC-06 · Surveille l'usage du micro par une autre application.
-    func setAutomaticCallRecording(_ enabled: Bool) {
-        settings.automaticCallRecording = enabled
-        microphoneMonitor?.stop()
-        microphoneMonitor = nil
-        guard enabled else { return }
-        let monitor = MicrophoneActivityMonitor { [weak self] inUse in
-            Task { @MainActor in
-                guard let self else { return }
-                if inUse, !self.isMenuBarRecording {
-                    await self.startMenuBarRecording(sources: .both)
-                } else if !inUse, self.isMenuBarRecording {
-                    await self.stopMenuBarRecording()
-                }
-            }
-        }
-        monitor.start()
-        microphoneMonitor = monitor
     }
 
     // MARK: - Recherche
@@ -1148,73 +1268,9 @@ final class AppModel {
             .search(filters.query, filters: filters, language: filters.language)
     }
 
-    /// Avancement de l'indexation sémantique, de 0 à 1.
-    private(set) var indexingProgress: Double = 0
-
-    /// Construit l'index sémantique de tous les enregistrements terminés.
-    ///
-    /// Le calcul est synchrone et long : laisse sur le fil principal, il figeait la fenetre
-    /// et empechait meme la roue d'avancement de tourner. La facade prend l'instantane des
-    /// identifiants, le calcul part sur l'executeur cooperatif.
-    func buildSemanticIndex() async -> String {
-        guard let store else { return "" }
-        let ids = recordings.filter { $0.status == .done }.compactMap(\.id)
-        indexingProgress = 0
-        let outcome = await Self.indexAll(store: store, recordingIds: ids) { [weak self] fraction in
-            Task { @MainActor in self?.indexingProgress = fraction }
-        }
-        indexingProgress = 0
-        if outcome.failures > 0 {
-            return String(
-                localized:
-                    "Passages indexed: \(outcome.total). Files in an unsupported language: \(outcome.failures)."
-            )
-        }
-        return String(localized: "Passages indexed: \(outcome.total).")
-    }
-
-    private nonisolated static func indexAll(
-        store: LibraryStore, recordingIds: [Int64],
-        progress: @Sendable @escaping (Double) -> Void
-    ) async -> (total: Int, failures: Int) {
-        let index = SemanticIndex(store: store)
-        var total = 0
-        var failures = 0
-        for (position, id) in recordingIds.enumerated() {
-            if Task.isCancelled { break }
-            do {
-                total += try index.index(recordingId: id)
-            } catch {
-                failures += 1
-            }
-            progress(Double(position + 1) / Double(max(recordingIds.count, 1)))
-            await Task.yield()
-        }
-        return (total, failures)
-    }
-
     func open(hit: SearchHit) {
         selection = hit.recordingId
         pendingSeek = (hit.recordingId, hit.start)
-    }
-
-    // MARK: - Surveillance de dossier (IMP-07)
-
-    func startWatchingIfNeeded() {
-        folderWatcher?.stop()
-        folderWatcher = nil
-        guard let path = settings.watchedFolderPath, !path.isEmpty else { return }
-        let watcher = FolderWatcher(url: URL(fileURLWithPath: path)) { [weak self] urls in
-            Task { @MainActor in self?.importFiles(urls) }
-        }
-        do {
-            try watcher.start()
-            folderWatcher = watcher
-        } catch {
-            alert = AlertItem(
-                title: String(localized: "Folder watching failed"),
-                message: error.localizedDescription)
-        }
     }
 
     // MARK: - Notifications (UI-05)
@@ -1222,49 +1278,29 @@ final class AppModel {
     /// Poste une annonce décidée par le cœur.
     private func notify(_ notice: JobNotice) {
         guard settings.notifyOnCompletion else { return }
-        let content = UNMutableNotificationContent()
+        let title: String
+        let body: String
         switch notice.kind {
         case .succeeded:
-            content.title = String(localized: "Transcription complete")
-            content.body = notice.title
+            title = String(localized: "Transcription complete")
+            body = notice.title
         case .failed(let reason):
             // Un échec sans sa raison oblige à rouvrir l'application pour savoir s'il faut
             // réessayer ou convertir le fichier.
-            content.title = String(localized: "Transcription failed")
-            content.body = "\(notice.title)\n\(reason)"
+            title = String(localized: "Transcription failed")
+            body = "\(notice.title)\n\(reason)"
         case .batchFinished(let succeeded, let failed):
-            content.title = String(localized: "Batch finished")
-            content.body =
+            title = String(localized: "Batch finished")
+            body =
                 failed == 0
                 ? String(localized: "\(succeeded) transcripts are ready.")
                 : String(localized: "\(succeeded) ready, \(failed) failed.")
         }
-        if let id = notice.recordingId { content.userInfo = ["recordingId": id] }
-
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { status in
-            switch status.authorizationStatus {
-            case .authorized, .provisional:
-                center.add(
-                    UNNotificationRequest(
-                        identifier: UUID().uuidString, content: content, trigger: nil))
-            case .notDetermined:
-                // Le réglage est actif par défaut : sans cette demande, l'autorisation
-                // restait indéterminée et rien n'était jamais notifié, case cochée.
-                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-                    guard granted else { return }
-                    center.add(
-                        UNNotificationRequest(
-                            identifier: UUID().uuidString, content: content, trigger: nil))
-                }
-            default:
-                return
-            }
-        }
+        AppNotifications.post(title: title, body: body, recordingId: notice.recordingId)
     }
 
     func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        AppNotifications.requestAuthorization()
     }
 
     /// Ouvre l'enregistrement désigné par une notification cliquée.
@@ -1273,4 +1309,46 @@ final class AppModel {
         sidebarSelection = .library
         selection = id
     }
+}
+
+/// Cause d'un démarrage impossible, et ce que l'utilisateur peut y faire.
+struct StartupProblem: Equatable {
+    let message: String
+    let suggestion: String?
+    /// Réessayer peut suffire : disque à rebrancher, place à libérer.
+    let canRetry: Bool
+    /// Emplacement de la bibliothèque concernée, pour l'afficher dans le Finder.
+    let path: String?
+
+    init(_ error: Error) {
+        if let opening = error as? DatabaseOpeningError {
+            message = opening.errorDescription ?? opening.localizedDescription
+            suggestion = opening.recoverySuggestion
+            canRetry = opening.canRetry
+            path = opening.path
+        } else {
+            message = error.localizedDescription
+            suggestion = nil
+            canRetry = true
+            path = nil
+        }
+    }
+}
+
+/// Réglages avec lesquels les moteurs ont été construits.
+struct EngineConfiguration: Equatable {
+    let modelId: String
+    let computeUnits: String
+
+    init(_ settings: AppSettings) {
+        modelId = settings.defaultASRModel
+        computeUnits = settings.computeUnitsName
+    }
+}
+
+/// Passage de la durée de conservation de l'audio.
+struct RetentionRun: Equatable {
+    let date: Date
+    let report: AudioRetentionReport?
+    let failure: String?
 }

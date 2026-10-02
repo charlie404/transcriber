@@ -9,43 +9,28 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if model.isMenuBarRecording {
-                Label(
-                    "Recording · \(TranscriptExporter.timecode(model.menuBarElapsed, includeMilliseconds: false))",
-                    systemImage: "record.circle.fill")
-                    .foregroundStyle(.red)
-                if let warning = model.menuBarWarning {
-                    Label(warning, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Button("Stop and Transcribe") {
-                    Task { await model.stopMenuBarRecording() }
-                }
-            } else {
-                Button("Record Microphone") {
-                    Task { await model.startMenuBarRecording(sources: .microphoneOnly) }
-                }
-                .disabled(model.recorder.isRecording)
-                Button("Record Microphone and System Audio") {
-                    Task { await model.startMenuBarRecording(sources: .both) }
-                }
-                .disabled(model.recorder.isRecording)
-            }
+            captureSection
 
             Divider()
 
             Toggle("Start When a Call Begins", isOn: automaticBinding)
+                .disabled(MicrophoneActivityMonitor.availability != .available)
                 .help(
-                    "Transcriber watches for microphone use by another app and starts recording.")
+                    "Recording starts when another app has been using the microphone for a few seconds, and stops when the call ends.")
+            if model.settings.automaticCallRecording || MicrophoneActivityMonitor.availability != .available {
+                if let limitation = model.callRecordingLimitation {
+                    note(limitation, systemImage: "exclamationmark.triangle", color: .orange)
+                }
+            }
+            if model.settings.automaticCallRecording {
+                note(
+                    String(localized: "Tell the other participants that the call is recorded."),
+                    systemImage: "person.2", color: .secondary)
+            }
 
             Divider()
 
-            if model.activeJobCount > 0 {
-                Label("\(model.activeJobCount) processing", systemImage: "hourglass")
-                    .foregroundStyle(.secondary)
-            }
+            processingSection
             ForEach(model.recordings.prefix(5)) { recording in
                 Button(recording.title) {
                     model.selection = recording.id
@@ -55,21 +40,110 @@ struct MenuBarView: View {
 
             Divider()
             Button("Open Transcriber") {
-                NSApp.activate(ignoringOtherApps: true)
-                for window in NSApp.windows where window.canBecomeMain {
-                    window.makeKeyAndOrderFront(nil)
-                    break
+                if IntentBridge.shared.openMainWindow == nil {
+                    let openWindow = openWindow
+                    IntentBridge.shared.openMainWindow = { openWindow(id: MainWindow.id) }
                 }
+                IntentBridge.shared.showMainWindow()
             }
             Button("Quit") { NSApp.terminate(nil) }
         }
         .padding(10)
-        .frame(width: 260)
+        .frame(width: 280)
+    }
+
+    @ViewBuilder
+    private var captureSection: some View {
+        if model.isMenuBarRecording {
+            Label(
+                "Recording · \(TranscriptExporter.timecode(model.menuBarElapsed, includeMilliseconds: false))",
+                systemImage: "record.circle.fill"
+            )
+            .foregroundStyle(.red)
+            if model.menuBarStartedByCall {
+                Text("Started by a call. It stops when the call ends.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let note = model.menuBarFallbackNote {
+                self.note(note, systemImage: "mic", color: .orange)
+            }
+            if let warning = model.menuBarWarning {
+                self.note(warning, systemImage: "exclamationmark.triangle", color: .orange)
+            }
+            Button("Stop and Transcribe") {
+                Task { await model.stopMenuBarRecording(transcribe: true) }
+            }
+        } else if model.recorder.isRecording {
+            Text("A recording started from the window is running.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Button("Record Microphone") {
+                Task { await model.startMenuBarRecording(sources: .microphoneOnly) }
+            }
+            .disabled(model.isRecordingAnywhere || model.isMovingWorkspace)
+            Button("Record Microphone and System Audio") {
+                Task { await model.startMenuBarRecording(sources: .both) }
+            }
+            .disabled(model.isRecordingAnywhere || model.isMovingWorkspace)
+            if model.isMovingWorkspace {
+                note(AppModel.workspaceMoveInProgressMessage, systemImage: "shippingbox", color: .secondary)
+            }
+        }
+        // L'échec d'un démarrage s'affichait dans une alerte de la fenêtre principale, que
+        // personne ne voit en mode discret : le menu restait inchangé, sans explication.
+        if let error = model.menuBarError {
+            note(error, systemImage: "xmark.octagon", color: .red)
+        }
+    }
+
+    @ViewBuilder
+    private var processingSection: some View {
+        if let running = model.jobs.first(where: { if case .running = $0.state { true } else { false } }),
+            case .running(let progress) = running.state
+        {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(running.title).lineLimit(1).truncationMode(.middle)
+                if progress.isIndeterminate {
+                    ProgressView().progressViewStyle(.linear)
+                } else {
+                    ProgressView(value: progress.activityFraction ?? progress.overall)
+                }
+                Text(progress.activityLabel ?? stepLabel(progress.step))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if model.activeJobCount > 1 {
+            Label("\(model.activeJobCount) processing", systemImage: "hourglass")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func note(_ text: String, systemImage: String, color: Color) -> some View {
+        Label(text, systemImage: systemImage)
+            .font(.caption)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func stepLabel(_ step: PipelineProgress.Step) -> String {
+        switch step {
+        case .preparing: return String(localized: "Preparing")
+        case .extracting: return String(localized: "Extracting Audio")
+        case .diarizing: return String(localized: "Diarizing")
+        case .transcribing: return String(localized: "Transcribing")
+        case .merging: return String(localized: "Merging")
+        case .finishing: return String(localized: "Finishing")
+        }
     }
 
     private var automaticBinding: Binding<Bool> {
         Binding(
             get: { model.settings.automaticCallRecording },
-            set: { model.setAutomaticCallRecording($0) })
+            set: { model.requestAutomaticCallRecording($0) })
     }
 }

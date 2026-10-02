@@ -39,6 +39,8 @@ struct RecordingDetailView: View {
             guard let command else { return }
             switch command {
             case .toggle: playback.togglePlayPause()
+            // Lot A3 : pause seule, envoyée par la pédale réglée sur « Pause ».
+            case .pause: playback.pause()
             case .skip(let delta): playback.skip(by: delta)
             case .rate(let faster): playback.cycleRate(forward: faster)
             }

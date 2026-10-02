@@ -6,18 +6,22 @@ import TranscriberCore
 @main
 struct TranscriberApp: App {
 
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        // Les actions Raccourcis, le service du Finder et « Ouvrir avec » passent par ce
+        // relais. Il était posé à l'apparition de la fenêtre : une action lancée application
+        // fermée, ou sans fenêtre, tombait sur « L'app n'est pas prête ».
+        IntentBridge.shared.model = model
+    }
+
     var body: some Scene {
-        WindowGroup {
-            RootView()
+        WindowGroup(id: MainWindow.id) {
+            MainWindowRoot()
                 .environment(model)
-                .task {
-                    // Les actions Raccourcis et le service du Finder passent par ce relais.
-                    IntentBridge.shared.model = model
-                    delegate.registerServices()
-                }
                 .preferredColorScheme(model.settings.theme.colorScheme)
                 // `alignment: .leading` porte la correction, et rien d'autre. Un cadre
                 // souple CENTRE son enfant dès que celui-ci dépasse la place offerte : une
@@ -38,20 +42,47 @@ struct TranscriberApp: App {
                 // Avec l'alignement en place, la marge reste pleine à toutes les largeurs.
                 .frame(minWidth: 1180, minHeight: 620, alignment: .leading)
         }
-        .commands { TranscriberCommands(model: model) }
+        // Taille d'ouverture où barre latérale, liste, texte et inspecteur tiennent sans rien
+        // rogner (mesuré : rogné à 1 180, 1 280 et 1 360 points, entier à 1 440). Le plancher
+        // ci-dessus ne bouge pas : le relever aggraverait le décalage de la barre latérale
+        // dès que la fenêtre passe dessous.
+        .defaultSize(width: 1440, height: 900)
+        .commands {
+            TranscriberCommands(model: model)
+            ShellCommands(model: model)
+        }
 
         // UI-08 · Une fenêtre dédiée par enregistrement, pour travailler sur deux
         // documents côte à côte.
         WindowGroup("Transcript", for: Int64.self) { $recordingId in
             RecordingWindow(recordingId: recordingId)
+                .workspaceMoveVeil(model.isMovingWorkspace)
                 .environment(model)
                 .preferredColorScheme(model.settings.theme.colorScheme)
                 .frame(minWidth: 760, minHeight: 520)
         }
 
-        // REC-08 · Mode discret : piloter l'enregistrement sans fenêtre.
-        MenuBarExtra("Transcriber", systemImage: model.isMenuBarRecording ? "record.circle.fill" : "waveform") {
-            MenuBarView().environment(model)
+        // REC-08 · Mode discret : piloter l'enregistrement sans fenêtre. L'icône se retire
+        // depuis les réglages ; l'enregistrement des appels se règle aussi là, pour rester
+        // accessible quand l'icône est masquée.
+        //
+        // Une capture de barre des menus garde l'icône tant qu'elle tourne : la masquer
+        // retirait le seul bouton qui l'arrête, et l'enregistrement continuait sans trace
+        // visible. Une capture lancée par un appel fait donc apparaître l'icône rouge même
+        // quand elle est masquée.
+        MenuBarExtra(
+            "Transcriber",
+            systemImage: model.isRecordingAnywhere ? "record.circle.fill" : "waveform",
+            isInserted: Binding(
+                get: {
+                    model.settings.showMenuBarExtra || model.isMenuBarRecording
+                        || model.isMenuBarStarting
+                },
+                set: { model.settings.showMenuBarExtra = $0 })
+        ) {
+            MenuBarView()
+                .environment(model)
+                .preferredColorScheme(model.settings.theme.colorScheme)
         }
         .menuBarExtraStyle(.window)
 
@@ -162,35 +193,62 @@ struct TranscriberCommands: Commands {
 }
 
 
-/// Enregistre le fournisseur de services macOS au lancement (IMP-10, IMP-11).
+/// Services macOS (IMP-10, IMP-11), fichiers ouverts depuis le Finder, notifications et
+/// fermeture.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
 
     private let serviceProvider = TranscriberService()
 
-    func registerServices() {
+    /// Au lancement, et non à l'apparition de la fenêtre : un service ou une action lancés
+    /// application fermée doivent trouver le fournisseur en place.
+    func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = serviceProvider
         NSUpdateDynamicServices()
         // Sans délégué, une notification cliquée ne fait rien, et aucune bannière ne
         // s'affiche tant que l'application est au premier plan : la fin d'un traitement
         // passait donc inaperçue au moment précis où l'utilisateur attend devant l'écran.
         UNUserNotificationCenter.current().delegate = self
+        AppNotifications.registerCategories()
+        IntentBridge.shared.model?.applyAppearance()
     }
 
-    func userNotificationCenter(
+    /// « Ouvrir avec » et le dépôt sur l'icône du Dock : les fichiers entrent en
+    /// bibliothèque. Faute de ce gestionnaire, SwiftUI ouvrait une seconde fenêtre vide et
+    /// rien n'était importé.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        IntentBridge.shared.open(urls)
+    }
+
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
     }
 
-    func userNotificationCenter(
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
-        guard let id = info["recordingId"] as? Int64 ?? (info["recordingId"] as? NSNumber)?.int64Value
-        else { return }
-        await MainActor.run {
-            NSApp.activate(ignoringOtherApps: true)
-            IntentBridge.shared.model?.revealRecording(id: id)
+        let id = info["recordingId"] as? Int64 ?? (info["recordingId"] as? NSNumber)?.int64Value
+        let action = response.actionIdentifier
+        await MainActor.run { self.handleNotification(action: action, recordingId: id) }
+    }
+
+    private func handleNotification(action: String, recordingId: Int64?) {
+        guard let model = IntentBridge.shared.model else { return }
+        switch action {
+        case AppNotifications.stopRecordingAction:
+            Task { await model.stopMenuBarRecording() }
+        case AppNotifications.stopWatchingAction:
+            model.stopWatchingFolder()
+        case AppNotifications.chooseFolderAction:
+            NSApp.activate()
+            Task { await model.chooseWatchedFolder() }
+        default:
+            guard let recordingId else { return }
+            IntentBridge.shared.showMainWindow()
+            model.revealRecording(id: recordingId)
         }
     }
 
@@ -198,16 +256,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         false
     }
 
-    /// Une capture en cours est refermée avant de quitter, sans quoi l'enregistrement se
-    /// perdrait : le fichier reste ouvert, sans ligne en base pour le signaler.
+    /// Des traitements en cours font confirmer la fermeture ; une capture en cours est
+    /// refermée avant de quitter, sans quoi l'enregistrement se perdrait : le fichier reste
+    /// ouvert, sans ligne en base pour le signaler.
     ///
-    /// `terminateLater` est la seule réponse possible, l'arrêt de la capture étant
+    /// `terminateLater` est la seule réponse possible pour la capture, son arrêt étant
     /// asynchrone (vidage de la file de blocs, fermeture du fichier).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model = IntentBridge.shared.model, model.isRecordingAnywhere else {
-            return .terminateNow
+        guard let model = IntentBridge.shared.model else { return .terminateNow }
+        if model.activeJobCount > 0, !model.confirmQuitDuringProcessing() {
+            return .terminateCancel
         }
-        Task { @MainActor in
+        guard model.isRecordingAnywhere else { return .terminateNow }
+        Task {
             await model.finishRecordingBeforeQuitting()
             NSApp.reply(toApplicationShouldTerminate: true)
         }

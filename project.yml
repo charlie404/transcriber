@@ -113,6 +113,11 @@ targets:
               - public.file-url
             NSRequiredContext:
               NSTextContent: FilePath
+            # Lot A3 : le service n'est proposé que sur un média. Sans cette liste, il
+            # l'était sur tout fichier et répondait « aucun fichier pris en charge » à un PDF.
+            NSSendFileTypes:
+              - public.audio
+              - public.movie
         # Types de documents acceptés par « Ouvrir avec » et par un dépôt sur l'icône du Dock.
         CFBundleDocumentTypes:
           - CFBundleTypeName: "Audio or Video File"
@@ -121,6 +126,13 @@ targets:
             LSItemContentTypes:
               - public.audio
               - public.movie
+          # Lot A3 : un dossier déposé sur l'icône du Dock est importé, comme l'aide l'annonce.
+          # Rang None : Transcriber accepte le dépôt sans se proposer pour ouvrir les dossiers.
+          - CFBundleTypeName: "Folder"
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: None
+            LSItemContentTypes:
+              - public.folder
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.boldhouse.transcriber.recording-reference
             UTTypeDescription: "Transcriber Recording Reference"

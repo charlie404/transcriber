@@ -32,11 +32,17 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // L'ancien défaut du tour de parole minimal (0,2 s) s'écrivait dans les préférences
+        // sans geste de l'utilisateur et masquait celui du moteur : retiré une fois.
+        PreferenceMigration.retireStaleDefault(
+            Keys.minDurationOn, staleValue: 0.2, flag: Keys.minDurationOnMigrated, in: defaults)
         self.defaultLanguage = defaults.string(forKey: Keys.defaultLanguage) ?? "auto"
         self.defaultASRModel =
             defaults.string(forKey: Keys.defaultASRModel) ?? "parakeet-tdt-0.6b-v3"
         self.clusteringThreshold = defaults.object(forKey: Keys.clusteringThreshold) as? Double ?? 0.6
-        self.minDurationOn = defaults.object(forKey: Keys.minDurationOn) as? Double ?? 0.2
+        self.minDurationOn =
+            defaults.object(forKey: Keys.minDurationOn) as? Double
+            ?? DiarizationOptions.default.minDurationOn
         self.minDurationOff = defaults.object(forKey: Keys.minDurationOff) as? Double ?? 0.5
         self.similarityThreshold = defaults.object(forKey: Keys.similarityThreshold) as? Double ?? 0.6
         self.identifySpeakers = defaults.object(forKey: Keys.identifySpeakers) as? Bool ?? true
@@ -61,6 +67,8 @@ final class AppSettings {
         self.automaticCallRecording = defaults.object(forKey: Keys.automaticCallRecording) as? Bool ?? false
         self.repairLanguageDrift = defaults.object(forKey: Keys.repairLanguageDrift) as? Bool ?? true
         self.showMenuBarExtra = defaults.object(forKey: Keys.showMenuBarExtra) as? Bool ?? true
+        self.callRecordingConsentGiven =
+            defaults.object(forKey: Keys.callRecordingConsentGiven) as? Bool ?? false
 
         let decoder = JSONDecoder()
         if let data = defaults.data(forKey: Keys.pedalMapping),
@@ -84,15 +92,17 @@ final class AppSettings {
         } else {
             self.noteExport = .default
         }
-        if let data = defaults.data(forKey: Keys.externalIntelligence),
-            var value = try? decoder.decode(ExternalIntelligence.Configuration.self, from: data)
-        {
-            // La clé vit dans le trousseau, jamais dans les préférences.
-            value.apiKey = SecretStore.get("externalIntelligence") ?? ""
-            self.externalIntelligence = value
-        } else {
-            self.externalIntelligence = ExternalIntelligence.Configuration()
-        }
+        var configuration =
+            defaults.data(forKey: Keys.externalIntelligence)
+            .flatMap { try? decoder.decode(ExternalIntelligence.Configuration.self, from: $0) }
+            ?? ExternalIntelligence.Configuration()
+        // La clé vit dans le trousseau, jamais dans les préférences, et une entrée par
+        // fournisseur : l'entrée unique d'avant faisait partir la clé Anthropic chez OpenAI
+        // après un changement de fournisseur. L'ancienne entrée rejoint son fournisseur.
+        let keys = APIKeyStore()
+        keys.migrateLegacyKey(configuredProvider: configuration.provider)
+        configuration.apiKey = keys.key(for: configuration.provider)
+        self.externalIntelligence = configuration
 
         // Le verrou hors ligne des moteurs doit etre pose des la lecture des reglages,
         // avant qu'un chargeur FluidAudio ne soit touche : sans cet appel, le reglage
@@ -133,6 +143,8 @@ final class AppSettings {
         static let automaticCallRecording = "automaticCallRecording"
         static let repairLanguageDrift = "repairLanguageDrift"
         static let showMenuBarExtra = "showMenuBarExtra"
+        static let minDurationOnMigrated = "minDurationOnDefaultMigrated"
+        static let callRecordingConsentGiven = "callRecordingConsentGiven"
     }
 
     var defaultLanguage: String { didSet { defaults.set(defaultLanguage, forKey: Keys.defaultLanguage) } }
@@ -167,6 +179,11 @@ final class AppSettings {
     var automaticCallRecording: Bool { didSet { defaults.set(automaticCallRecording, forKey: Keys.automaticCallRecording) } }
     var repairLanguageDrift: Bool { didSet { defaults.set(repairLanguageDrift, forKey: Keys.repairLanguageDrift) } }
     var showMenuBarExtra: Bool { didSet { defaults.set(showMenuBarExtra, forKey: Keys.showMenuBarExtra) } }
+    /// L'utilisateur a lu, à la première activation, comment fonctionne l'enregistrement
+    /// automatique des appels et qu'il doit en informer ses interlocuteurs.
+    var callRecordingConsentGiven: Bool {
+        didSet { defaults.set(callRecordingConsentGiven, forKey: Keys.callRecordingConsentGiven) }
+    }
 
     var pedalMapping: FootPedalController.Mapping {
         didSet { defaults.set(try? JSONEncoder().encode(pedalMapping), forKey: Keys.pedalMapping) }
@@ -185,7 +202,15 @@ final class AppSettings {
 
     var externalIntelligence: ExternalIntelligence.Configuration {
         didSet {
-            SecretStore.set(externalIntelligence.apiKey, for: "externalIntelligence")
+            // La clé ne s'écrit que lorsqu'elle change pour le même fournisseur : au
+            // changement de fournisseur, la configuration arrive avec la clé du nouveau
+            // (`switched(to:)`), et l'écrire sous l'ancien rangerait la clé d'un éditeur chez
+            // l'autre.
+            if oldValue.provider == externalIntelligence.provider,
+                oldValue.apiKey != externalIntelligence.apiKey
+            {
+                APIKeyStore().setKey(externalIntelligence.apiKey, for: externalIntelligence.provider)
+            }
             var stored = externalIntelligence
             stored.apiKey = ""
             defaults.set(try? JSONEncoder().encode(stored), forKey: Keys.externalIntelligence)
