@@ -12,6 +12,10 @@ struct LibraryView: View {
     @State private var newTagName = ""
     /// Enregistrements que la confirmation de suppression s'apprête à effacer.
     @State private var deletionTargets: [Int64] = []
+    /// Enregistrements dont la confirmation s'apprête à retirer l'audio.
+    @State private var audioTargets: [Int64] = []
+    /// Retranscription en attente de confirmation, avec ce qu'elle remplacerait.
+    @State private var retranscription: RetranscriptionRequest?
     @State private var filter: StatusFilter = .all
     @State private var sortOrder: [KeyPathComparator<Recording>] = [
         .init(\.effectiveDate, order: .reverse)
@@ -57,10 +61,15 @@ struct LibraryView: View {
                 EmptyLibraryView(isTargeted: isTargeted)
             } else {
                 HSplitView {
+                    // La liste cède la place au détail, qui a besoin du texte et de
+                    // l'inspecteur côte à côte : à la largeur minimale de la fenêtre, les deux
+                    // volets partagés à parts égales rognaient le titre et l'inspecteur. Le
+                    // plancher du détail fait reculer le diviseur ; celui de la liste reste
+                    // assez large pour un titre et le filtre replié en menu.
                     recordingList
-                        .frame(minWidth: 240, idealWidth: 340, maxWidth: 520, maxHeight: .infinity)
+                        .frame(minWidth: 240, idealWidth: 300, maxWidth: 420, maxHeight: .infinity)
                     detail
-                        .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -156,10 +165,15 @@ struct LibraryView: View {
             }
             Button("Cancel", role: .cancel) { deletionTargets = [] }
         } message: {
-            Text(
-                "The audio and the transcript are erased from your Mac for good. This cannot be undone."
-            )
+            Text(LibraryConfirmations.deletionMessage(
+                ownership: model.audioOwnership(of: deletionTargets),
+                single: deletionTargets.count == 1
+                    ? model.recording(id: deletionTargets.first) : nil))
         }
+        // Chaque confirmation a son porteur : plusieurs présentations du même genre posées
+        // sur une seule vue peuvent s'annuler en silence, comme deux `.fileImporter`.
+        .background { audioConfirmation }
+        .background { retranscriptionConfirmation }
         .overlay {
             if isTargeted, !model.recordings.isEmpty {
                 RoundedRectangle(cornerRadius: 12)
@@ -168,6 +182,72 @@ struct LibraryView: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    private var audioConfirmation: some View {
+        Color.clear
+            .confirmationDialog(
+                audioTargets.count == 1
+                    ? Text("Delete the audio of “\(model.recording(id: audioTargets.first)?.title ?? "")”?")
+                    : Text("Delete the audio of \(audioTargets.count) files?"),
+                isPresented: Binding(
+                    get: { !audioTargets.isEmpty },
+                    set: { if !$0 { audioTargets = [] } })
+            ) {
+                let ownership = model.audioOwnership(of: audioTargets)
+                Button("Delete Audio Copies", role: .destructive) {
+                    model.deleteAudioKeepingText(
+                        recordingIds: audioTargets, includingCapturedOriginals: false)
+                    audioTargets = []
+                }
+                if !ownership.captured.isEmpty {
+                    Button("Also Delete Recorded or Downloaded Files", role: .destructive) {
+                        model.deleteAudioKeepingText(
+                            recordingIds: audioTargets, includingCapturedOriginals: true)
+                        audioTargets = []
+                    }
+                }
+                Button("Cancel", role: .cancel) { audioTargets = [] }
+            } message: {
+                Text(LibraryConfirmations.audioMessage(
+                    ownership: model.audioOwnership(of: audioTargets),
+                    single: audioTargets.count == 1))
+            }
+    }
+
+    private var retranscriptionConfirmation: some View {
+        Color.clear
+            .confirmationDialog(
+                retranscriptionTitle,
+                isPresented: Binding(
+                    get: { retranscription != nil },
+                    set: { if !$0 { retranscription = nil } })
+            ) {
+                Button(
+                    retranscription?.again ?? true
+                        ? String(localized: "Transcribe Again") : String(localized: "Transcribe"),
+                    role: .destructive
+                ) {
+                    if let request = retranscription { perform(request) }
+                    retranscription = nil
+                }
+                Button("Cancel", role: .cancel) { retranscription = nil }
+            } message: {
+                Text(LibraryConfirmations.retranscriptionMessage(
+                    impact: retranscription?.impact, count: retranscription?.ids.count ?? 0))
+            }
+    }
+
+    private var retranscriptionTitle: Text {
+        guard let request = retranscription else { return Text(verbatim: "") }
+        // Un fichier seul n'est confirmé que s'il porte des corrections, donc une transcription :
+        // « à nouveau » vaut aussi pour un fichier en échec.
+        if request.ids.count == 1 {
+            return Text("Transcribe “\(model.recording(id: request.ids.first)?.title ?? "")” again?")
+        }
+        return request.again
+            ? Text("Transcribe \(request.ids.count) files again?")
+            : Text("Transcribe \(request.ids.count) files?")
     }
 
     private var recordingList: some View {
@@ -250,11 +330,20 @@ struct LibraryView: View {
         if model.selectedRecordingIds.count > 1 {
             MultipleSelectionView(
                 recordings: model.selectedRecordings,
-                onTag: { taggingTargets = Array(model.selectedRecordingIds) },
-                onDelete: { askDeletion(of: Array(model.selectedRecordingIds)) })
+                actions: actions)
         } else if let id = model.selection, model.recording(id: id) != nil {
             RecordingDetailView(recordingId: id)
         }
+    }
+
+    /// Gestes communs au menu contextuel et au volet de sélection multiple.
+    private var actions: SelectionActions {
+        SelectionActions(
+            newTag: { taggingTargets = $0 },
+            delete: { askDeletion(of: $0) },
+            deleteAudio: { audioTargets = $0 },
+            transcribe: { askTranscription(of: $0, again: false) },
+            transcribeAgain: { askTranscription(of: $0, again: true) })
     }
 
     /// `itemProvider`, ni `onDrag` ni `draggable` : les deux autres posent sur la rangée un
@@ -266,13 +355,18 @@ struct LibraryView: View {
     /// intermittent alors qu'il ne l'est pas. `itemProvider` laisse la liste gérer elle-même
     /// la souris et ne fait que lui fournir la charge à glisser : clic simple, ⌘-clic, ⇧-clic
     /// et glisser d'un lot fonctionnent tous depuis le texte.
+    ///
+    /// La charge est encodée ici, sur le fil principal, au début du glisser. Le gestionnaire
+    /// de `registerDataRepresentation` est appelé sur le fil qui demande la donnée : y lire la
+    /// sélection et la liste, que l'observation de la base réassigne sur le fil principal,
+    /// était une course, et le lot n'était figé qu'à la lecture de la charge.
     private func dragItem(for recording: Recording) -> NSItemProvider {
+        let payload = try? JSONEncoder().encode(
+            RecordingTransfer(id: recording.id ?? -1, batch: targets(for: recording)))
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
             forTypeIdentifier: UTType.transcriberRecording.identifier, visibility: .all
         ) { completion in
-            let payload = try? JSONEncoder().encode(
-                RecordingTransfer(id: recording.id ?? -1, batch: targets(for: recording)))
             completion(payload, nil)
             return nil
         }
@@ -291,6 +385,33 @@ struct LibraryView: View {
         guard !ids.isEmpty else { return }
         deletionTargets = RecordingSelection.ordered(
             Set(ids), following: filtered.compactMap(\.id))
+    }
+
+    /// Une transcription sans correction à perdre part tout de suite ; celle qui en
+    /// remplacerait se confirme, chiffres à l'appui (règle `needsConfirmation` du cœur).
+    ///
+    /// « Transcrire » passe aussi par là : une retranscription qui échoue laisse en place le
+    /// document corrigé, avec le statut « échec », et le fichier compte alors parmi les non
+    /// terminés. Ne peser que les fichiers terminés remplaçait ces corrections sans un mot.
+    private func askTranscription(of ids: [Int64], again: Bool) {
+        let batch = model.transcriptionBatch(for: ids)
+        let targets = again ? batch.alreadyTranscribed : batch.toTranscribe
+        guard !targets.isEmpty else { return }
+        let impact = model.retranscriptionImpact(of: targets)
+        let request = RetranscriptionRequest(ids: targets, impact: impact, again: again)
+        if impact.needsConfirmation {
+            retranscription = request
+        } else {
+            perform(request)
+        }
+    }
+
+    private func perform(_ request: RetranscriptionRequest) {
+        if request.again {
+            model.retranscribeFinished(recordingIds: request.ids)
+        } else {
+            model.transcribeUnfinished(recordingIds: request.ids)
+        }
     }
 
     private func confirmNewTag() {
@@ -316,22 +437,20 @@ struct LibraryView: View {
             Divider()
         }
 
-        Button("Transcribe") { model.enqueue(recordingIds: ids) }
+        TranscribeMenuItems(ids: ids, actions: actions)
         Menu("Move To") {
-            Button("No Folder") { model.move(recordingIds: ids, toFolder: nil) }
-            ForEach(model.folderTree) { node in
-                Button(node.name) { model.move(recordingIds: ids, toFolder: node.id) }
-            }
+            MoveToMenuItems(ids: ids)
         }
         Menu("Tag") {
-            ForEach(model.tags, id: \.tag.id) { entry in
-                Button(entry.tag.name) { model.addTag(named: entry.tag.name, to: ids) }
-            }
-            Divider()
-            Button("New Tag…") { taggingTargets = ids }
+            TagMenuItems(ids: ids, onNewTag: { taggingTargets = ids })
         }
         if ids.contains(where: { model.recording(id: $0)?.status == .processing }) {
             Button("Cancel") { model.cancel(recordingIds: ids) }
+        }
+        // Le message de la rangée n'est pas sélectionnable, sans quoi il avalerait le clic de
+        // sélection : la copie passe par ici.
+        if !batch, recording.status == .failed, let message = recording.errorMessage {
+            Button("Copy Error Message") { FailureLine.copy(message) }
         }
         Divider()
         if !batch {
@@ -341,7 +460,7 @@ struct LibraryView: View {
             NSWorkspace.shared.activateFileViewerSelecting(
                 ids.compactMap { model.recording(id: $0)?.sourceURL })
         }
-        Button("Delete Audio, Keep Text") { model.discardAudio(recordingIds: ids) }
+        Button("Delete Audio, Keep Text…") { audioTargets = ids }
         Divider()
         Button("Delete Permanently", role: .destructive) { askDeletion(of: ids) }
     }
@@ -359,13 +478,35 @@ struct LibraryView: View {
                 group.leave()
             }
         }
+        // La destination est relevée au moment du dépôt, pas à l'arrivée des adresses :
+        // l'utilisateur a pu changer de dossier entre-temps.
+        let destination = model.sidebarSelection
         group.notify(queue: .main) {
             let urls = collected.all()
             guard !urls.isEmpty else { return }
-            model.importFiles(urls)
+            model.importFiles(urls, into: destination)
         }
         return true
     }
+}
+
+/// Transcription en attente de confirmation, parce qu'elle remplacerait des corrections.
+struct RetranscriptionRequest {
+    let ids: [Int64]
+    /// Nil quand la base n'a pas pu répondre.
+    let impact: RetranscriptionImpact?
+    /// Vrai pour « Transcrire à nouveau » des fichiers terminés, faux pour « Transcrire » des
+    /// fichiers non terminés.
+    let again: Bool
+}
+
+/// Gestes qui passent par une confirmation tenue par la bibliothèque.
+struct SelectionActions {
+    let newTag: ([Int64]) -> Void
+    let delete: ([Int64]) -> Void
+    let deleteAudio: ([Int64]) -> Void
+    let transcribe: ([Int64]) -> Void
+    let transcribeAgain: ([Int64]) -> Void
 }
 
 /// Accumulateur des adresses d'un glisser-déposer, écrit depuis plusieurs files.
@@ -387,6 +528,228 @@ private final class DroppedURLs: @unchecked Sendable {
     }
 }
 
+// MARK: - Menus partagés
+
+/// « Transcrire » ne vise que ce qui n'est pas encore transcrit ; retranscrire un fichier
+/// terminé est une autre action, qui remplace ses corrections et se confirme.
+struct TranscribeMenuItems: View {
+
+    @Environment(AppModel.self) private var model
+    let ids: [Int64]
+    let actions: SelectionActions
+
+    var body: some View {
+        let plan = model.transcriptionBatch(for: ids)
+        let mixed = !plan.toTranscribe.isEmpty && !plan.alreadyTranscribed.isEmpty
+        if !plan.toTranscribe.isEmpty {
+            Button(
+                mixed
+                    ? String(localized: "Transcribe Unfinished Files (\(plan.toTranscribe.count))")
+                    : String(localized: "Transcribe")
+            ) {
+                actions.transcribe(ids)
+            }
+        }
+        if !plan.alreadyTranscribed.isEmpty {
+            Button(
+                mixed
+                    ? String(localized: "Transcribe Finished Files Again (\(plan.alreadyTranscribed.count))…")
+                    : String(localized: "Transcribe Again…")
+            ) {
+                actions.transcribeAgain(ids)
+            }
+        }
+    }
+}
+
+/// Dossiers et sous-dossiers, dans l'ordre du Finder que rend le cœur.
+///
+/// Seuls les dossiers racine étaient proposés : un fichier ne se rangeait dans « Clients ▸
+/// Client A » qu'en le faisant glisser.
+struct MoveToMenuItems: View {
+
+    @Environment(AppModel.self) private var model
+    let ids: [Int64]
+
+    var body: some View {
+        Button("No Folder") { model.move(recordingIds: ids, toFolder: nil) }
+        Divider()
+        FolderMenuLevel(nodes: model.folderTree) { folderId in
+            model.move(recordingIds: ids, toFolder: folderId)
+        }
+    }
+}
+
+/// Un niveau de l'arborescence : un dossier qui a des sous-dossiers devient un sous-menu,
+/// dont la première entrée est le dossier lui-même.
+struct FolderMenuLevel: View {
+
+    let nodes: [FolderNode]
+    let choose: (Int64) -> Void
+
+    var body: some View {
+        ForEach(nodes) { node in
+            if node.children.isEmpty {
+                Button(node.name) { choose(node.id) }
+            } else {
+                Menu(node.name) {
+                    Button(node.name) { choose(node.id) }
+                    Divider()
+                    FolderMenuLevel(nodes: node.children, choose: choose)
+                }
+            }
+        }
+    }
+}
+
+/// Étiquettes en bascules cochées, état mixte pour un lot.
+///
+/// Le menu ne faisait qu'ajouter : une étiquette posée par erreur, même sur un seul fichier,
+/// ne se retirait qu'en la supprimant de toute la bibliothèque. L'état est lu ici, quand le
+/// menu se construit, et non pour chaque rangée de la liste.
+struct TagMenuItems: View {
+
+    @Environment(AppModel.self) private var model
+    let ids: [Int64]
+    let onNewTag: () -> Void
+
+    var body: some View {
+        let membership = model.tagMembership(of: ids)
+        ForEach(model.tags, id: \.tag.id) { entry in
+            if let tagId = entry.tag.id {
+                Toggle(sources: sources(membership[tagId] ?? .off, tagId: tagId), isOn: \.self) {
+                    Text(entry.tag.name)
+                }
+            }
+        }
+        if !model.tags.isEmpty { Divider() }
+        Button("New Tag…", action: onNewTag)
+    }
+
+    /// Une source par état distinct : deux valeurs qui diffèrent font afficher la bascule en
+    /// état mixte. Seule la première agit, sur toute la sélection d'un coup.
+    private func sources(_ state: TagMembership, tagId: Int64) -> [Binding<Bool>] {
+        let model = model
+        let ids = ids
+        let primary = Binding<Bool>(
+            get: { state != .off },
+            set: { model.setTag(tagId, on: ids, applied: $0) })
+        guard state == .mixed else { return [primary] }
+        return [primary, Binding<Bool>(get: { false }, set: { _ in })]
+    }
+}
+
+// MARK: - Textes des confirmations
+
+/// Ce que disent les confirmations : ce qui sera perdu, ce qui sera gardé.
+enum LibraryConfirmations {
+
+    static func deletionMessage(ownership: AudioOwnership, single: Recording?) -> String {
+        var parts = [
+            String(
+                localized:
+                    "The transcript, its notes and Transcriber's copies of the audio are erased from your Mac for good."
+            )
+        ]
+        if let single {
+            if ownership.captured.isEmpty {
+                parts.append(String(localized: "The original file stays where it is: \(single.sourcePath)"))
+            } else {
+                parts.append(String(localized: "The file recorded or downloaded by Transcriber is deleted too."))
+            }
+        } else {
+            if !ownership.imported.isEmpty {
+                parts.append(
+                    String(localized: "\(ownership.imported.count) imported files stay where they are on your disk."))
+            }
+            if !ownership.captured.isEmpty {
+                parts.append(
+                    String(
+                        localized:
+                            "\(ownership.captured.count) files recorded or downloaded by Transcriber are deleted too."))
+            }
+        }
+        parts.append(String(localized: "This cannot be undone."))
+        return parts.joined(separator: " ")
+    }
+
+    static func audioMessage(ownership: AudioOwnership, single: Bool) -> String {
+        var parts = [
+            String(
+                localized:
+                    "Transcriber's working copies of the audio are deleted. The transcript, notes and analyses are kept."
+            )
+        ]
+        if single {
+            if ownership.captured.isEmpty {
+                parts.append(String(localized: "The original file stays where it is on your disk."))
+            } else {
+                parts.append(
+                    String(
+                        localized:
+                            "This file was recorded or downloaded by Transcriber: its original is kept unless you also delete it. Without it, playback and clicking on words stop working."
+                    ))
+            }
+        } else {
+            if !ownership.imported.isEmpty {
+                parts.append(
+                    String(localized: "\(ownership.imported.count) imported files stay where they are on your disk."))
+            }
+            if !ownership.captured.isEmpty {
+                parts.append(
+                    String(
+                        localized:
+                            "\(ownership.captured.count) files were recorded or downloaded by Transcriber: their originals are kept unless you also delete them. Without them, playback and clicking on words stop working."
+                    ))
+            }
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// Une phrase par nombre : une chaîne à deux nombres ne se décline pas au pluriel sur le
+    /// bon des deux dans toutes les langues.
+    static func retranscriptionMessage(impact: RetranscriptionImpact?, count: Int) -> String {
+        let kept =
+            count <= 1
+            ? String(localized: "A copy of the current version is kept, so you can restore it.")
+            : String(localized: "A copy of each current version is kept, so you can restore it.")
+        guard let impact else {
+            return String(
+                localized: "The new transcript replaces the current one, including any corrections.")
+                + " " + kept
+        }
+        let list = corrections(impact.counts)
+        if count <= 1 {
+            return String(localized: "Your corrections to this transcript will be replaced: \(list).")
+                + " " + kept
+        }
+        return [
+            String(localized: "\(impact.correctedRecordings.count) of these files carry your corrections."),
+            String(localized: "They will be replaced: \(list)."),
+            kept,
+        ].joined(separator: " ")
+    }
+
+    /// Corrections regroupées comme l'utilisateur les a faites, dans la langue de l'interface.
+    static func corrections(_ counts: [ManualEdit.Kind: Int]) -> String {
+        func sum(_ kinds: [ManualEdit.Kind]) -> Int { kinds.reduce(0) { $0 + (counts[$1] ?? 0) } }
+        var items: [String] = []
+        let text = sum([.text])
+        if text > 0 { items.append(String(localized: "\(text) text corrections")) }
+        let names = sum([.speakerName])
+        if names > 0 { items.append(String(localized: "\(names) speaker names")) }
+        let speakers = sum([.speakerMerge, .speakerSplit, .reassignment])
+        if speakers > 0 { items.append(String(localized: "\(speakers) speaker changes")) }
+        let passages = sum([.segmentSplit, .segmentMerge])
+        if passages > 0 { items.append(String(localized: "\(passages) passages split or merged")) }
+        let people = sum([.personLink])
+        if people > 0 { items.append(String(localized: "\(people) links to people")) }
+        let reviews = sum([.review])
+        if reviews > 0 { items.append(String(localized: "\(reviews) reviewed passages")) }
+        return ListFormatter.localizedString(byJoining: items)
+    }
+}
+
 /// Volet de détail quand plusieurs fichiers sont sélectionnés : ouvrir l'un d'eux au hasard
 /// n'aurait pas de sens, mais laisser le volet vide priverait la sélection de toute action
 /// visible pour qui n'ouvre jamais un menu contextuel.
@@ -395,8 +758,7 @@ struct MultipleSelectionView: View {
     @Environment(AppModel.self) private var model
 
     let recordings: [Recording]
-    let onTag: () -> Void
-    let onDelete: () -> Void
+    let actions: SelectionActions
 
     private var ids: [Int64] { recordings.compactMap(\.id) }
 
@@ -413,33 +775,28 @@ struct MultipleSelectionView: View {
 
             Divider()
 
-            HStack(spacing: 10) {
-                Button("Transcribe") { model.enqueue(recordingIds: ids) }
+            // Deux rangées qui passent à la ligne plutôt que de rogner. Au plancher du volet,
+            // 520 points utiles, la première rangée d'une sélection mixte mesurait jusqu'à 880
+            // points (portugais, deux boutons et deux menus) et la seconde 595 (français) :
+            // les boutons tronqués ne se distinguaient plus.
+            FlowLayout(spacing: 10, lineSpacing: 8) {
+                transcribeControl
                 Menu("Move To") {
-                    Button("No Folder") { model.move(recordingIds: ids, toFolder: nil) }
-                    ForEach(model.folderTree) { node in
-                        Button(node.name) { model.move(recordingIds: ids, toFolder: node.id) }
-                    }
+                    MoveToMenuItems(ids: ids)
                 }
                 .fixedSize()
                 Menu("Tag") {
-                    ForEach(model.tags, id: \.tag.id) { entry in
-                        Button(entry.tag.name) { model.addTag(named: entry.tag.name, to: ids) }
-                    }
-                    Divider()
-                    Button("New Tag…", action: onTag)
+                    TagMenuItems(ids: ids, onNewTag: { actions.newTag(ids) })
                 }
                 .fixedSize()
-                Spacer()
             }
 
-            HStack(spacing: 10) {
+            FlowLayout(spacing: 10, lineSpacing: 8) {
                 Button("Show in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting(recordings.map(\.sourceURL))
                 }
-                Button("Delete Audio, Keep Text") { model.discardAudio(recordingIds: ids) }
-                Button("Delete Permanently", role: .destructive, action: onDelete)
-                Spacer()
+                Button("Delete Audio, Keep Text…") { actions.deleteAudio(ids) }
+                Button("Delete Permanently", role: .destructive) { actions.delete(ids) }
             }
 
             Divider()
@@ -448,6 +805,7 @@ struct MultipleSelectionView: View {
                 HStack(spacing: 8) {
                     Image(systemName: recording.mediaKind == .video ? "film" : "waveform")
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Text(recording.title).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(
@@ -462,6 +820,27 @@ struct MultipleSelectionView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Mêmes règles que le menu contextuel : les fichiers terminés ne repartent que par
+    /// « Transcrire à nouveau », confirmé s'ils portent des corrections.
+    ///
+    /// Une sélection mixte regroupe les deux gestes sous un menu qui porte leurs nombres :
+    /// deux boutons côte à côte, à libellés longs, se faisaient tronquer jusqu'à ne plus se
+    /// distinguer (« Transcrire les fichi… », « Transcrire à nouvea… »).
+    @ViewBuilder
+    private var transcribeControl: some View {
+        let plan = model.transcriptionBatch(for: ids)
+        if !plan.toTranscribe.isEmpty, !plan.alreadyTranscribed.isEmpty {
+            Menu("Transcribe") {
+                TranscribeMenuItems(ids: ids, actions: actions)
+            }
+            .fixedSize()
+        } else if !plan.toTranscribe.isEmpty {
+            Button("Transcribe") { actions.transcribe(ids) }
+        } else if !plan.alreadyTranscribed.isEmpty {
+            Button("Transcribe Again…") { actions.transcribeAgain(ids) }
+        }
     }
 }
 
@@ -489,12 +868,14 @@ struct RecordingRow: View {
                 if case .running(let progress) = job?.state {
                     // Pendant le traitement, l'avancement remplace les metadonnees : la
                     // rangee garde une hauteur stable et rien n'est tronque.
-                    ProgressView(value: progress.overall)
-                        .progressViewStyle(.linear)
+                    let shown = ProgressPresentation(progress)
+                    PipelineProgressBar(presentation: shown)
                     HStack(spacing: 6) {
-                        Text(stepLabel(progress.step))
+                        Text(ProgressText.caption(shown))
                         Spacer()
-                        Text("\(Int(progress.overall * 100))%").monospacedDigit()
+                        if let percent = shown.percent {
+                            Text("\(percent)%").monospacedDigit()
+                        }
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -519,14 +900,23 @@ struct RecordingRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                    if recording.status == .failed, let message = recording.errorMessage {
+                        FailureLine(message: message)
+                    }
+
                     if !tags.isEmpty {
                         HStack(spacing: 4) {
                             ForEach(tags) { tag in
-                                Text(tag.name)
-                                    .font(.caption2)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(.quaternary, in: Capsule())
+                                HStack(spacing: 3) {
+                                    Circle()
+                                        .fill(SpeakerPalette.color(for: tag.colorIndex))
+                                        .frame(width: 6, height: 6)
+                                    Text(tag.name)
+                                }
+                                .font(.caption2)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
                             }
                         }
                     }
@@ -562,17 +952,6 @@ struct RecordingRow: View {
             Image(systemName: "waveform.slash").foregroundStyle(.secondary)
         }
     }
-
-    private func stepLabel(_ step: PipelineProgress.Step) -> String {
-        switch step {
-        case .preparing: return String(localized: "Preparing")
-        case .extracting: return String(localized: "Extracting Audio")
-        case .diarizing: return String(localized: "Diarizing")
-        case .transcribing: return String(localized: "Transcribing")
-        case .merging: return String(localized: "Merging")
-        case .finishing: return String(localized: "Finishing")
-        }
-    }
 }
 
 struct EmptyLibraryView: View {
@@ -587,8 +966,14 @@ struct EmptyLibraryView: View {
                 .foregroundStyle(.tertiary)
             Text("Drop your audio or video files here")
                 .font(.title2.weight(.medium))
+            // La promesse suit le moteur d'analyse réel : avec un service externe activé, la
+            // transcription reste sur le Mac, mais pas tout.
             Text(
-                "Everything is processed on your Mac: no account, no uploads, no time limit."
+                OfflineBadge.privacy(of: model).leavesTheMac
+                    ? String(localized: "Transcription runs on your Mac: no account, no time limit.")
+                    : String(
+                        localized:
+                            "Everything is processed on your Mac: no account, no uploads, no time limit.")
             )
             .foregroundStyle(.secondary)
             Button("Choose Files…") { model.importTarget = .files }

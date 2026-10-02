@@ -31,7 +31,11 @@ struct RootView: View {
             allowsMultipleSelection: true
         ) { result in
             model.importTarget = nil
-            if case .success(let urls) = result { model.importFiles(urls) }
+            // Rangés dans le dossier ou sous l'étiquette affichés : importés à la racine, ils
+            // n'apparaissaient pas dans la liste qu'on regardait.
+            if case .success(let urls) = result {
+                model.importFiles(urls, into: model.sidebarSelection)
+            }
         }
         .alert(item: $model.alert) { item in
             Alert(
@@ -68,9 +72,14 @@ struct RootView: View {
 struct SidebarView: View {
 
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var renamingFolder: Int64?
     @State private var draftName = ""
     @FocusState private var renameFieldFocused: Bool
+    /// Dossier dont la suppression attend sa confirmation, avec ce qu'elle toucherait.
+    @State private var folderDeletion: PendingFolderDeletion?
+    /// Étiquette portée par des fichiers dont la suppression attend sa confirmation.
+    @State private var tagDeletion: PendingTagDeletion?
 
     var body: some View {
         @Bindable var model = model
@@ -80,6 +89,18 @@ struct SidebarView: View {
                 Label("Library", systemImage: "waveform")
                     .badge(model.recordings.count)
                     .tag(AppModel.SidebarItem.library)
+                    // Un dossier déposé ici remonte à la racine de l'arborescence ; des
+                    // enregistrements sortent de leur dossier, comme « Déplacer vers ▸ Aucun
+                    // dossier ».
+                    .dropDestination(for: RecordingTransfer.self) { items, _ in
+                        let folders = items.compactMap(\.folder)
+                        if folders.isEmpty {
+                            model.move(recordingIds: droppedIds(items), toFolder: nil)
+                        } else {
+                            for folder in folders { model.moveFolder(folder, under: nil) }
+                        }
+                        return true
+                    }
                 Label("Record", systemImage: "record.circle")
                     // Sans ce reperage, une capture lancee puis quittee ne se signale
                     // nulle part : l'utilisateur croit avoir tout arrete.
@@ -110,14 +131,19 @@ struct SidebarView: View {
             if !model.tags.isEmpty {
                 Section("Tags") {
                     ForEach(model.tags, id: \.tag.id) { entry in
-                        Label(entry.tag.name, systemImage: "tag")
-                            .badge(entry.count)
-                            .tag(AppModel.SidebarItem.tag(entry.tag.id ?? -1))
-                            .contextMenu {
-                                Button("Delete Tag", role: .destructive) {
-                                    model.deleteTag(entry.tag.id)
-                                }
+                        Label {
+                            Text(entry.tag.name)
+                        } icon: {
+                            Image(systemName: "tag")
+                                .foregroundStyle(SpeakerPalette.color(for: entry.tag.colorIndex))
+                        }
+                        .badge(entry.count)
+                        .tag(AppModel.SidebarItem.tag(entry.tag.id ?? -1))
+                        .contextMenu {
+                            Button("Delete Tag…", role: .destructive) {
+                                askTagDeletion(entry.tag, count: entry.count)
                             }
+                        }
                     }
                 }
             }
@@ -130,6 +156,59 @@ struct SidebarView: View {
             .padding(10)
         }
         .task { model.refreshOrganisation() }
+        .confirmationDialog(
+            Text("Delete the folder “\(folderDeletion?.name ?? "")”?"),
+            isPresented: Binding(
+                get: { folderDeletion != nil },
+                set: { if !$0 { folderDeletion = nil } })
+        ) {
+            if let pending = folderDeletion {
+                if pending.impact.subfolderCount > 0 {
+                    Button("Delete Folder, Keep Subfolders", role: .destructive) {
+                        deleteFolder(pending.id, mode: .keepContents)
+                    }
+                    Button("Delete Folder and Subfolders", role: .destructive) {
+                        deleteFolder(pending.id, mode: .deleteSubfolders)
+                    }
+                } else {
+                    Button("Delete Folder", role: .destructive) {
+                        deleteFolder(pending.id, mode: .keepContents)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) { folderDeletion = nil }
+        } message: {
+            if let pending = folderDeletion {
+                Text(SidebarConfirmations.folderMessage(pending.impact, isTopLevel: pending.isTopLevel))
+            }
+        }
+        // Porteur à part : deux confirmations posées sur la même vue peuvent s'annuler.
+        .background { tagConfirmation }
+    }
+
+    private var tagConfirmation: some View {
+        Color.clear
+            .confirmationDialog(
+                Text("Delete the tag “\(tagDeletion?.name ?? "")”?"),
+                isPresented: Binding(
+                    get: { tagDeletion != nil },
+                    set: { if !$0 { tagDeletion = nil } })
+            ) {
+                Button("Delete Tag", role: .destructive) {
+                    if let pending = tagDeletion { deleteTag(pending.id) }
+                    tagDeletion = nil
+                }
+                Button("Cancel", role: .cancel) { tagDeletion = nil }
+            } message: {
+                Text(
+                    [
+                        String(
+                            localized:
+                                "The tag is removed from \(tagDeletion?.count ?? 0) recordings. The recordings themselves are kept."
+                        ),
+                        String(localized: "Edit ▸ Undo brings the tag back."),
+                    ].joined(separator: " "))
+            }
     }
 
     @ViewBuilder
@@ -158,16 +237,41 @@ struct SidebarView: View {
             }
         }
         .tag(AppModel.SidebarItem.folder(node.id))
+        // Même fournisseur que les rangées de la bibliothèque : il laisse la liste gérer la
+        // souris, là où `draggable` et `onDrag` avalent une partie des clics.
+        .itemProvider { folderDragItem(node) }
         .contextMenu {
             Button("Rename") { startRename(node) }
             Button("New Subfolder") { model.createFolder(parentId: node.id) }
+            if node.folder.parentId != nil {
+                Button("Move to Top Level") { model.moveFolder(node.id, under: nil) }
+            }
             Divider()
-            Button("Delete", role: .destructive) { model.deleteFolder(node.id) }
+            Button("Delete…", role: .destructive) { askFolderDeletion(node) }
         }
         .dropDestination(for: RecordingTransfer.self) { items, _ in
-            model.move(recordingIds: droppedIds(items), toFolder: node.id)
+            let folders = items.compactMap(\.folder)
+            if !folders.isEmpty {
+                // Un dossier déposé sur un autre s'y range ; le cœur refuse les boucles.
+                for folder in folders { model.moveFolder(folder, under: node.id) }
+            } else {
+                model.move(recordingIds: droppedIds(items), toFolder: node.id)
+            }
             return true
         }
+    }
+
+    private func folderDragItem(_ node: FolderNode) -> NSItemProvider {
+        let payload = try? JSONEncoder().encode(
+            RecordingTransfer(id: -1, batch: [], folder: node.id))
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(
+            forTypeIdentifier: UTType.transcriberRecording.identifier, visibility: .ownProcess
+        ) { completion in
+            completion(payload, nil)
+            return nil
+        }
+        return provider
     }
 
     private func startRename(_ node: FolderNode) {
@@ -178,6 +282,49 @@ struct SidebarView: View {
     private func commitRename(_ node: FolderNode) {
         model.renameFolder(node.id, to: draftName)
         renamingFolder = nil
+    }
+
+    /// Un dossier vide part sans question, l'annulation suffit ; un dossier qui range des
+    /// fichiers ou des sous-dossiers demande confirmation, chiffres à l'appui.
+    private func askFolderDeletion(_ node: FolderNode) {
+        guard let impact = model.folderDeletionImpact(node.id) else { return }
+        if impact.subfolderCount == 0, impact.recordingCount == 0 {
+            deleteFolder(node.id, mode: .keepContents)
+        } else {
+            folderDeletion = PendingFolderDeletion(
+                id: node.id, name: node.name, impact: impact,
+                isTopLevel: node.folder.parentId == nil)
+        }
+    }
+
+    /// La suppression s'inscrit dans Édition ▸ Annuler : un clic de travers détruisait le
+    /// classement sans retour, et il fallait tout reclasser à la main.
+    private func deleteFolder(_ id: Int64, mode: FolderDeletionMode) {
+        folderDeletion = nil
+        guard let deletion = model.deleteFolder(id, mode: mode), !deletion.isEmpty else { return }
+        undoManager?.registerUndo(withTarget: model) { target in
+            MainActor.assumeIsolated { target.restoreFolders(deletion) }
+        }
+        undoManager?.setActionName(String(localized: "Delete Folder"))
+    }
+
+    private func askTagDeletion(_ tag: Tag, count: Int) {
+        guard let id = tag.id else { return }
+        if count == 0 {
+            deleteTag(id)
+        } else {
+            tagDeletion = PendingTagDeletion(id: id, name: tag.name, count: count)
+        }
+    }
+
+    /// Comme un dossier, une étiquette supprimée revient par Édition ▸ Annuler, posée sur les
+    /// mêmes enregistrements : la suppression la retirait de tous ses fichiers sans retour.
+    private func deleteTag(_ id: Int64) {
+        guard let deletion = model.deleteTagKeepingUndo(id) else { return }
+        undoManager?.registerUndo(withTarget: model) { target in
+            MainActor.assumeIsolated { target.restoreTag(deletion) }
+        }
+        undoManager?.setActionName(String(localized: "Delete Tag"))
     }
 
     /// Le lot voyage avec la ligne saisie : c'est la bibliothèque qui l'a figé au départ du
@@ -191,7 +338,43 @@ struct SidebarView: View {
     }
 }
 
-/// Identifiant transporté lors d'un glisser-déposer d'enregistrement.
+struct PendingFolderDeletion {
+    let id: Int64
+    let name: String
+    let impact: FolderDeletionImpact
+    let isTopLevel: Bool
+}
+
+struct PendingTagDeletion {
+    let id: Int64
+    let name: String
+    let count: Int
+}
+
+/// Ce que disent les confirmations de la barre latérale.
+enum SidebarConfirmations {
+
+    /// Un dossier racine n'a pas de dossier au-dessus : ses enregistrements restent dans la
+    /// bibliothèque, hors de tout dossier.
+    static func folderMessage(_ impact: FolderDeletionImpact, isTopLevel: Bool) -> String {
+        var parts: [String] = []
+        if impact.subfolderCount > 0 {
+            parts.append(String(localized: "It contains \(impact.subfolderCount) subfolders."))
+        }
+        let recordings = impact.recordingCount + impact.nestedRecordingCount
+        if recordings > 0 {
+            parts.append(String(localized: "It holds \(recordings) recordings: none is deleted."))
+            parts.append(
+                isTopLevel
+                    ? String(localized: "Recordings filed in it stay in the library, outside any folder.")
+                    : String(localized: "Recordings filed in it move up to the folder above."))
+        }
+        parts.append(String(localized: "Edit ▸ Undo brings the folder back."))
+        return parts.joined(separator: " ")
+    }
+}
+
+/// Identifiant transporté lors d'un glisser-déposer d'enregistrement ou de dossier.
 struct RecordingTransfer: Codable, Transferable {
     let id: Int64
 
@@ -201,6 +384,11 @@ struct RecordingTransfer: Codable, Transferable {
     /// rangerait qu'un. Facultatif pour qu'une charge écrite par une version antérieure se
     /// décode encore.
     var batch: [Int64]?
+
+    /// Dossier glissé dans la barre latérale, à la place d'enregistrements. Un seul type de
+    /// charge pour les deux : deux `dropDestination` posés sur la même rangée ne répondent
+    /// pas tous les deux.
+    var folder: Int64? = nil
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: .transcriberRecording)
@@ -212,23 +400,46 @@ extension UTType {
         exportedAs: "com.boldhouse.transcriber.recording-reference")
 }
 
-/// PRI-06 · Rappel visible que rien ne sort de la machine.
+/// PRI-06 · Ce que devient le contenu, dit en permanence au bas de la barre latérale.
+///
+/// Le badge affirmait sans condition qu'aucune donnée ne quitte le Mac, y compris quand le
+/// service d'analyse externe envoyait chaque résumé chez Anthropic ou OpenAI. Il lit
+/// désormais la déclaration que le cœur tire du même choix que le routage : « traitement
+/// local » seulement si rien ne sort, sinon la destination.
 struct OfflineBadge: View {
+
+    @Environment(AppModel.self) private var model
+
+    static func privacy(of model: AppModel) -> AnalysisEngine.Privacy {
+        AnalysisEngine.resolve(
+            configuration: model.settings.externalIntelligence,
+            systemAvailability: LocalIntelligence.availability
+        ).privacy
+    }
+
     var body: some View {
+        let privacy = Self.privacy(of: model)
+        let leaves = privacy.leavesTheMac
         HStack(spacing: 6) {
-            Image(systemName: "lock.shield")
+            Image(systemName: leaves ? "arrow.up.forward.circle" : "lock.shield")
+                .foregroundStyle(leaves ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
             VStack(alignment: .leading, spacing: 1) {
-                Text("On-Device Processing").font(.caption).bold()
-                Text("No data leaves your Mac")
+                Text(leaves ? "On-Device Transcription" : "On-Device Processing")
+                    .font(.caption).bold()
+                Text(privacy.badge)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(leaves ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
         }
         .padding(8)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            leaves ? AnyShapeStyle(.orange.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .help(privacy.statement)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("On-device processing, no data leaves your Mac")
     }
 }
 
@@ -408,12 +619,14 @@ struct StreamImportSheet: View {
         let importer = model.streamImporter
         let directory = model.workspace.recordingsDirectory
         let address = address
+        // Relevée au clic : le média va dans le dossier qu'on regardait en le demandant.
+        let destination = model.sidebarSelection
         task = Task {
             do {
                 let url = try await importer.download(address, into: directory) { step in
                     Task { @MainActor in progress = step }
                 }
-                model.importFiles([url])
+                model.importFiles([url], into: destination)
                 task = nil
                 dismiss()
             } catch is CancellationError {
@@ -437,34 +650,66 @@ struct StreamImportSheet: View {
     }
 }
 
-/// Enregistrements retrouvés après un plantage, une coupure ou un ⌘Q pendant une capture.
+/// Enregistrements retrouvés après un plantage, une coupure, un ⌘Q pendant une capture, ou
+/// un arrêt qui a échoué.
 ///
 /// L'audio est intact sur le disque : seul l'en-tête du fichier était faux, et il vient
 /// d'être réparé. Les toutes dernières secondes peuvent manquer, ce que le texte annonce
 /// plutôt que de promettre une restitution parfaite.
+///
+/// Chaque enregistrement se décide à part : « Supprimer » effaçait d'un clic tous ceux qui
+/// avaient été retrouvés, sans confirmation, et l'on ne pouvait pas garder l'un et écarter
+/// l'autre.
 struct RecordingRecoveryView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Enregistrements cochés, ceux sur lesquels portent les deux boutons.
+    @State private var chosen: Set<String> = []
+    @State private var confirmsDeletion = false
+
+    private var chosenRecoveries: [RecordingRecovery.Pending] {
+        model.pendingRecoveries.filter { chosen.contains($0.id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Recording Recovered", systemImage: "waveform.badge.exclamationmark")
                 .font(.title3.bold())
             Text(
-                "Transcriber closed while recording. The audio was found on disk and repaired; the last few seconds may be missing."
+                model.recorder.recoveryFollowsFailedStop
+                    ? String(
+                        localized:
+                            "The recording could not be finished properly. What was recorded until then was found on disk and can be added to the library."
+                    )
+                    : String(
+                        localized:
+                            "Transcriber closed while recording. The audio was found on disk and repaired; the last few seconds may be missing."
+                    )
             )
             .fixedSize(horizontal: false, vertical: true)
 
             ForEach(model.pendingRecoveries) { pending in
                 HStack {
-                    Image(systemName: pending.marker.hasSystemAudio ? "speaker.wave.2" : "mic")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pending.audioURL.deletingPathExtension().lastPathComponent)
-                        Text(pending.marker.startedAt, style: .date)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    Toggle(
+                        isOn: Binding(
+                            get: { chosen.contains(pending.id) },
+                            set: { isOn in
+                                if isOn { chosen.insert(pending.id) } else { chosen.remove(pending.id) }
+                            })
+                    ) {
+                        HStack {
+                            Image(systemName: pending.marker.hasSystemAudio ? "speaker.wave.2" : "mic")
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pending.audioURL.deletingPathExtension().lastPathComponent)
+                                Text(pending.marker.startedAt, style: .date)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
+                    .toggleStyle(.checkbox)
                     Spacer()
                     Text(durationLabel(pending.duration))
                         .foregroundStyle(.secondary)
@@ -473,20 +718,44 @@ struct RecordingRecoveryView: View {
             }
 
             HStack {
-                Button("Delete", role: .destructive) {
-                    for pending in model.pendingRecoveries { model.discardRecovery(pending) }
-                    dismiss()
-                }
+                Button("Delete…", role: .destructive) { confirmsDeletion = true }
+                    .disabled(chosen.isEmpty)
                 Spacer()
+                // Fermer sans choisir garde les fichiers : ils seront proposés au lancement
+                // suivant.
+                Button("Decide Later") { dismiss() }
                 Button("Add to Library") {
-                    for pending in model.pendingRecoveries { model.restoreRecording(pending) }
-                    dismiss()
+                    for pending in chosenRecoveries { model.restoreRecording(pending) }
+                    finishIfEmpty()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(chosen.isEmpty)
             }
         }
         .padding(24)
         .frame(width: 460)
+        .onAppear { chosen = Set(model.pendingRecoveries.map(\.id)) }
+        .onDisappear { model.recorder.recoveryFollowsFailedStop = false }
+        .confirmationDialog(
+            Text("Delete \(chosen.count) recovered recordings?"),
+            isPresented: $confirmsDeletion
+        ) {
+            Button("Delete Permanently", role: .destructive) {
+                for pending in chosenRecoveries { model.discardRecovery(pending) }
+                finishIfEmpty()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Their audio (\(durationLabel(chosenRecoveries.reduce(0) { $0 + $1.duration }))) is erased from your Mac for good. Recordings left unchecked are kept. This cannot be undone."
+            )
+        }
+    }
+
+    /// Les enregistrements laissés de côté restent affichés, pour qu'on décide de leur sort.
+    private func finishIfEmpty() {
+        chosen = chosen.intersection(model.pendingRecoveries.map(\.id))
+        if model.pendingRecoveries.isEmpty { dismiss() }
     }
 
     private func durationLabel(_ seconds: Double) -> String {

@@ -12,9 +12,15 @@ struct DownloaderStatusView: View {
     /// Vraie dans la feuille d'import, où l'invite d'installation est déjà donnée autour.
     var compact = false
 
+    /// Recherche de mise à jour de l'exemplaire géré, en cours.
+    @State private var update: AppModel.DownloaderInstallState?
+    /// Issue de la dernière recherche : « à jour » ou « installé ».
+    @State private var updateResult: String?
+    @State private var updateError: String?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let install = model.downloaderInstall {
+            if let install = model.downloaderInstall ?? update {
                 installationProgress(install)
             } else if let tool = model.downloader {
                 installed(tool)
@@ -24,7 +30,13 @@ struct DownloaderStatusView: View {
                 missing
             }
 
-            if let error = model.downloaderError {
+            if let updateResult, update == nil {
+                Label(updateResult, systemImage: "checkmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let error = updateError ?? model.downloaderError {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.orange)
@@ -80,9 +92,14 @@ struct DownloaderStatusView: View {
             case .managed:
                 HStack {
                     Button(tool.isStale() ? "Update yt-dlp" : "Check for Updates") {
-                        model.installDownloader()
+                        checkForUpdate()
                     }
-                    Button("Remove") { model.removeManagedDownloader() }
+                    .disabled(update != nil)
+                    Button("Remove") {
+                        updateResult = nil
+                        model.removeManagedDownloader()
+                    }
+                    .disabled(update != nil)
                 }
             case .external:
                 // L'application n'écrit rien hors de son espace de travail : un exemplaire
@@ -104,6 +121,39 @@ struct DownloaderStatusView: View {
                 Button("Install a Copy Transcriber Keeps Updated") { model.installDownloader() }
                     .controlSize(.small)
             }
+        }
+    }
+
+    /// Compare la version publiée à celle de l'exemplaire géré avant tout téléchargement.
+    ///
+    /// Le bouton retéléchargeait le binaire entier, 37 Mo, à chaque vérification, et ne
+    /// disait jamais « déjà à jour ».
+    private func checkForUpdate() {
+        guard update == nil, !model.isInstallingDownloader else { return }
+        updateResult = nil
+        updateError = nil
+        update = .findingRelease
+        let directory = model.workspace.toolsDirectory
+        Task {
+            do {
+                let outcome = try await YtDlp.update(into: directory) { stage in
+                    Task { @MainActor in
+                        // Une étape arrivée après la fin ne doit pas rallumer l'indicateur.
+                        if update != nil { update = AppModel.DownloaderInstallState(stage) }
+                    }
+                }
+                let version = outcome.installation.version ?? String(localized: "unknown version")
+                switch outcome {
+                case .alreadyUpToDate:
+                    updateResult = String(localized: "yt-dlp \(version) is up to date.")
+                case .installed:
+                    updateResult = String(localized: "yt-dlp \(version) is installed.")
+                }
+            } catch {
+                updateError = error.localizedDescription
+            }
+            update = nil
+            model.refreshDownloader()
         }
     }
 

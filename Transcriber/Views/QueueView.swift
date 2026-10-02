@@ -13,6 +13,7 @@ struct QueueView: View {
                 ContentUnavailableView(
                     "Queue Is Empty", systemImage: "list.bullet",
                     description: Text("Files being processed appear here."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(selection: $selection) {
                     ForEach(model.jobs) { job in
@@ -67,6 +68,10 @@ struct QueueView: View {
                 model.selection = job.recordingId
                 model.sidebarSelection = .library
             }
+            // Le message de la rangée n'est pas sélectionnable (voir `FailureLine`).
+            if case .failed(let message) = job.state {
+                Button("Copy Error Message") { FailureLine.copy(message) }
+            }
         }
     }
 
@@ -88,19 +93,22 @@ struct JobRow: View {
                 Text(job.title)
                 switch job.state {
                 case .running(let progress):
-                    ProgressView(value: progress.overall)
+                    let shown = ProgressPresentation(progress)
+                    PipelineProgressBar(presentation: shown)
                     HStack(spacing: 6) {
-                        Text(stepLabel(progress.step))
-                        if let remaining = progress.estimatedRemaining, remaining > 1 {
-                            Text("· about \(Int(remaining / 60)) min left")
+                        Text(ProgressText.caption(shown))
+                        if let remaining = ProgressText.remaining(shown.remaining) {
+                            Text(verbatim: "· \(remaining)")
                         }
                         Spacer()
-                        Text("\(Int(progress.overall * 100))%").monospacedDigit()
+                        if let percent = shown.percent {
+                            Text("\(percent)%").monospacedDigit()
+                        }
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 case .failed(let message):
-                    Text(message).font(.caption).foregroundStyle(.orange).lineLimit(2)
+                    FailureLine(message: message)
                 case .waiting:
                     Text("Waiting").font(.caption).foregroundStyle(.secondary)
                 case .done:
@@ -123,15 +131,49 @@ struct JobRow: View {
         case .cancelled: Image(systemName: "slash.circle").foregroundStyle(.secondary)
         }
     }
+}
 
-    private func stepLabel(_ step: PipelineProgress.Step) -> String {
-        switch step {
-        case .preparing: return String(localized: "Preparing")
-        case .extracting: return String(localized: "Extracting Audio")
-        case .diarizing: return String(localized: "Diarizing")
-        case .transcribing: return String(localized: "Transcribing")
-        case .merging: return String(localized: "Merging")
-        case .finishing: return String(localized: "Finishing")
+/// Raison d'un échec, avec l'accès aux réglages quand c'est un modèle qui manque.
+///
+/// Sans accord de téléchargement, un modèle absent fait échouer le traitement avant toute
+/// extraction : le message nomme le modèle, le bouton mène là où on le télécharge.
+struct FailureLine: View {
+
+    let message: String
+    /// Texte sélectionnable, pour un volet de détail seulement. Dans une rangée de
+    /// `List(selection:)`, un texte sélectionnable prend le clic pour y poser le curseur : le
+    /// message, l'essentiel de la hauteur d'une rangée en échec, ne sélectionnait plus la
+    /// rangée et ne laissait plus partir le glisser de la file. C'est le piège de `.onDrag`
+    /// décrit dans CLAUDE.md : la zone morte épouse le texte. Les rangées proposent « Copier
+    /// le message d'erreur » dans leur menu contextuel.
+    var selectable = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if selectable {
+                text.textSelection(.enabled)
+            } else {
+                text
+            }
+            if ModelCatalog.isMissingModelFailure(message) {
+                SettingsLink {
+                    Text("Open Settings")
+                }
+                .controlSize(.small)
+            }
         }
+    }
+
+    private var text: some View {
+        Text(message)
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    static func copy(_ message: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(message, forType: .string)
     }
 }

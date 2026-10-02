@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import CoreAudio
 import Foundation
 import Observation
 import SwiftUI
@@ -20,36 +21,116 @@ final class RecordingModel {
     private(set) var state: State = .idle
     private(set) var levels = CaptureLevels()
     private(set) var elapsed: Double = 0
-    /// Transcription au fil de l'eau pendant l'enregistrement (REC-07).
+    /// Transcription au fil de l'eau pendant l'enregistrement (REC-07), réduite à sa fin.
     private(set) var liveText: String = ""
+    /// Vrai quand le début du texte en direct n'est plus affiché.
+    private(set) var liveTextIsTruncated = false
+    /// Raison pour laquelle le texte en direct s'est arrêté : modèle absent, téléchargements
+    /// interdits. L'écran restait sinon sur « En attente de parole… » sans rien expliquer.
+    private(set) var liveError: String?
     private(set) var isLiveTranscribing = false
-    /// Anomalie constatée pendant l'enregistrement : capture muette, source qui ne délivre
-    /// rien. L'enregistrement continue, mais l'utilisateur est averti sur-le-champ.
-    private(set) var warning: String?
+    /// Anomalies relevées pendant l'enregistrement, les plus graves en tête. L'enregistrement
+    /// continue, mais l'utilisateur est averti sur-le-champ.
+    private(set) var alerts: [CaptureAlert] = []
+    /// Après l'arrêt : pas un seul son du système reçu de tout l'enregistrement.
+    private(set) var endedWithoutSystemSound = false
+    /// La feuille de reprise suit un arrêt qui a échoué, et non une fermeture brutale : son
+    /// texte doit le dire.
+    var recoveryFollowsFailedStop = false
 
-    var sources = CaptureSources.microphoneOnly
-    var selectedDeviceID: AudioDeviceID?
-    var availableDevices: [AudioInputDevice] = []
+    /// Changer de source ou de micro après un échec vaut nouvel essai : l'écran ne doit pas
+    /// garder affichée l'erreur d'une configuration qui n'est plus la sienne.
+    var sources = CaptureSources.microphoneOnly {
+        didSet { clearFailure() }
+    }
+    /// Micro choisi, par son UID ; nil pour suivre l'entrée par défaut du système.
+    var selectedDeviceUID: String? {
+        didSet {
+            clearFailure()
+            if selectedDeviceUID != nil { forgottenDeviceName = nil }
+        }
+    }
+    /// Identifiant CoreAudio du micro choisi, retrouvé parmi les entrées branchées à
+    /// l'instant ; nil pour l'entrée par défaut du système.
+    ///
+    /// Pour les captures lancées hors de cet écran (barre des menus, appel détecté), qui
+    /// suivent le même choix sans avoir relu la liste des périphériques : un identifiant
+    /// gardé tel quel désignerait encore un micro débranché.
+    var selectedDeviceID: AudioDeviceID? {
+        InputDeviceChoice.resolve(selectedUID: selectedDeviceUID, among: AudioDevices.inputs())
+            .deviceID
+    }
+    private(set) var availableDevices: [AudioInputDevice] = []
+    /// Nom du micro choisi qui a été débranché, pour dire pourquoi l'entrée a changé.
+    private(set) var forgottenDeviceName: String?
     var liveTranscriptionEnabled = false
     private(set) var microphonePermission: CapturePermissions.Status = .undetermined
     private(set) var screenPermission: CapturePermissions.Status = .denied
+    /// La demande d'enregistrement d'écran a été présentée pendant cette session. macOS
+    /// n'applique l'accord qu'au lancement suivant : l'écran le dit au lieu de « refusé ».
+    private(set) var screenAccessRequested = false
 
     private var session: RecordingSession?
     private var levelTask: Task<Void, Never>?
     private var timerTask: Task<Void, Never>?
     private var liveTask: Task<Void, Never>?
-    private var silenceTask: Task<Void, Never>?
-    private let liveBuffer = LiveTranscriptionBuffer()
+    private var liveFeedTask: Task<Void, Never>?
+    private var liveFeed: AsyncStream<[Float]>.Continuation?
+    private var watchTask: Task<Void, Never>?
+    private var listensForDevices = false
 
     var isRecording: Bool {
         if case .recording = state { return true }
         return false
     }
 
-    func refreshDevices() {
-        availableDevices = AudioDevices.inputs()
-        if selectedDeviceID == nil { selectedDeviceID = availableDevices.first(where: \.isDefault)?.id }
+    /// Anomalie qui rend la suite inutile : plus rien n'arrive sur le disque.
+    var mustStop: Bool { alerts.contains(where: \.requiresStopping) }
+
+    private func clearFailure() {
+        if case .failed = state { state = .idle }
     }
+
+    // MARK: - Périphériques
+
+    /// Relit les entrées et revalide le micro choisi contre elles.
+    ///
+    /// L'identifiant d'un micro débranché restait sélectionné et faisait échouer
+    /// l'enregistrement suivant ; il est maintenant oublié au profit de l'entrée par défaut,
+    /// et son nom reste affiché le temps de le dire.
+    func refreshDevices() {
+        let previous = availableDevices
+        availableDevices = AudioDevices.inputs()
+        let resolution = InputDeviceChoice.resolve(
+            selectedUID: selectedDeviceUID, among: availableDevices)
+        if resolution.lostDevice {
+            forgottenDeviceName =
+                previous.first(where: { $0.uid == selectedDeviceUID })?.name ?? selectedDeviceUID
+            selectedDeviceUID = nil
+        }
+        listenForDeviceChanges()
+    }
+
+    /// La liste suit les branchements sans attendre un clic sur « Actualiser ».
+    ///
+    /// Le modèle vit autant que l'application (constante d'`AppModel`) : l'écoute n'a pas à
+    /// être retirée.
+    private func listenForDeviceChanges() {
+        guard !listensForDevices else { return }
+        listensForDevices = true
+        for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice] {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain)
+            AudioObjectAddPropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main
+            ) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.refreshDevices() }
+            }
+        }
+    }
+
+    // MARK: - Autorisations
 
     /// Relève l'état des autorisations pour l'afficher avant même d'appuyer sur Enregistrer.
     func refreshPermissions() {
@@ -57,82 +138,93 @@ final class RecordingModel {
         screenPermission = CapturePermissions.screenRecording
     }
 
-    /// Ouvre le volet de Réglages Système correspondant à l'autorisation manquante.
-    func openPrivacySettings(_ pane: PrivacyPane) {
-        guard let url = URL(string: pane.settingsURL) else { return }
-        NSWorkspace.shared.open(url)
+    /// Présente la demande d'enregistrement d'écran, après l'explication de l'écran.
+    ///
+    /// Le bouton ouvrait Réglages Système sur une liste où Transcriber n'apparaît qu'après une
+    /// première demande. La demande vient donc du bouton ; l'accord ne vaut qu'après relance.
+    func requestScreenRecordingAccess() {
+        screenAccessRequested = true
+        CapturePermissions.requestScreenRecording()
+        refreshPermissions()
     }
 
-    enum PrivacyPane {
-        case microphone
-        case screenRecording
-
-        var settingsURL: String {
-            switch self {
-            case .microphone:
-                return "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-            case .screenRecording:
-                return
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-            }
-        }
+    /// Ouvre le volet de Réglages Système correspondant à l'autorisation manquante.
+    func openPrivacySettings(_ kind: CapturePermissions.Kind) {
+        guard let url = kind.settingsURL else { return }
+        NSWorkspace.shared.open(url)
     }
 
     // MARK: - Cycle de vie
 
-    func start(workspace: Workspace, engine: ParakeetEngine?) async {
-        guard case .idle = state else { return }
+    /// Démarre une capture. Un échec précédent ne bloque rien : l'écran restait sinon inerte
+    /// jusqu'à la relance de l'application, bouton actif et ancien message affiché.
+    func start(workspace: Workspace, engine: (any TranscriptionEngine)?, language: String?) async {
+        switch state {
+        case .idle, .failed: break
+        case .preparing, .recording: return
+        }
         state = .preparing
         liveText = ""
-        warning = nil
+        liveTextIsTruncated = false
+        liveError = nil
+        alerts = []
+        endedWithoutSystemSound = false
+        recoveryFollowsFailedStop = false
 
-        // Le nom par défaut est construit à un seul endroit, partagé avec la barre des
-        // menus : horodatage figé et nom de fichier assaini.
-        let destination = workspace.recordingsDirectory
-            .appendingPathComponent(RecordingNaming.defaultFileName() + ".wav")
+        refreshDevices()
+        let deviceID =
+            sources.microphone
+            ? InputDeviceChoice.resolve(selectedUID: selectedDeviceUID, among: availableDevices)
+                .deviceID
+            : nil
+
+        // Horodatage à la seconde et suffixe en cas de collision : deux captures lancées dans
+        // la même minute recevaient le même nom, et la seconde effaçait la première.
+        let destination = RecordingFileNaming.newRecordingURL(
+            in: workspace.recordingsDirectory, title: { String(localized: "Recording \($0)") })
 
         let session = RecordingSession(
-            destination: destination, sources: sources, deviceID: selectedDeviceID)
+            destination: destination, sources: sources, deviceID: deviceID)
         self.session = session
 
         do {
             if liveTranscriptionEnabled, let engine {
-                await startLiveTranscription(session: session, engine: engine)
+                await startLiveTranscription(session: session, engine: engine, language: language)
             }
             try await session.start()
             state = .recording(since: Date())
             observeLevels(session)
             startTimer()
-            watchForSilentCapture(session)
+            watch(session, sources: sources)
         } catch {
+            stopLiveTranscription()
             state = .failed(error.localizedDescription)
             self.session = nil
             refreshPermissions()
         }
     }
 
-    /// Arrête l'enregistrement et renvoie le fichier produit.
+    /// Arrête l'enregistrement et renvoie le fichier produit, nil si l'arrêt a échoué.
     func stop() async -> RecordingResult? {
         guard let session, isRecording else { return nil }
         levelTask?.cancel()
         timerTask?.cancel()
-        liveTask?.cancel()
-        silenceTask?.cancel()
-        isLiveTranscribing = false
-        defer {
-            self.session = nil
-            state = .idle
-            levels = CaptureLevels()
-            elapsed = 0
-        }
+        watchTask?.cancel()
+        stopLiveTranscription()
+        endedWithoutSystemSound = alerts.contains(.systemSilentSinceStart)
+        alerts = []
+        self.session = nil
+        levels = CaptureLevels()
+        elapsed = 0
         do {
-            return try await session.stop()
+            let result = try await session.stop()
+            state = .idle
+            return result
         } catch {
-            // `stop` leve desormais quand une ecriture a echoue en cours de route (disque
-            // plein, volume debranche). Avaler l'erreur laissait croire a un enregistrement
-            // reussi alors que le fichier est tronque.
+            // `stop` lève quand une écriture a échoué en cours de route (disque plein, volume
+            // débranché). Avaler l'erreur laissait croire à un enregistrement réussi alors que
+            // le fichier est tronqué.
             state = .failed(error.localizedDescription)
-            warning = error.localizedDescription
             return nil
         }
     }
@@ -147,70 +239,21 @@ final class RecordingModel {
         }
     }
 
-    /// REC-01, REC-02 · Un accès refusé par macOS ne lève aucune erreur : le micro livre
-    /// des échantillons nuls et la capture système n'en livre aucun. On regarde donc ce qui
-    /// arrive vraiment plutôt que de découvrir un fichier muet après coup.
-    private func watchForSilentCapture(_ session: RecordingSession) {
-        silenceTask?.cancel()
-        let watched = sources
-        silenceTask = Task { [weak self] in
-            // Un controle unique a cinq secondes ne voyait rien de ce qui arrive apres :
-            // casque debranche, flux systeme qui meurt, disque plein. On releve donc en
-            // continu tant que l'enregistrement dure.
-            var previousMicrophoneFrames = -1
-            var previousSystemFrames = -1
+    /// REC-01, REC-02 · Guet de la capture, partagé avec la barre des menus par le cœur.
+    ///
+    /// Un accès refusé ne lève aucune erreur : le micro livre des zéros, un flux système tari
+    /// ne livre plus rien, un disque plein n'écrit plus. On regarde donc ce qui arrive vraiment,
+    /// en continu, plutôt que de découvrir un fichier muet ou tronqué après coup.
+    private func watch(_ session: RecordingSession, sources: CaptureSources) {
+        watchTask?.cancel()
+        watchTask = Task { [weak self] in
+            var watch = CaptureWatch(sources: sources)
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
                 let report = await session.captureDiagnostics
                 guard let self, self.isRecording else { return }
-                var problems: [String] = []
-
-                if watched.microphone, report.microphoneRecoveryFailed {
-                    problems.append(
-                        String(
-                            localized:
-                                "The microphone was lost and could not be resumed. Recording continues without it."
-                        ))
-                } else if watched.microphone, report.microphoneInterruptedAt != nil,
-                    report.microphoneFrames == previousMicrophoneFrames
-                {
-                    problems.append(
-                        String(
-                            localized:
-                                "The microphone stopped delivering samples after the device changed."
-                        ))
-                } else if watched.microphone, !report.microphoneCarriesSignal {
-                    problems.append(
-                        report.microphoneFrames == 0
-                            ? String(
-                                localized:
-                                    "The microphone is not delivering any samples. Check the selected device."
-                            )
-                            : String(
-                                localized:
-                                    "The microphone is delivering only silence. Check its permission in System Settings ▸ Privacy & Security ▸ Microphone, and the selected device."
-                            )
-                    )
-                }
-
-                if watched.systemAudio, let failure = report.systemFailure {
-                    problems.append(
-                        String(
-                            format: String(localized: "System audio capture stopped: %@"), failure))
-                } else if watched.systemAudio, report.systemFrames == 0 {
-                    problems.append(
-                        String(
-                            localized:
-                                "No system audio is coming through. Check the screen recording permission, then quit and reopen the app."
-                        ))
-                } else if watched.systemAudio, report.systemFrames == previousSystemFrames {
-                    problems.append(
-                        String(localized: "System audio has stopped coming through."))
-                }
-
-                previousMicrophoneFrames = report.microphoneFrames
-                previousSystemFrames = report.systemFrames
-                self.warning = problems.isEmpty ? nil : problems.joined(separator: " · ")
+                self.alerts = watch.review(report)
             }
         }
     }
@@ -228,94 +271,75 @@ final class RecordingModel {
 
     // MARK: - REC-07 · Transcription en direct
 
-    private func startLiveTranscription(session: RecordingSession, engine: ParakeetEngine) async {
+    /// Tranches de quatre secondes qui se recouvrent, recousues par le cœur.
+    ///
+    /// Les blocs passent par un flux à consommateur unique : une tâche par bloc ne garantit
+    /// aucun ordre d'arrivée, et le texte en direct sortirait d'un audio remonté dans le
+    /// désordre. La langue est celle des réglages de transcription : sans elle, une tranche de
+    /// quatre secondes partait volontiers dans une autre langue.
+    private func startLiveTranscription(
+        session: RecordingSession, engine: any TranscriptionEngine, language: String?
+    ) async {
         isLiveTranscribing = true
-        let buffer = liveBuffer
-        await session.onLiveSamples { samples in
-            Task { await buffer.append(samples) }
+        let buffer = LiveAudioBuffer()
+        let (stream, feed) = AsyncStream<[Float]>.makeStream()
+        liveFeed = feed
+        await session.onLiveSamples { samples in feed.yield(samples) }
+        liveFeedTask = Task.detached {
+            for await samples in stream { await buffer.append(samples) }
         }
         liveTask = Task { [weak self] in
-            // On transcrit par tranches : le texte apparaît pendant que l'on parle, sans
-            // attendre la fin de l'enregistrement.
+            var transcript = LiveTranscript()
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
+                guard !Task.isCancelled else { return }
                 guard let chunk = await buffer.takeChunk(minimumSeconds: 4) else { continue }
-                guard let text = try? await engine.transcribe(samples: chunk) else { continue }
-                guard let self, !text.isEmpty else { continue }
-                self.liveText += self.liveText.isEmpty ? text : " " + text
+                do {
+                    let output = try await engine.transcribeExcerpt(
+                        samples: chunk.samples, language: language)
+                    guard !Task.isCancelled else { return }
+                    transcript.append(output, for: chunk)
+                    guard let self else { return }
+                    let window = LiveTextWindow.tail(of: transcript.text)
+                    self.liveText = window.text
+                    self.liveTextIsTruncated = window.isTruncated
+                } catch {
+                    guard !Task.isCancelled, let self else { return }
+                    // Un moteur qui échoue une fois échouera encore (modèle absent,
+                    // téléchargements interdits) : on le dit et on s'arrête, l'enregistrement,
+                    // lui, continue.
+                    self.liveError = error.localizedDescription
+                    self.stopLiveTranscription()
+                    return
+                }
             }
         }
+    }
+
+    private func stopLiveTranscription() {
+        liveTask?.cancel()
+        liveTask = nil
+        liveFeed?.finish()
+        liveFeed = nil
+        liveFeedTask?.cancel()
+        liveFeedTask = nil
+        isLiveTranscribing = false
     }
 }
 
 // MARK: - Nommage des enregistrements
 
-/// Nom par défaut d'un enregistrement lancé sans titre.
+/// Nom par défaut d'un enregistrement lancé depuis la barre des menus.
 ///
-/// La fenêtre d'enregistrement et la barre des menus doivent produire exactement le même
-/// nom : la règle vit donc ici, à un seul endroit, plutôt qu'en double.
+/// La règle vit dans le cœur (`RecordingFileNaming`), partagée avec la ligne de commande :
+/// horodatage à la seconde, POSIX et grégorien, nom assaini. Ce relais ne sert plus qu'à
+/// `AppModel.startMenuBarRecording`, qui devrait appeler `RecordingFileNaming.newRecordingURL`
+/// directement pour profiter aussi du suffixe en cas de collision.
 enum RecordingNaming {
 
-    /// Horodatage volontairement figé, indépendant de la langue de l'interface.
-    ///
-    /// La date garde la forme ISO et l'heure utilise un point comme séparateur : les noms
-    /// se classent ainsi chronologiquement par simple tri de texte, et aucun caractère
-    /// interdit dans un nom de fichier n'apparaît (un style horaire localisé produirait des
-    /// « : » ou des « / »). La locale POSIX et le calendrier grégorien empêchent toute
-    /// réinterprétation par les réglages de l'utilisateur, y compris un calendrier non
-    /// grégorien.
-    static func timestamp(at date: Date = Date()) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd HH.mm"
-        return formatter.string(from: date)
-    }
-
-    /// Nom de fichier, sans extension, d'un enregistrement démarré à `date`.
-    ///
-    /// Le libellé est traduit dans les neuf langues de l'application et devient tel quel un
-    /// composant de chemin : une traduction contenant « / » ou « : » suffirait à faire
-    /// échouer le démarrage de la capture, sans autre explication pour l'utilisateur qu'un
-    /// état d'échec. La valeur est donc assainie, et l'on retombe sur le seul horodatage,
-    /// neutre dans toutes les langues, si la traduction ne laisse rien d'exploitable.
     static func defaultFileName(at date: Date = Date()) -> String {
-        let stamp = timestamp(at: date)
-        let cleaned = fileNameSafe(String(localized: "Recording \(stamp)"))
+        let stamp = RecordingFileNaming.timestamp(at: date)
+        let cleaned = RecordingFileNaming.fileNameSafe(String(localized: "Recording \(stamp)"))
         return cleaned.isEmpty ? stamp : cleaned
-    }
-
-    /// Remplace les caractères qui n'ont pas leur place dans un nom de fichier.
-    static func fileNameSafe(_ name: String) -> String {
-        var forbidden = CharacterSet(charactersIn: "/:\\")
-        forbidden.formUnion(.controlCharacters)
-        forbidden.formUnion(.illegalCharacters)
-        let replaced = String(
-            name.unicodeScalars.map { forbidden.contains($0) ? "-" : Character($0) })
-        // Un nom qui commence par un point produirait un fichier caché.
-        return replaced
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .drop(while: { $0 == "." })
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
-/// Accumule les échantillons capturés en attendant d'en avoir assez pour une passe.
-actor LiveTranscriptionBuffer {
-    private var samples: [Float] = []
-
-    func append(_ values: [Float]) {
-        samples.append(contentsOf: values)
-    }
-
-    /// Rend le tampon accumulé s'il dépasse la durée minimale, en gardant un léger
-    /// recouvrement pour ne pas couper un mot entre deux passes.
-    func takeChunk(minimumSeconds: Double) -> [Float]? {
-        let minimum = Int(minimumSeconds * RecordingSession.sampleRate)
-        guard samples.count >= minimum else { return nil }
-        let chunk = samples
-        let overlap = Int(0.4 * RecordingSession.sampleRate)
-        samples = Array(chunk.suffix(overlap))
-        return chunk
     }
 }
