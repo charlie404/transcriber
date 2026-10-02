@@ -15,7 +15,7 @@ feuille de style sont servies depuis le site lui-même.
 | `style.css` | Feuille unique des quatre pages, mode sombre compris |
 | `fonts/` | Inter 4.1 (`Inter-Regular.woff2`, `InterDisplay-SemiBold.woff2`, `InterDisplay-Bold.woff2`) et sa licence `LICENSE.txt`, convertis en WOFF2 par `woff2_compress` depuis les fichiers TTF de `Design/Web/fonts` (1,2 Mo ramenés à 426 Ko) |
 | `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png` | Icônes du navigateur et d'iOS, copiées de `Design/Web` |
-| `icon-512.png` | Icône posée à la place de la capture d'écran tant qu'elle n'existe pas |
+| `screenshot-fr.png`, `en/screenshot-en.png` | Captures de la fenêtre, 2000 × 1250, prises sur la bibliothèque de démonstration (`Design/Demo`) |
 | `og-image.png`, `og-image-en.png` | Images de partage (Open Graph, cartes sociales), française et anglaise |
 
 `appcast.xml`, le flux Sparkle, vit à la même racine du dépôt public mais n'est pas ici :
@@ -61,38 +61,32 @@ git -C <clone> commit -m "Download site"
 git -C <clone> push
 ```
 
-Ajouter aussi `screenshot-fr.png` et `en/screenshot-en.png` dès qu'ils existent.
 
-## Remplacer l'emplacement de capture
+## Refaire les captures
 
-Chaque page d'accueil réserve sous l'accroche une `figure` qui montre pour l'instant
-`icon-512.png` sur un fond dégradé. Un commentaire HTML dans la figure donne le fichier attendu
-et sa largeur conseillée, 2000 px : la figure s'affiche sur 1000 points au plus, et la capture
-est prise en 2x.
+Les captures viennent de la bibliothèque de démonstration, jamais d'une bibliothèque réelle :
 
-1. Prendre une fenêtre seule, sans ombre, comme pour l'image de partage
-   (`Design/Web/README.md`) : `screencapture -o -l <identifiant de la fenêtre> capture.png`.
-2. Ramener la capture à 2000 px de large, puis la poser en `Site/screenshot-fr.png` pour la
-   page française et en `Site/en/screenshot-en.png` pour la page anglaise.
-3. Dans `index.html`, remplacer la figure par :
-
-   ```html
-   <figure class="shot">
-     <img src="screenshot-fr.png" width="2000" height="<hauteur réelle>" alt="<ce que montre la capture>">
-   </figure>
-   ```
-
-   et dans `en/index.html`, de même avec `src="screenshot-en.png"` et un texte `alt` en anglais.
-   Retirer la classe `shot--placeholder` suffit à passer du gabarit de l'icône à celui de la
-   capture : le fond dégradé reste, la capture s'y pose avec un coin arrondi et une ombre. Les
-   attributs `width` et `height` doivent porter la taille réelle du fichier, sans quoi la page
-   saute au chargement de l'image.
-4. Regénérer les images de partage avec la même capture, puis les recopier ici :
+1. `Scripts/demo_library.sh "/Users/Shared/Transcriber Demo"` puis
+   `Scripts/demo_launch.sh "/Users/Shared/Transcriber Demo" --theme light --langue fr` (puis
+   `--langue en`), comme le décrit `Design/Demo/README.md`. Fenêtre à 1 440 × 900 points,
+   enregistrement ouvert sur l'onglet Analyse avec son résumé.
+2. Prendre la fenêtre seule, sans ombre : `screencapture -o -l <identifiant de la fenêtre>
+   capture.png` (capture en 2x, 2880 × 1800).
+3. La ramener à 2000 px de large et la poser en `Site/screenshot-fr.png` ou
+   `Site/en/screenshot-en.png` : `magick capture.png -resize 2000x -strip screenshot-fr.png`.
+   Les attributs `width` et `height` de la balise `img` portent la taille réelle du fichier,
+   sans quoi la page saute au chargement de l'image ; le texte `alt` dit ce que montre la
+   capture.
+4. Régénérer les images de partage avec les mêmes captures, puis les recopier ici :
 
    ```bash
    python3 Design/Web/build.py --capture fr=capture-fr.png --capture en=capture-en.png
    cp Design/Web/og-image.png Design/Web/og-image-en.png Site/
    ```
+
+Les voix de la démonstration sont des voix de synthèse de macOS : `Design/Demo/README.md` dit
+ce que leur licence permet. Une capture ne montre que du texte, mais des captures faites sur des
+enregistrements de personnes qui ont donné leur accord écartent tout doute.
 
 ## Vérifier après publication
 

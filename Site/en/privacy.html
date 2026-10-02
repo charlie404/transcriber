@@ -127,6 +127,7 @@
         <li>The app’s preferences, under the identifier <code>com.boldhouse.transcriber</code>, including the update state (time of the last check, whether automatic checks are on).</li>
         <li>An external service’s API key, if you enter one, in the Keychain under the name <code>com.boldhouse.transcriber</code>.</li>
         <li>The folder <code>~/Library/Caches/com.boldhouse.transcriber/</code>: macOS keeps its CoreML compilation cache there, and Sparkle prepares downloaded updates there and deletes them after ten days.</li>
+        <li>The <code>transcriber</code> command, if you install it with Transcriber ▸ Install Command Line Tool: a short script, <code>/usr/local/bin/transcriber</code>, that runs the tool inside the app.</li>
         <li>The files you export, wherever you save them, and those of automatic export, off by default, in the folder you give it.</li>
       </ul>
       <p>In Settings ▸ Privacy, Delete Audio After removes the normalized audio of older files and keeps their transcripts. In the People view, Erase All deletes every remembered voiceprint.</p>
@@ -145,6 +146,7 @@
         <li>Quit Transcriber and move it from the Applications folder to the Trash.</li>
         <li>Delete the workspace, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, or the folder you moved it to. The models and yt-dlp go with it.</li>
         <li>Delete the folder <code>~/Library/Caches/com.boldhouse.transcriber/</code>.</li>
+        <li>If you installed the <code>transcriber</code> command, uninstall it first in Settings ▸ Automation, or delete <code>/usr/local/bin/transcriber</code>.</li>
         <li>Clear the preferences by running <code>defaults delete com.boldhouse.transcriber</code> in Terminal.</li>
         <li>If you entered an API key, delete the <code>com.boldhouse.transcriber</code> item in Keychain Access.</li>
         <li>Remove the permissions in System Settings ▸ Privacy &amp; Security, or with <code>tccutil reset Microphone com.boldhouse.transcriber</code> and <code>tccutil reset ScreenCapture com.boldhouse.transcriber</code>.</li>

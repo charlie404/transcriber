@@ -64,9 +64,8 @@
     </section>
 
     <div class="wrap">
-      <figure class="shot shot--placeholder">
-        <!-- screenshot-en.png, largeur conseillée 2000 px -->
-        <img src="../icon-512.png" width="512" height="512" alt="Transcriber icon">
+      <figure class="shot">
+        <img src="screenshot-en.png" width="2000" height="1250" alt="Transcriber window: the library on the left, the transcript of a four-person meeting in the middle with each line attributed to its speaker, and the summary on the right.">
       </figure>
     </div>
 
@@ -117,7 +116,7 @@
         </article>
         <article class="card">
           <h3>Automate</h3>
-          <p>The <code>transcriber</code> command, bundled with the app, transcribes in batches, records, searches and exports.</p>
+          <p>The <code>transcriber</code> command, bundled with the app, transcribes in batches, records, searches and exports. Transcriber ▸ Install Command Line Tool puts it in <code>/usr/local/bin</code>.</p>
           <p><code>transcriber mcp</code> gives a local agent access to your library over MCP, through standard input and output, with eleven tools and no network port.</p>
         </article>
         <article class="card">
@@ -205,7 +204,7 @@
         </li>
         <li>
           <h3>Decide about updates</h3>
-          <p>On the second launch, Transcriber asks whether it may check for a new version once a day. If you say no, it only checks when you ask it to.</p>
+          <p>On the second launch, Transcriber asks whether it may check for a new version once a day. If you say no, it only checks when you choose Transcriber ▸ Check for Updates. You can change your mind in Settings ▸ General ▸ Updates.</p>
         </li>
       </ol>
     </section>
@@ -217,7 +216,7 @@
       <ul class="facts">
         <li>No account, no telemetry, no identifier sent.</li>
         <li>The app only goes online to download models, install or update yt-dlp, import media from a web address, query an external analysis service if you turned one on, and check for updates if you agreed to it.</li>
-        <li>The external analysis service is off by default. When you turn it on, Settings shows, before anything is sent, where the transcript will go and whether it leaves your Mac.</li>
+        <li>The external analysis service is off by default. Turning it on asks for your consent and names the destination; the Analysis and Chat panels then say which engine answers and whether the transcript leaves your Mac.</li>
         <li>Settings ▸ Privacy lists every connection with its address, what triggers it and the setting that turns it off. The <code>transcriber network</code> command prints the same list.</li>
       </ul>
       <p class="more"><a href="privacy.html">Read the privacy policy</a></p>
