@@ -27,10 +27,6 @@ final class AppModel {
     /// issues. Présentée par `StartupProblemView` au-dessus de la fenêtre.
     var startupProblem: StartupProblem?
 
-    /// Ancien bandeau d'erreur de démarrage, qui affichait le message brut sans issue. Il
-    /// reste nul : `startupProblem` le remplace.
-    var startupError: String? { nil }
-
     /// Faux tant que la bibliothèque n'est pas ouverte : importer ne ferait rien.
     var isLibraryAvailable: Bool { store != nil && !isMovingWorkspace }
 
@@ -582,28 +578,10 @@ final class AppModel {
         return jobQueue
     }
 
-    /// Met en file les enregistrements donnés. Ceux de la feuille de reprise reprennent
-    /// comme ils avaient été demandés (nature, réglages) ; les autres partent avec les
-    /// réglages présents.
-    func enqueueAll(_ recordings: [Recording]) {
-        let wanted = Set(recordings.compactMap(\.id))
-        let resumed = interruptedJobs.filter { wanted.contains($0.recordingId) }
-        if !resumed.isEmpty {
-            let resumedIds = Set(resumed.map(\.recordingId))
-            interruptedJobs.removeAll { resumedIds.contains($0.recordingId) }
-            let fallback = settings.processingOptions
-            withQueue { await $0.restore(resumed, fallbackOptions: fallback) }
-        }
-        let resumedIds = Set(resumed.map(\.recordingId))
-        for recording in recordings where !resumedIds.contains(recording.id ?? -1) {
-            enqueue(recording)
-        }
-    }
-
     /// « Transcrire » sur un lot : seuls les fichiers jamais transcrits, en échec ou annulés
     /// partent. Sélectionner un dossier pour traiter ses fichiers nouveaux retranscrivait
     /// aussi ceux qui étaient terminés, et leurs corrections disparaissaient. Retraiter ces
-    /// derniers est une autre action (`retranscribeFinished(recordingIds:)`), qui se confirme.
+    /// derniers est une autre action (`retranscribe(recordingIds:)`), qui se confirme.
     @discardableResult
     func enqueue(recordingIds: [Int64]) -> RecordingSelection.TranscriptionBatch {
         let batch = RecordingSelection.transcriptionBatch(for: recordingIds, in: recordings)
@@ -620,6 +598,15 @@ final class AppModel {
                         "Already transcribed: \(batch.alreadyTranscribed.count). They were left as they are."))
         }
         return batch
+    }
+
+    /// « Transcrire à nouveau » : retraite exactement les fichiers confirmés, terminés compris.
+    /// La transcription en place est mise de côté par le cœur avant d'être remplacée
+    /// (Plus ▸ Restaurer la version précédente la rend).
+    func retranscribe(recordingIds: [Int64]) {
+        for id in recordingIds {
+            if let recording = recording(id: id) { enqueue(recording) }
+        }
     }
 
     func cancel(_ recordingId: Int64) {

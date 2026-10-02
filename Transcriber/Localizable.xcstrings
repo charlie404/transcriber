@@ -8387,59 +8387,6 @@
         }
       }
     },
-    "Files still being processed when the app last closed: %lld. The work already done has been kept.": {
-      "comment": "Explanatory text in the \"Processing Interrupted\" resume sheet, above the list of the affected files; the interpolation is how many files were interrupted (can be 1, so the wording avoids a plural form).",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien, die beim letzten Schließen der App noch verarbeitet wurden: %lld. Die bereits erledigte Arbeit wurde beibehalten."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archivos que seguían procesándose al cerrarse la app la última vez: %lld. Se ha conservado el trabajo ya realizado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fichiers encore en cours de traitement à la dernière fermeture de l'app : %lld. Le travail déjà effectué a été conservé."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File ancora in elaborazione all’ultima chiusura dell’app: %lld. Il lavoro già svolto è stato conservato."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前回アプリを閉じたときに処理中だったファイル：%lld件。ここまでの処理結果は保持されています。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bestanden die nog werden verwerkt toen de app voor het laatst werd afgesloten: %lld. Het werk dat al gedaan was, is bewaard."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arquivos ainda em processamento quando o app foi fechado pela última vez: %lld. O trabalho já realizado foi mantido."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次关闭 App 时仍在处理的文件：%lld。已完成的工作已保留。"
-          }
-        }
-      }
-    },
     "Files: %lld": {
       "comment": "People screen: number of recordings a person appears in. Shown twice, in the caption of the list row (before an interpunct separator) and next to a waveform icon in the profile header. Phrased with a colon so it works for a count of one.",
       "localizations": {
@@ -23981,59 +23928,6 @@
         }
       }
     },
-    "Unable to start: %@": {
-      "comment": "RootView, main window: red banner overlaid at the top of the window when the app failed to start up; the interpolation is the underlying error description.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start nicht möglich: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se ha podido iniciar: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Démarrage impossible : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avvio non riuscito: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "起動できません：%@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starten is mislukt: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível iniciar: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法启动：%@"
-          }
-        }
-      }
-    },
     "Uncertain Passages Only": {
       "comment": "Search screen, filter bar: toggle that keeps only low-confidence passages in the results.",
       "localizations": {
@@ -33894,218 +33788,6 @@
         }
       }
     },
-    "Delete Working Copies": {
-      "comment": "Destructive button: deletes the audio working copies made by the app, keeps the transcript.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arbeitskopien löschen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar las copias de trabajo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer les copies de travail"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina le copie di lavoro"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "作業用コピーを削除"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwijder werkkopieën"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apagar as Cópias de Trabalho"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除工作副本"
-          }
-        }
-      }
-    },
-    "Delete Working Copies and Original": {
-      "comment": "Destructive button, only for a recording made with the app: also deletes its original audio file.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arbeitskopien und Original löschen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar las copias de trabajo y el original"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer les copies de travail et l'original"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina le copie di lavoro e l’originale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "作業用コピーと元のファイルを削除"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwijder werkkopieën en origineel"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apagar as Cópias de Trabalho e o Original"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除工作副本和原始文件"
-          }
-        }
-      }
-    },
-    "The transcript, the speakers, the notes and the summary are kept. Only the working copies of the audio made by Transcriber are deleted: your original file is not touched.": {
-      "comment": "Message of the audio deletion confirmation, for an imported file.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkript, Sprecher, Notizen und Zusammenfassung bleiben erhalten. Nur die von Transcriber erstellten Arbeitskopien des Audios werden gelöscht: Deine Originaldatei bleibt unberührt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcripción, los hablantes, las notas y el resumen se conservan. Solo se eliminan las copias de trabajo del audio creadas por Transcriber: tu archivo original no se toca."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcription, les locuteurs, les notes et le résumé sont conservés. Seules les copies de travail de l'audio faites par Transcriber sont supprimées : votre fichier d'origine n'est pas touché."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La trascrizione, gli interlocutori, le note e il riassunto vengono conservati. Vengono eliminate solo le copie di lavoro dell’audio create da Transcriber: il file originale non viene toccato."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字起こし、話者、メモ、要約は残ります。削除されるのはTranscriberが作成した音声の作業用コピーだけで、元のファイルには手を加えません。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het transcript, de sprekers, de notities en de samenvatting blijven bewaard. Alleen de werkkopieën van de audio die Transcriber heeft gemaakt worden verwijderd: je oorspronkelijke bestand blijft onaangeroerd."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A transcrição, os falantes, as notas e o resumo são mantidos. Apenas as cópias de trabalho do áudio feitas pelo Transcriber são apagadas: seu arquivo original não é alterado."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字稿、说话人、笔记和摘要都会保留。只会删除 Transcriber 生成的音频工作副本，你的原始文件不会受到影响。"
-          }
-        }
-      }
-    },
-    "The transcript, the speakers, the notes and the summary are kept. The working copies of the audio are deleted. This recording was made with Transcriber and its original exists nowhere else: it is kept unless you choose to delete it too, in which case playback stops working for good.": {
-      "comment": "Message of the audio deletion confirmation, for a recording made with the app (its original has no other copy).",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkript, Sprecher, Notizen und Zusammenfassung bleiben erhalten. Die Arbeitskopien des Audios werden gelöscht. Diese Aufnahme wurde mit Transcriber gemacht, und ihr Original gibt es nirgendwo sonst: Es bleibt erhalten, außer du löschst es ebenfalls; dann funktioniert die Wiedergabe endgültig nicht mehr."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcripción, los hablantes, las notas y el resumen se conservan. Se eliminan las copias de trabajo del audio. Esta grabación se hizo con Transcriber y su original no existe en ningún otro sitio: se conserva salvo que también decidas eliminarlo, en cuyo caso la reproducción dejará de funcionar para siempre."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcription, les locuteurs, les notes et le résumé sont conservés. Les copies de travail de l'audio sont supprimées. Cet enregistrement a été fait avec Transcriber et son original n'existe nulle part ailleurs : il est conservé, sauf si vous choisissez de le supprimer aussi, auquel cas la lecture ne fonctionnera plus jamais."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La trascrizione, gli interlocutori, le note e il riassunto vengono conservati. Le copie di lavoro dell’audio vengono eliminate. Questa registrazione è stata fatta con Transcriber e il suo originale non esiste altrove: viene conservato, a meno che tu non scelga di eliminarlo, nel qual caso la riproduzione smetterà di funzionare per sempre."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字起こし、話者、メモ、要約は残り、音声の作業用コピーは削除されます。この録音はTranscriberで作成したもので、元のファイルはほかのどこにもありません。元のファイルも削除することを選ばない限り残ります。削除した場合、再生は二度とできなくなります。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het transcript, de sprekers, de notities en de samenvatting blijven bewaard. De werkkopieën van de audio worden verwijderd. Deze opname is met Transcriber gemaakt en het origineel bestaat nergens anders: het blijft bewaard, tenzij je kiest het ook te verwijderen; dan werkt afspelen definitief niet meer."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A transcrição, os falantes, as notas e o resumo são mantidos. As cópias de trabalho do áudio são apagadas. Esta gravação foi feita com o Transcriber e o original não existe em nenhum outro lugar: ele é mantido, a menos que você escolha apagá-lo também; nesse caso, a reprodução deixará de funcionar para sempre."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字稿、说话人、笔记和摘要都会保留，音频的工作副本将被删除。此录音由 Transcriber 录制，其原始文件在别处没有副本：除非你选择一并删除，否则它会保留；一旦删除，将永远无法再播放。"
-          }
-        }
-      }
-    },
     "The action could not be completed": {
       "comment": "Alert title shown when a correction, an export or a write fails in the detail pane.",
       "localizations": {
@@ -40601,59 +40283,6 @@
         }
       }
     },
-    "Transcriber cannot play this file format directly: after the deletion, playback and clicking on words stop working until the file is processed again.": {
-      "comment": "Added to the audio deletion confirmation for an imported file in a format only FFmpeg can decode (MKV, WebM, OGG…): the working copy is the only playable source.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber kann dieses Dateiformat nicht direkt abspielen: Nach dem Löschen funktionieren Wiedergabe und Klicks auf Wörter erst wieder, wenn die Datei erneut verarbeitet wurde."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber no puede reproducir este formato directamente: tras la eliminación, la reproducción y el clic en las palabras dejan de funcionar hasta que el archivo se vuelva a procesar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber ne sait pas lire ce format directement : après la suppression, la lecture et le clic sur les mots ne fonctionnent plus jusqu'au prochain traitement du fichier."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber non può riprodurre direttamente questo formato: dopo l’eliminazione, la riproduzione e il clic sulle parole smettono di funzionare finché il file non viene rielaborato."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriberはこのファイル形式を直接再生できません。削除すると、ファイルを再処理するまで再生と単語のクリックが機能しなくなります。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber kan dit bestandsformaat niet rechtstreeks afspelen: na het verwijderen werken afspelen en klikken op woorden pas weer als het bestand opnieuw is verwerkt."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Transcriber não consegue reproduzir este formato diretamente: depois de apagar, a reprodução e o clique nas palavras deixam de funcionar até o arquivo ser reprocessado."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber 无法直接播放这种文件格式：删除后，在重新处理该文件之前，播放和点按字词都将无法使用。"
-          }
-        }
-      }
-    },
     "Not Supported by the macOS Model": {
       "comment": "Section heading in the Translate menu of the Analysis panel: target languages the macOS language model does not claim to support. The items below it are language names.",
       "localizations": {
@@ -41559,59 +41188,6 @@
         }
       }
     },
-    "Transcribe “%@” again?": {
-      "comment": "Confirmation title before transcribing one finished recording again. %@: recording title.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ erneut transkribieren?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Volver a transcribir «%@»?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrire « %@ » à nouveau ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivere di nuovo “%@”?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」をもう一度文字起こししますか？"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘%@’ opnieuw transcriberen?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrever “%@” novamente?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要重新转写“%@”吗？"
-          }
-        }
-      }
-    },
     "Transcribe %lld files again?": {
       "comment": "Confirmation title before transcribing several finished recordings again.",
       "localizations": {
@@ -41773,59 +41349,6 @@
         }
       }
     },
-    "A copy of the current version is kept, so you can restore it.": {
-      "comment": "Confirmation before transcribing one file again: a snapshot of the corrected transcript is kept and can be restored.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Kopie der aktuellen Fassung wird aufbewahrt, du kannst sie also wiederherstellen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se conserva una copia de la versión actual, así que podrás restaurarla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une copie de la version actuelle est conservée : vous pourrez la restaurer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viene conservata una copia della versione attuale, così potrai ripristinarla."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のバージョンのコピーが保存されるので、元に戻せます。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Er wordt een kopie van de huidige versie bewaard, zodat je die kunt terugzetten."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma cópia da versão atual é mantida, para que você possa restaurá-la."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前版本的副本会被保留，你可以恢复它。"
-          }
-        }
-      }
-    },
     "A copy of each current version is kept, so you can restore it.": {
       "comment": "Confirmation before transcribing several files again: a snapshot of each corrected transcript is kept and can be restored.",
       "localizations": {
@@ -41928,917 +41451,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新的文字稿将替换当前文字稿，包括其中的修改。"
-          }
-        }
-      }
-    },
-    "Your corrections to this transcript will be replaced: %@.": {
-      "comment": "Confirmation before transcribing one file again. %@: list of corrections, such as “12 text corrections and 3 speaker names”.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deine Korrekturen an diesem Transkript werden ersetzt: %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus correcciones de esta transcripción se sustituirán: %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vos corrections de cette transcription seront remplacées : %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le tue correzioni a questa trascrizione verranno sostituite: %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この文字起こしへの修正は置き換えられます：%@。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Je correcties in dit transcript worden vervangen: %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suas correções nesta transcrição serão substituídas: %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你对这份文字稿的修改将被替换：%@。"
-          }
-        }
-      }
-    },
-    "%lld of these files carry your corrections.": {
-      "comment": "Confirmation before transcribing several files again: how many of them carry corrections.",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld dieser Dateien enthält deine Korrekturen."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld dieser Dateien enthalten deine Korrekturen."
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld of these files carries your corrections."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld of these files carry your corrections."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld de estos archivos tiene correcciones tuyas."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld de estos archivos tienen correcciones tuyas."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld de ces fichiers portent vos corrections."
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld de ces fichiers porte vos corrections."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld de ces fichiers portent vos corrections."
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld di questi file contiene le tue correzioni."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld di questi file contengono le tue correzioni."
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "これらのうち%lld件のファイルに修正が含まれています。"
-                }
-              }
-            }
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld van deze bestanden bevat je correcties."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld van deze bestanden bevatten je correcties."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld destes arquivos tem correções suas."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld destes arquivos têm correções suas."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "其中 %lld 个文件包含你的修改。"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "They will be replaced: %@.": {
-      "comment": "Confirmation before transcribing several files again. %@: list of corrections, such as “12 text corrections and 3 speaker names”.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sie werden ersetzt: %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se sustituirán: %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elles seront remplacées : %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verranno sostituite: %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "これらは置き換えられます：%@。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ze worden vervangen: %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elas serão substituídas: %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这些修改将被替换：%@。"
-          }
-        }
-      }
-    },
-    "%lld speaker changes": {
-      "comment": "Item of the list of corrections a new transcription would replace: speakers merged, split or passages reassigned.",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Sprecheränderung"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Sprecheränderungen"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld speaker change"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld speaker changes"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld cambio de hablante"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld cambios de hablante"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld modifications de locuteurs"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld modification de locuteur"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld modifications de locuteurs"
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld modifica degli interlocutori"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld modifiche degli interlocutori"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "話者の変更%lld件"
-                }
-              }
-            }
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sprekerwijziging"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sprekerwijzigingen"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld alteração de falante"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld alterações de falante"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld 处说话人调整"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld passages split or merged": {
-      "comment": "Item of the list of corrections a new transcription would replace.",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld geteilte oder zusammengeführte Passage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld geteilte oder zusammengeführte Passagen"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passage split or merged"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passages split or merged"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fragmento dividido o unido"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fragmentos divididos o unidos"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passages scindés ou fusionnés"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passage scindé ou fusionné"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passages scindés ou fusionnés"
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passaggio diviso o unito"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passaggi divisi o uniti"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "分割または結合した箇所%lld件"
-                }
-              }
-            }
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld gesplitste of samengevoegde passage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld gesplitste of samengevoegde passages"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passagem dividida ou unida"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passagens divididas ou unidas"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld 个拆分或合并的段落"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld links to people": {
-      "comment": "Item of the list of corrections a new transcription would replace: speakers linked to a person of the voice library.",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Verknüpfung mit einer Person"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Verknüpfungen mit Personen"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld link to a person"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld links to people"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vínculo con una persona"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vínculos con personas"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld rattachements à des personnes"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld rattachement à une personne"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld rattachements à des personnes"
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld collegamento a una persona"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld collegamenti a persone"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "人物との関連付け%lld件"
-                }
-              }
-            }
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld koppeling aan een persoon"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld koppelingen aan personen"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vínculo com uma pessoa"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vínculos com pessoas"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld 个人物关联"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld reviewed passages": {
-      "comment": "Item of the list of corrections a new transcription would replace: uncertain passages marked as reviewed.",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld geprüfte Passage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld geprüfte Passagen"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld reviewed passage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld reviewed passages"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fragmento revisado"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fragmentos revisados"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passages relus"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passage relu"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passages relus"
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passaggio rivisto"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passaggi rivisti"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "確認済みの箇所%lld件"
-                }
-              }
-            }
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nagekeken passage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nagekeken passages"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passagem revisada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld passagens revisadas"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "plural": {
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld 个已复核段落"
-                }
-              }
-            }
           }
         }
       }
@@ -49060,165 +47672,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在处理或等待处理的文件：%lld 个。下次启动时会提示继续处理，已完成的工作会保留。"
-          }
-        }
-      }
-    },
-    "The index is already up to date.": {
-      "comment": "Result of Index the Library in the search by meaning: nothing new to index.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Index ist bereits aktuell."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El índice ya está al día."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'index est déjà à jour."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’indice è già aggiornato."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インデックスはすでに最新です。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De index is al bijgewerkt."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O índice já está atualizado."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "索引已是最新。"
-          }
-        }
-      }
-    },
-    "Files indexed: %lld.": {
-      "comment": "Result of Index the Library in the search by meaning. %lld: number of files indexed.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indizierte Dateien: %lld."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archivos indexados: %lld."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fichiers indexés : %lld."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File indicizzati: %lld."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インデックスしたファイル：%lld件。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geïndexeerde bestanden: %lld."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arquivos indexados: %lld."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已索引文件：%lld。"
-          }
-        }
-      }
-    },
-    "Files in a language not covered: %lld.": {
-      "comment": "Result of Index the Library: files whose language the search by meaning does not support. %lld: number of files.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien in einer nicht unterstützten Sprache: %lld."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archivos en un idioma no compatible: %lld."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fichiers dans une langue non couverte : %lld."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File in una lingua non supportata: %lld."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "対象外の言語のファイル：%lld件。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bestanden in een taal die niet wordt ondersteund: %lld."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arquivos em um idioma não compatível: %lld."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语言不受支持的文件：%lld。"
           }
         }
       }
@@ -64603,6 +63056,803 @@
           "stringUnit": {
             "state": "translated",
             "value": "诊断日志有助于了解问题：选取“帮助”▸“导出诊断日志”，然后把该文件附加到报告中。日志包含版本信息、你的 Mac 的芯片和内存、有助于诊断的设置、Transcriber 在本次会话中记录的消息以及其最近的崩溃报告。日志不包含任何文字稿，其中个人文件夹内的路径以 ~ 开头。"
+          }
+        }
+      }
+    },
+    "No other model transcribes %@.": {
+      "comment": "Warning in the Compare Two Models sheet. %@: name of the recording's language, as returned by the system, in the middle of a sentence (for example \"French\", or \"français\" in French).",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein anderes Modell transkribiert die Sprache der Datei (%@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún otro modelo transcribe el idioma del archivo (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun autre modèle ne transcrit la langue du fichier (%@)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun altro modello trascrive la lingua del file (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルの言語（%@）を文字起こしできるモデルはほかにありません。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen ander model transcribeert de taal van het bestand (%@)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum outro modelo transcreve o idioma do arquivo (%@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有其他模型能转写此文件的语言（%@）。"
+          }
+        }
+      }
+    },
+    "“%@” does not transcribe %@: its text would come out in another language, and the agreement would mean nothing.": {
+      "comment": "Warning in the Compare Two Models sheet when a chosen model cannot transcribe the recording's language. First %@: model name, such as \"Parakeet TDT-CTC 110M (English only)\". Second %@: language name in the middle of a sentence. Keep the two placeholders in this order.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ transkribiert die Sprache der Datei (%@) nicht: Der Text käme in einer anderen Sprache heraus, und die Übereinstimmung wäre bedeutungslos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» no transcribe el idioma del archivo (%@): su texto saldría en otro idioma y la concordancia no significaría nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne transcrit pas la langue du fichier (%@) : son texte sortirait dans une autre langue, et la concordance ne voudrait rien dire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non trascrive la lingua del file (%@): il testo uscirebbe in un’altra lingua e la concordanza non avrebbe alcun significato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」はこのファイルの言語（%@）を文字起こしできません。別の言語のテキストになり、一致率に意味がなくなります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ transcribeert de taal van het bestand (%@) niet: de tekst zou in een andere taal verschijnen en de overeenstemming zou niets betekenen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não transcreve o idioma do arquivo (%@): o texto sairia em outro idioma e a concordância não significaria nada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”无法转写此文件的语言（%@）：其文本会变成另一种语言，一致率也就失去了意义。"
+          }
+        }
+      }
+    },
+    "No model transcribes %@: both texts would come out in another language, and the agreement would mean nothing.": {
+      "comment": "Warning in the Compare Two Models sheet when no transcription model covers the recording's language. %@: name of the recording's language, as returned by the system, in the middle of a sentence (for example \"Japanese\", or \"japonais\" in French).",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Modell transkribiert die Sprache der Datei (%@): Beide Texte kämen in einer anderen Sprache heraus, und die Übereinstimmung wäre bedeutungslos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún modelo transcribe el idioma del archivo (%@): los dos textos saldrían en otro idioma y la concordancia no significaría nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun modèle ne transcrit la langue du fichier (%@) : les deux textes sortiraient dans une autre langue, et la concordance ne voudrait rien dire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun modello trascrive la lingua del file (%@): entrambi i testi uscirebbero in un’altra lingua e la concordanza non avrebbe alcun significato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルの言語（%@）を文字起こしできるモデルはありません。どちらのテキストも別の言語になり、一致率に意味がなくなります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen enkel model transcribeert de taal van het bestand (%@): beide teksten zouden in een andere taal verschijnen en de overeenstemming zou niets betekenen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum modelo transcreve o idioma do arquivo (%@): os dois textos sairiam em outro idioma e a concordância não significaria nada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有模型能转写此文件的语言（%@）：两份文本都会变成另一种语言，一致率也就失去了意义。"
+          }
+        }
+      }
+    },
+    "The language of this file is not known, so no second model is chosen for you. A model limited to one language only gives a meaningful comparison on a recording in that language.": {
+      "comment": "Warning in the Compare Two Models sheet when the recording's language is unknown: the Model B picker stays on \"Choose…\" and Compare stays disabled until the user picks one. Some models only transcribe English.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sprache dieser Datei ist nicht bekannt, daher wird kein zweites Modell für dich ausgewählt. Ein Modell, das auf eine Sprache beschränkt ist, liefert nur bei einer Aufnahme in dieser Sprache einen aussagekräftigen Vergleich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se conoce el idioma de este archivo, así que no se elige un segundo modelo por ti. Un modelo limitado a un idioma solo da una comparación útil con una grabación en ese idioma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La langue de ce fichier n'est pas connue : aucun second modèle n'est choisi pour vous. Un modèle limité à une langue ne donne une comparaison utile que sur un enregistrement dans cette langue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lingua di questo file non è nota, quindi nessun secondo modello viene scelto per te. Un modello limitato a una lingua dà un confronto significativo solo su una registrazione in quella lingua."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルの言語が不明なため、2つ目のモデルは自動では選ばれません。1つの言語に限られたモデルは、その言語の録音でしか意味のある比較になりません。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De taal van dit bestand is niet bekend, dus er wordt geen tweede model voor je gekozen. Een model dat tot één taal beperkt is, geeft alleen bij een opname in die taal een zinvolle vergelijking."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O idioma deste arquivo não é conhecido, por isso nenhum segundo modelo é escolhido para você. Um modelo limitado a um idioma só dá uma comparação útil em uma gravação nesse idioma."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件的语言未知，因此不会为你自动选择第二个模型。仅支持一种语言的模型，只有在该语言的录音上才能给出有意义的比较。"
+          }
+        }
+      }
+    },
+    "Transcriber plays this file's format only from its working copy: once the copy is deleted, playback and clicking on words stop working, even with the original kept.": {
+      "comment": "Added to the Delete Audio, Keep Text confirmation for one recording whose original is in a format only FFmpeg decodes (MKV, WebM, OGG…): the player never opens such an original, the working copy is its only playable source. True whether or not the user also deletes the original.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber spielt das Format dieser Datei nur über ihre Arbeitskopie ab: Sobald die Kopie gelöscht ist, funktionieren die Wiedergabe und das Klicken auf Wörter nicht mehr, auch wenn das Original erhalten bleibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber solo reproduce el formato de este archivo desde su copia de trabajo: una vez eliminada la copia, la reproducción y el clic en las palabras dejan de funcionar, aunque se conserve el original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber ne lit le format de ce fichier que par sa copie de travail : une fois la copie supprimée, la lecture et le clic sur les mots ne fonctionnent plus, même si l'original est conservé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber riproduce il formato di questo file solo dalla sua copia di lavoro: una volta eliminata la copia, la riproduzione e il clic sulle parole non funzionano più, anche se l’originale viene mantenuto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイル形式は、Transcriberでは作業用コピーからしか再生できません。コピーを削除すると、元のファイルを残していても、再生や単語のクリックは使えなくなります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber speelt het formaat van dit bestand alleen af vanaf de werkkopie: zodra de kopie is verwijderd, werken afspelen en klikken op woorden niet meer, ook als het origineel bewaard blijft."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Transcriber só reproduz o formato deste arquivo a partir da cópia de trabalho: depois que a cópia é apagada, a reprodução e o clique nas palavras deixam de funcionar, mesmo que o original seja mantido."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber 只能通过工作副本播放这种文件格式：副本删除后，即使保留原始文件，播放和点击字词也将无法使用。"
+          }
+        }
+      }
+    },
+    "%lld files are in a format Transcriber plays only from their working copies: once the copies are deleted, playback and clicking on words stop working for them, even with the originals kept.": {
+      "comment": "Added to the Delete Audio, Keep Text confirmation for a batch: number of selected recordings whose original is in a format only FFmpeg decodes (MKV, WebM, OGG…), which the player only plays from the working copy.",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Datei liegt in einem Format vor, das Transcriber nur über ihre Arbeitskopie abspielt: Sobald die Kopie gelöscht ist, funktionieren bei ihr die Wiedergabe und das Klicken auf Wörter nicht mehr, auch wenn das Original erhalten bleibt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien liegen in einem Format vor, das Transcriber nur über ihre Arbeitskopien abspielt: Sobald die Kopien gelöscht sind, funktionieren bei ihnen die Wiedergabe und das Klicken auf Wörter nicht mehr, auch wenn die Originale erhalten bleiben."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file is in a format Transcriber plays only from its working copy: once the copy is deleted, playback and clicking on words stop working for it, even with the original kept."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files are in a format Transcriber plays only from their working copies: once the copies are deleted, playback and clicking on words stop working for them, even with the originals kept."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld archivo está en un formato que Transcriber solo reproduce desde su copia de trabajo: una vez eliminada la copia, su reproducción y el clic en sus palabras dejan de funcionar, aunque se conserve el original."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld archivos están en un formato que Transcriber solo reproduce desde sus copias de trabajo: una vez eliminadas las copias, su reproducción y el clic en sus palabras dejan de funcionar, aunque se conserven los originales."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fichiers sont dans un format que Transcriber ne lit que par leur copie de travail : une fois les copies supprimées, leur lecture et le clic sur leurs mots ne fonctionnent plus, même si les originaux sont conservés."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fichier est dans un format que Transcriber ne lit que par sa copie de travail : une fois la copie supprimée, sa lecture et le clic sur ses mots ne fonctionnent plus, même si l'original est conservé."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fichiers sont dans un format que Transcriber ne lit que par leur copie de travail : une fois les copies supprimées, leur lecture et le clic sur leurs mots ne fonctionnent plus, même si les originaux sont conservés."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file è in un formato che Transcriber riproduce solo dalla sua copia di lavoro: una volta eliminata la copia, la riproduzione e il clic sulle parole non funzionano più per quel file, anche se l’originale viene mantenuto."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file sono in un formato che Transcriber riproduce solo dalle loro copie di lavoro: una volta eliminate le copie, la riproduzione e il clic sulle parole non funzionano più per quei file, anche se gli originali vengono mantenuti."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld件のファイルは、Transcriberでは作業用コピーからしか再生できない形式です。コピーを削除すると、元のファイルを残していても、再生や単語のクリックは使えなくなります。"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bestand heeft een formaat dat Transcriber alleen vanaf de werkkopie afspeelt: zodra de kopie is verwijderd, werken afspelen en klikken op woorden daarvoor niet meer, ook als het origineel bewaard blijft."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bestanden hebben een formaat dat Transcriber alleen vanaf de werkkopieën afspeelt: zodra de kopieën zijn verwijderd, werken afspelen en klikken op woorden daarvoor niet meer, ook als de originelen bewaard blijven."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld arquivo está em um formato que o Transcriber só reproduz a partir da cópia de trabalho: depois que a cópia é apagada, a reprodução e o clique nas palavras deixam de funcionar para ele, mesmo que o original seja mantido."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld arquivos estão em um formato que o Transcriber só reproduz a partir das cópias de trabalho: depois que as cópias são apagadas, a reprodução e o clique nas palavras deixam de funcionar para eles, mesmo que os originais sejam mantidos."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "有 %lld 个文件的格式只能通过工作副本播放：副本删除后，即使保留原始文件，这些文件的播放和点击字词也将无法使用。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Files being processed or waiting in the queue when the app last closed: %lld. The work already done has been kept.": {
+      "comment": "Sheet shown at launch after Transcriber closed during processing. %lld: number of files that were being processed or were waiting their turn in the queue.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien, die beim letzten Schließen der App verarbeitet wurden oder in der Warteschlange warteten: %lld. Die bereits erledigte Arbeit wurde beibehalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos que se estaban procesando o esperaban en la cola al cerrarse la app la última vez: %lld. Se ha conservado el trabajo ya realizado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers en cours de traitement ou en attente à la dernière fermeture de l'app : %lld. Le travail déjà effectué a été conservé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File in elaborazione o in attesa nella coda all’ultima chiusura dell’app: %lld. Il lavoro già svolto è stato conservato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回アプリを閉じたときに処理中またはキューで待機中だったファイル：%lld件。ここまでの処理結果は保持されています。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestanden die werden verwerkt of in de wachtrij stonden toen de app voor het laatst werd afgesloten: %lld. Het werk dat al gedaan was, is bewaard."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos em processamento ou aguardando na fila quando o app foi fechado pela última vez: %lld. O trabalho já realizado foi mantido."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次关闭 App 时正在处理或在队列中等待的文件：%lld。已完成的工作已保留。"
+          }
+        }
+      }
+    },
+    "Corrections in %lld of these files: %@.": {
+      "comment": "Confirmation before transcribing several files again from the library. %lld: number of selected files whose transcript carries corrections. %@: list of the corrections, for example “5 text corrections and 2 speaker names”.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korrekturen in %lld dieser Dateien: %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correcciones en %lld de estos archivos: %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrections dans %lld de ces fichiers : %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correzioni in %lld di questi file: %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのうち%lld件のファイルの修正：%@。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correcties in %lld van deze bestanden: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correções em %lld destes arquivos: %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中 %lld 个文件中的修改：%@。"
+          }
+        }
+      }
+    },
+    "Text corrections, merges, splits and reassignments are replaced; names follow the speakers who speak at the same moments.": {
+      "comment": "Confirmation before transcribing several files again from the library: what happens to the corrections. Same meaning as the single-file confirmation of the detail pane.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textkorrekturen, Zusammenführungen, Aufteilungen und Neuzuweisungen werden ersetzt; Namen gehen auf die Sprecher über, die zu denselben Zeitpunkten sprechen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las correcciones de texto, fusiones, divisiones y reasignaciones se sustituyen; los nombres siguen a los hablantes que hablan en los mismos momentos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les corrections de texte, les fusions, les scissions et les réattributions sont remplacées ; les noms suivent les locuteurs qui parlent aux mêmes moments."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correzioni del testo, unioni, divisioni e riassegnazioni vengono sostituite; i nomi seguono gli interlocutori che parlano negli stessi momenti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストの修正、結合、分割、再割り当ては置き換えられます。名前は同じタイミングで話している話者に引き継がれます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekstcorrecties, samenvoegingen, splitsingen en hertoewijzingen worden vervangen; namen volgen de sprekers die op dezelfde momenten spreken."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correções de texto, mesclagens, divisões e reatribuições são substituídas; os nomes acompanham os falantes que falam nos mesmos momentos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本修改、合并、拆分和重新指定都会被替换；名称会转给在相同时刻说话的说话人。"
+          }
+        }
+      }
+    },
+    "Transcriber could not check for corrections. If a transcript already exists, the new one replaces it, corrections included.": {
+      "comment": "Confirmation before transcribing unfinished files from the library, when the library database could not tell whether they carry corrections. Some of these files may never have been transcribed, hence the condition.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber konnte die Korrekturen nicht prüfen. Gibt es bereits ein Transkript, ersetzt das neue es samt allen Korrekturen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber no ha podido comprobar las correcciones. Si ya existe una transcripción, la nueva la sustituye, correcciones incluidas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber n'a pas pu vérifier les corrections. Si une transcription existe déjà, la nouvelle la remplace, corrections comprises."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber non è riuscito a verificare le correzioni. Se esiste già una trascrizione, quella nuova la sostituisce, correzioni comprese."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriberは修正内容を確認できませんでした。文字起こしがすでにある場合は、修正内容も含めて新しいものに置き換わります。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber kon de correcties niet controleren. Als er al een transcript is, vervangt het nieuwe het, inclusief eventuele correcties."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Transcriber não conseguiu verificar as correções. Se já existir uma transcrição, a nova a substitui, inclusive as correções."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriber 无法检查修改。如果已有文字稿，新的文字稿将替换它，包括其中的修改。"
+          }
+        }
+      }
+    },
+    "What was recorded until then is offered in the Transcriber window.": {
+      "comment": "Added after the error message when stopping a recording started from the menu bar failed (disk full, drive removed). The audio written before the failure is offered for recovery in the main window.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was bis dahin aufgenommen wurde, wird im Fenster von Transcriber angeboten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo grabado hasta ese momento se ofrece en la ventana de Transcriber."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui avait été enregistré jusque-là est proposé dans la fenêtre de Transcriber."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto registrato fino a quel momento è proposto nella finestra di Transcriber."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "それまでに収録した分は、Transcriberのウインドウで追加できます。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat tot dan toe is opgenomen, wordt aangeboden in het venster van Transcriber."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que foi gravado até então é oferecido na janela do Transcriber."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此前录下的内容可在 Transcriber 窗口中添加。"
+          }
+        }
+      }
+    },
+    "Recording problem": {
+      "comment": "Notification title when a recording started by hand from the menu bar can no longer be written to disk (disk full, write failure). Counterpart of “Call recording problem” for a recording that a call did not start.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem bei der Aufnahme"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema con la grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problème d'enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema con la registrazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音に問題があります"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probleem met de opname"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema na gravação"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制出现问题"
+          }
+        }
+      }
+    },
+    "Finishing the recording…": {
+      "comment": "Menu bar extra, shown while a recording started from the menu bar is being closed and written to disk after the user stopped it.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme wird abgeschlossen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalizando la grabación…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalisation de l'enregistrement…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completamento della registrazione…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音を仕上げ中…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname afronden…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalizando a gravação…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在完成录音…"
           }
         }
       }
