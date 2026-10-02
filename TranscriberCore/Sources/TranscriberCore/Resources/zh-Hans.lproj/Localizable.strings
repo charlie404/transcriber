@@ -14,7 +14,8 @@
 "audio.unreadableTrack" = "无法读取的音轨";
 
 /* Audio/FFmpegTool.swift */
-"audio.ffmpegMissing" = "读取 %@ 需要 FFmpeg，但未找到 FFmpeg。";
+"audio.ffmpegNotFound" = "读取“%1$@”需要 FFmpeg，但未找到。FFmpeg 通常随 Transcriber 一起提供，重新安装应用即可恢复。用 Homebrew 或 MacPorts 安装的副本只要位于以下文件夹之一，也会被使用：%2$@。";
+"audio.toolExitCode" = "解码器以代码 %lld 停止";
 
 /* Audio/MediaInspector.swift */
 "audio.trackChannels" = "%d 声道";
@@ -40,11 +41,11 @@
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "导入的媒体";
 "import.stream.exitCode" = "下载工具以代码 %lld 退出";
-"import.stream.ffmpegMissing" = "提取音轨需要 FFmpeg，但未找到。";
 "import.stream.installationHint" = "安装 yt-dlp 即可从网址导入。Transcriber 可以为你下载，你也可以自行运行“brew install yt-dlp”安装。";
 "import.stream.noAudioFile" = "未获取到音频文件";
 "import.stream.outdated" = "yt-dlp %1$@ 已发布超过 %2$lld 天。网站经常不再支持较旧的版本，这是此次失败最常见的原因。";
 "import.stream.unexpectedResponse" = "下载工具返回了意外的响应";
+"import.stream.needsFFmpeg" = "该网站没有提供 Transcriber 无需 FFmpeg 即可读取的音频格式，而且未找到 FFmpeg。FFmpeg 通常随 Transcriber 一起提供，重新安装应用即可恢复。";
 
 /* Automation/YtDlp.swift */
 "ytdlp.checksumMismatch" = "下载的文件与此版本随附发布的校验和不一致，未安装任何内容。";
@@ -52,6 +53,7 @@
 "ytdlp.downloadFailed" = "yt-dlp 下载失败（HTTP %lld）。";
 "ytdlp.missingChecksum" = "无法读取此 yt-dlp 版本随附发布的校验和。";
 "ytdlp.unknownLatestRelease" = "无法确定哪个 yt-dlp 版本是最新的。";
+"ytdlp.badSignature" = "此 yt-dlp 版本的校验和列表未使用 yt-dlp 项目的密钥签名，未安装任何内容。";
 
 /* Database/AppDatabase.swift */
 "database.error.volumeUnavailable" = "存放资料库的磁盘“%@”未连接。";
@@ -78,12 +80,22 @@
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "分段、声纹嵌入和 VBx 聚类。默认的说话人分离引擎。";
 "model.parakeet.details" = "支持 25 种欧洲语言，包括法语。原生支持标点、大小写和逐字时间戳。在静音处几乎不会产生幻觉。";
-"model.parakeet110m.details" = "轻量模型：下载快、处理更快，代价是精度略有下降。";
 "model.parakeetV2.details" = "纯英语版本，处理纯英语内容更快。";
 "model.vad.details" = "语音检测：可在转写前跳过静音，加快处理速度。";
+"model.caveat.greekSigma" = "希腊语：该模型从不写出词尾的 sigma（ς），因此“τους”这类词会变成“του”。";
+"model.languages.single" = "仅转写%@。";
+"model.languages.best" = "准确度最高的语言：%@。";
+"model.languages.weaker" = "准确度明显较低的语言：%@。";
+"model.name.englishOnly" = "%@（仅英语）";
+"model.parakeet110m.details.v2" = "仅英语：其他任何语言都会被转成发音近似的英语单词。下载更小、处理更快，但准确度低于 0.6B 模型。";
+"model.legacyCopyDiffers" = "在原 FluidAudio 文件夹中找到的 %@ 副本与 Transcriber 使用的版本不同。请改为下载该模型。";
 
 /* Engines/ModelComparison.swift */
 "error.missingNormalizedAudio" = "标准化音频缺失，需要先运行一次完整处理";
+
+/* Engines/ModelInstaller.swift */
+"model.checksumMismatch" = "下载的模型文件与预期的校验和不一致（%@）。未安装任何内容，请重试。";
+"model.downloadFailed" = "下载模型失败（HTTP %lld）。";
 
 /* Engines/ParakeetEngine.swift */
 "model.parakeetJa.name" = "Parakeet TDT 0.6B（日语）";
@@ -99,14 +111,8 @@
 "export.note.noFolder" = "请选择用于自动导出的文件夹。";
 "export.note.folderMissing" = "找不到导出文件夹：%@";
 "network.setting.subscription" = "设置 ▸ 分析 ▸ 外部服务";
-"network.trigger.models" = "你在“设置”▸“模型”中开始下载模型。";
-"network.trigger.downloader" = "你在 App 中安装或更新 yt-dlp 下载工具。";
-"network.trigger.media" = "你通过网址导入媒体文件；yt-dlp 会连接该网站。";
-"network.trigger.analysis" = "你在外部分析服务打开时生成摘要、会议纪要或提问。";
-"network.setting.models" = "“设置”▸“隐私”▸“允许下载模型”";
 "network.setting.download" = "“设置”▸“自动化”▸“允许从网址导入”";
 "network.setting.analysis" = "“设置”▸“分析”▸“外部服务”";
-"network.trigger.subscription" = "当你以订阅工具作为提供方运行分析时，本机上的该工具会把转写内容发送给它的厂商。";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@：";
@@ -248,10 +254,16 @@
 "speaker.defaultName" = "说话人 %d";
 
 /* Pipeline/FolderWatcher.swift */
-"pipeline.folderUnreadable" = "无法读取文件夹：%@";
+"pipeline.watchedFolderMissing" = "监视的文件夹已不存在：%@。它已被移动、重命名或删除，或其所在磁盘未连接。";
+"pipeline.watchedFolderNotPermitted" = "Transcriber 无权读取监视的文件夹 %@。请在“系统设置”▸“隐私与安全性”▸“文件和文件夹”中允许。";
+"pipeline.watchedFolderUnreadable" = "无法读取监视的文件夹 %1$@：%2$@";
+"pipeline.watchedFolderInsideWorkspace" = "文件夹 %@ 位于 Transcriber 的工作区内：Transcriber 写入其中的文件会被一再导入。请选择工作区以外的文件夹。";
 
 /* Pipeline/MediaImporter.swift */
 "import.unsupported" = "格式不受支持";
+"import.emptyFolder" = "此文件夹中没有受支持的音频或视频文件";
+"import.notFound" = "找不到文件：它已被移动、重命名或删除，或其所在磁盘未连接";
+"import.workspaceFolder" = "此文件夹属于 Transcriber 的工作区，其中的文件已在资料库中";
 
 /* Pipeline/TranscriptionPipeline.swift */
 "pipeline.normalizedAudioMissing" = "标准化音频已被删除，需要重新导入文件。";
@@ -334,6 +346,19 @@
 /* Support/NetworkDisclosure.swift */
 "network.trigger.analysis.v2" = "你在外部分析服务打开时生成摘要、会议纪要、提问或使用“根据上下文命名”（说话人名称）。";
 "network.trigger.subscription.v3" = "你在选择 Claude Code 或 Codex CLI 作为提供方时运行分析。本机上安装的该工具会使用其中登录的账户，把转写内容发送给其背后的公司。";
+"network.destination.models" = "huggingface.co 及其下载服务器（*.hf.co）";
+"network.destination.downloader" = "github.com 及其下载服务器（release-assets.githubusercontent.com、objects.githubusercontent.com）";
+"network.destination.media" = "你粘贴的网址所在的网站，由 yt-dlp 连接";
+"network.destination.subscription" = "所选工具背后的公司：Claude Code 为 Anthropic，Codex CLI 为 OpenAI";
+"network.destination.updates" = "charlie404.github.io（版本列表），然后是 github.com 及其下载服务器（更新本身）";
+"network.destination.analysis" = "api.anthropic.com、api.openai.com、本机 Ollama 服务器（127.0.0.1:11434）或你输入的地址";
+"network.trigger.models.v2" = "你下载模型时：在“设置”▸“模型”中、在 Transcriber 提供所需模型时，或使用“transcriber models install”。打开“允许下载模型”后（或在命令行中使用 --allow-downloads），转写一旦需要缺失的模型，也会下载该模型。";
+"network.trigger.downloader.v2" = "你在 Transcriber 中（“设置”▸“自动化”或“从网址导入”窗口）安装或更新 yt-dlp 时，或使用“transcriber downloader install”时。";
+"network.trigger.media.v2" = "你通过网址导入媒体文件时。";
+"network.trigger.updates" = "当你选择“检查更新”时，以及在你于询问时接受了自动检查的情况下定期（默认每天一次），Transcriber 会查找新版本。新版本只会在你选择安装时下载；若你在更新窗口中允许，则会自动下载。请求中不含任何标识符，只有 Transcriber 和 Sparkle 的版本号。";
+"network.setting.models.v2" = "“设置”▸“隐私”▸“允许下载模型”可关闭转写自行发起的下载。你自己发起的下载始终可以进行。";
+"network.setting.downloader" = "从不自动进行：只有在你要求时才会下载 yt-dlp。";
+"network.setting.updates" = "“设置”▸“通用”▸“更新”";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "无法读取音频：%@";
@@ -346,6 +371,16 @@
 "error.notFound" = "找不到：%@";
 "error.streamImportFailed" = "从该网址导入失败：%@";
 "error.unsupportedFile" = "格式不受支持：%@";
+"error.fileMissing" = "找不到文件：“%@”。它已被移动、重命名或删除，或位于未连接的磁盘上。";
+"error.unreadableMedia" = "无法读取“%@”：文件已损坏或不完整，或者不是音频或视频文件。";
+"error.unreadableMediaDetail" = "无法读取“%1$@”：文件已损坏或不完整，或者不是音频或视频文件（%2$@）。";
+"error.modelNotInstalled" = "模型“%@”尚未安装。请在“设置”▸“模型”中下载，或打开“设置”▸“隐私”▸“允许下载模型”。";
+"error.unknownModel" = "未知模型：“%1$@”。可用模型：%2$@。";
 
 /* Support/Workspace.swift */
 "error.libraryAlreadyExists" = "该位置已存在一个资料库";
+"workspace.moveInsideItself" = "请选择当前工作区以外的文件夹：工作区不能移动到其自身内部";
+"workspace.moveDuringRecording" = "正在录音；请先停止录音，再移动工作区";
+"workspace.moveDuringProcessing" = "正在转写；请等待完成或取消后，再移动工作区";
+"workspace.copyCheckFailed" = "资料库副本未通过完整性检查";
+"workspace.copyIncomplete" = "“%@”的副本不完整";

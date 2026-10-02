@@ -40,19 +40,26 @@ public actor FluidDiarizationEngine: DiarizationEngine {
         if let box, loadedOptions == options { return box }
         let box = ManagerBox(manager: OfflineDiarizerManager(config: Self.makeConfig(from: options)))
         do {
-            let directory = modelsDirectory
+            // Lot C3 : même règle que le moteur de transcription (dossier du catalogue résolu
+            // au chargement, installation consentie, échec qui nomme le modèle).
+            let directory = try await ModelCatalog.diarizationModelsRoot(
+                explicitDirectory: modelsDirectory)
             var configuration: MLModelConfiguration?
             if let computeUnits {
                 let custom = MLModelConfiguration()
                 custom.computeUnits = computeUnits
                 configuration = custom
             }
-            try await Task.detached {
-                try await box.manager.prepareModels(
-                    directory: directory, configuration: configuration)
+            // Lot C3 : chargement direct plutôt que `prepareModels`, qui efface le dossier du
+            // modèle quand le chargement échoue, pour le retélécharger. Le verrou hors ligne
+            // interdisant ce téléchargement, il ne restait que la perte du modèle, jusque dans
+            // l'ancien dossier commun de FluidAudio, que d'autres applications utilisent.
+            let models = try await Task.detached {
+                try await OfflineDiarizerModels.load(from: directory, configuration: configuration)
             }.value
+            box.manager.initialize(models: models)
         } catch {
-            throw TranscriberError.modelUnavailable("\(displayName): \(error.localizedDescription)")
+            throw ModelCatalog.engineLoadError(error, modelId: identifier, displayName: displayName)
         }
         self.box = box
         self.loadedOptions = options

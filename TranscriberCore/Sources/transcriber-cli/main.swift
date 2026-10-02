@@ -178,6 +178,18 @@ struct CLI {
     ]
 
     static func main() async {
+        // Une copie de la commande posée loin de l'application ne trouve pas les ressources du
+        // cœur, et l'accesseur de SwiftPM arrêterait le programme au premier texte traduit. On
+        // passe la main à la commande embarquée dans l'application installée, sinon on le dit.
+        if let target = CoreResources.commandLineRelaunchTarget() {
+            execv(target.path, CommandLine.unsafeArgv)
+        }
+        guard CoreResources.moduleResourcesReachable else {
+            printError(
+                "Transcriber's resources were not found next to this command. Install "
+                    + "Transcriber.app, then use Transcriber ▸ Install Command Line Tool.")
+            exit(1)
+        }
         var arguments = Array(CommandLine.arguments.dropFirst())
         guard let command = arguments.first else {
             print(usage)
@@ -203,6 +215,9 @@ struct CLI {
             // Le verrou doit être posé avant que le moindre chargeur FluidAudio ne soit
             // touché : au-delà, un modèle absent serait déjà parti en téléchargement.
             downloadsAllowed = config.allowDownloads
+            // Les modèles vivent dans l'espace de travail choisi, comme pour l'application :
+            // sans cela, la commande les cherchait et les écrivait dans l'espace par défaut.
+            ModelCatalog.useModelsDirectory(config.workspace.modelsDirectory)
             ModelCatalog.setDownloadsAllowed(config.allowDownloads)
 
             // Ces commandes ne lisent pas la bibliothèque : elles n'ont pas à créer ni à
@@ -269,6 +284,7 @@ struct CLI {
         _ paths: [String], _ config: Configuration, _ store: LibraryStore, _ workspace: Workspace
     ) async throws {
         guard !paths.isEmpty else { throw CLIError.usage("specify at least one file") }
+        try requireLanguageSupport(modelId: config.asrModelId, language: config.language)
         // Contrôlé avant tout travail : un format binaire passé par le texte de la sortie
         // standard donnait une archive illisible, avec un code de succès.
         if config.format.isBinary, config.output == nil, !config.json {
@@ -870,12 +886,25 @@ struct CLI {
         }
     }
 
+    /// Un modèle qui ne connaît pas la langue imposée en ferait des mots d'une autre langue,
+    /// sans erreur : le modèle léger rendait ainsi de l'anglais phonétique pour du français.
+    static func requireLanguageSupport(modelId: String, language: String?) throws {
+        if case .unsupported = ModelCatalog.advice(forModel: modelId, language: language) {
+            throw CLIError.usage(
+                "\(modelId) does not transcribe the language \(language ?? ""): choose "
+                    + "another model with --model, or another language with --language")
+        }
+    }
+
     static func compare(_ arguments: [String], _ config: Configuration, _ store: LibraryStore)
         async throws
     {
         let id = try requireRecording(arguments, store)
         guard let other = config.compareWith else {
             throw CLIError.usage("specify the second model with --with")
+        }
+        for modelId in [config.asrModelId, other] {
+            try requireLanguageSupport(modelId: modelId, language: config.language)
         }
         let result = try await ModelComparison(store: store).compare(
             recordingId: id, modelIds: (config.asrModelId, other), language: config.language,

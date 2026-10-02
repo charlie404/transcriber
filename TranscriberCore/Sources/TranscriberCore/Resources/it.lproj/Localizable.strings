@@ -14,7 +14,8 @@
 "audio.unreadableTrack" = "Traccia audio illeggibile";
 
 /* Audio/FFmpegTool.swift */
-"audio.ffmpegMissing" = "FFmpeg è necessario per leggere %@ ma non è stato trovato.";
+"audio.ffmpegNotFound" = "FFmpeg è necessario per leggere «%1$@» e non è stato trovato. Di norma è incluso in Transcriber: reinstallare l’app lo ripristina. Viene usata anche una copia installata con Homebrew o MacPorts, se si trova in una di queste cartelle: %2$@.";
+"audio.toolExitCode" = "il decodificatore si è fermato con il codice %lld";
 
 /* Audio/MediaInspector.swift */
 "audio.trackChannels" = "%d can.";
@@ -40,11 +41,11 @@
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "Contenuto importato";
 "import.stream.exitCode" = "lo strumento di download si è interrotto con codice %lld";
-"import.stream.ffmpegMissing" = "Per estrarre la traccia audio serve FFmpeg, che non è stato trovato.";
 "import.stream.installationHint" = "Installa yt-dlp per importare da un URL. Transcriber può scaricarlo per te, oppure puoi installarlo tu con “brew install yt-dlp”.";
 "import.stream.noAudioFile" = "nessun file audio recuperato";
 "import.stream.outdated" = "yt-dlp %1$@ ha più di %2$lld giorni. I siti smettono regolarmente di funzionare con le versioni datate, ed è la causa più comune di questo errore.";
 "import.stream.unexpectedResponse" = "risposta imprevista dallo strumento di download";
+"import.stream.needsFFmpeg" = "Il sito non offre alcun formato audio che Transcriber sappia leggere senza FFmpeg, e FFmpeg non è stato trovato. Di norma è incluso in Transcriber: reinstallare l’app lo ripristina.";
 
 /* Automation/YtDlp.swift */
 "ytdlp.checksumMismatch" = "Il file scaricato non corrisponde al checksum pubblicato con questa versione. Non è stato installato nulla.";
@@ -52,6 +53,7 @@
 "ytdlp.downloadFailed" = "Il download di yt-dlp non è riuscito (HTTP %lld).";
 "ytdlp.missingChecksum" = "Non è stato possibile leggere il checksum pubblicato per questa versione di yt-dlp.";
 "ytdlp.unknownLatestRelease" = "Non è stato possibile stabilire quale sia la versione più recente di yt-dlp.";
+"ytdlp.badSignature" = "L’elenco dei checksum di questa versione di yt-dlp non è firmato con la chiave del progetto yt-dlp. Non è stato installato nulla.";
 
 /* Database/AppDatabase.swift */
 "database.error.volumeUnavailable" = "Il disco «%@» che contiene la tua libreria non è collegato.";
@@ -78,12 +80,22 @@
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentazione, impronte vocali e raggruppamento VBx. Il motore di diarizzazione predefinito.";
 "model.parakeet.details" = "25 lingue europee, incluso il francese. Punteggiatura, maiuscole e marche temporali per parola native. Quasi nessuna allucinazione sui silenzi.";
-"model.parakeet110m.details" = "Modello leggero: download rapido ed elaborazione più veloce, con una piccola perdita di precisione.";
 "model.parakeetV2.details" = "Versione solo inglese, più rapida sull’inglese puro.";
 "model.vad.details" = "Rilevamento del parlato: consente di ignorare i silenzi prima della trascrizione, per un’elaborazione più rapida.";
+"model.caveat.greekSigma" = "Greco: il modello non scrive mai il sigma finale (ς), quindi parole come «τους» diventano «του».";
+"model.languages.single" = "Trascrive solo: %@.";
+"model.languages.best" = "Più preciso in: %@.";
+"model.languages.weaker" = "Sensibilmente meno preciso in: %@.";
+"model.name.englishOnly" = "%@ (solo inglese)";
+"model.parakeet110m.details.v2" = "Solo inglese: qualsiasi altra lingua esce come parole dal suono inglese. Download più leggero ed elaborazione più rapida, meno preciso dei modelli 0.6B.";
+"model.legacyCopyDiffers" = "La copia di %@ trovata nella vecchia cartella di FluidAudio è diversa dalla versione usata da Transcriber. Scarica invece il modello.";
 
 /* Engines/ModelComparison.swift */
 "error.missingNormalizedAudio" = "l’audio normalizzato è assente, esegui prima un’elaborazione completa";
+
+/* Engines/ModelInstaller.swift */
+"model.checksumMismatch" = "Un file del modello scaricato non corrisponde al checksum previsto (%@). Non è stato installato nulla; riprova.";
+"model.downloadFailed" = "Il download del modello non è riuscito (HTTP %lld).";
 
 /* Engines/ParakeetEngine.swift */
 "model.parakeetJa.name" = "Parakeet TDT 0.6B (giapponese)";
@@ -99,14 +111,8 @@
 "export.note.noFolder" = "Scegli una cartella per l'esportazione automatica.";
 "export.note.folderMissing" = "La cartella di esportazione non è disponibile: %@";
 "network.setting.subscription" = "Impostazioni ▸ Analisi ▸ Servizio esterno";
-"network.trigger.models" = "Avvii il download di un modello in Impostazioni ▸ Modelli.";
-"network.trigger.downloader" = "Installi o aggiorni lo strumento di download yt-dlp dall’app.";
-"network.trigger.media" = "Importi un file multimediale tramite il suo URL; yt-dlp contatta quel sito.";
-"network.trigger.analysis" = "Generi un riassunto o un resoconto della riunione, oppure fai una domanda, con il servizio di analisi esterno attivo.";
-"network.setting.models" = "Impostazioni ▸ Privacy ▸ Consenti il download dei modelli";
 "network.setting.download" = "Impostazioni ▸ Automazione ▸ Consenti l’importazione da un URL";
 "network.setting.analysis" = "Impostazioni ▸ Analisi ▸ Servizio esterno";
-"network.trigger.subscription" = "Avvii un'analisi con uno strumento in abbonamento come fornitore; quello strumento, installato su questo Mac, invia la trascrizione al suo editore.";
 
 /* Export/EditorialExporter.swift */
 "export.speakerPrefix" = "%@: ";
@@ -248,10 +254,16 @@
 "speaker.defaultName" = "Interlocutore %d";
 
 /* Pipeline/FolderWatcher.swift */
-"pipeline.folderUnreadable" = "Cartella illeggibile: %@";
+"pipeline.watchedFolderMissing" = "La cartella monitorata non esiste più: %@. È stata spostata, rinominata o eliminata, oppure il suo disco non è collegato.";
+"pipeline.watchedFolderNotPermitted" = "Transcriber non ha il permesso di leggere la cartella monitorata %@. Consentilo in Impostazioni di Sistema ▸ Privacy e sicurezza ▸ File e cartelle.";
+"pipeline.watchedFolderUnreadable" = "Impossibile leggere la cartella monitorata %1$@: %2$@";
+"pipeline.watchedFolderInsideWorkspace" = "La cartella %@ si trova nello spazio di lavoro di Transcriber: i file che Transcriber vi scrive verrebbero importati all’infinito. Scegli una cartella esterna allo spazio di lavoro.";
 
 /* Pipeline/MediaImporter.swift */
 "import.unsupported" = "formato non supportato";
+"import.emptyFolder" = "nessun file audio o video supportato in questa cartella";
+"import.notFound" = "file non trovato: è stato spostato, rinominato o eliminato, oppure il suo disco non è collegato";
+"import.workspaceFolder" = "questa cartella appartiene allo spazio di lavoro di Transcriber, i cui file sono già nella libreria";
 
 /* Pipeline/TranscriptionPipeline.swift */
 "pipeline.normalizedAudioMissing" = "L’audio normalizzato è stato eliminato. Importa di nuovo il file.";
@@ -334,6 +346,19 @@
 /* Support/NetworkDisclosure.swift */
 "network.trigger.analysis.v2" = "Generi un riassunto o un resoconto della riunione, fai una domanda o usi Nomi dal contenuto (nomi degli interlocutori) con il servizio di analisi esterno attivo.";
 "network.trigger.subscription.v3" = "Avvii un’analisi con Claude Code o Codex CLI come fornitore scelto. Lo strumento, installato su questo Mac, invia la trascrizione all’azienda che lo sviluppa, con l’account connesso.";
+"network.destination.models" = "huggingface.co e i suoi server di download (*.hf.co)";
+"network.destination.downloader" = "github.com e i suoi server di download (release-assets.githubusercontent.com, objects.githubusercontent.com)";
+"network.destination.media" = "Il sito dell’URL che incolli, contattato da yt-dlp";
+"network.destination.subscription" = "L’azienda che sviluppa lo strumento scelto: Anthropic per Claude Code, OpenAI per Codex CLI";
+"network.destination.updates" = "charlie404.github.io (elenco delle versioni), poi github.com e i suoi server di download (l’aggiornamento vero e proprio)";
+"network.destination.analysis" = "api.anthropic.com, api.openai.com, un server Ollama locale (127.0.0.1:11434) o l’indirizzo che inserisci";
+"network.trigger.models.v2" = "Scarichi un modello: in Impostazioni ▸ Modelli, quando Transcriber propone i modelli di cui ha bisogno, oppure con «transcriber models install». Con Consenti il download dei modelli attivo (o con --allow-downloads dalla riga di comando), un modello mancante viene scaricato anche non appena una trascrizione ne ha bisogno.";
+"network.trigger.downloader.v2" = "Installi o aggiorni yt-dlp da Transcriber (Impostazioni ▸ Automazione o finestra Importa da un URL), oppure con «transcriber downloader install».";
+"network.trigger.media.v2" = "Importi un file multimediale dal suo URL.";
+"network.trigger.updates" = "Transcriber cerca una nuova versione quando scegli Cerca aggiornamenti, e regolarmente (una volta al giorno per impostazione predefinita) se hai accettato il controllo automatico quando te l’ha chiesto. Una nuova versione viene scaricata solo quando scegli di installarla, o automaticamente se l’hai consentito nella finestra di aggiornamento. La richiesta non contiene alcun identificativo, solo le versioni di Transcriber e di Sparkle.";
+"network.setting.models.v2" = "Impostazioni ▸ Privacy ▸ Consenti il download dei modelli disattiva i download che una trascrizione avvia da sé. Un download avviato da te resta sempre possibile.";
+"network.setting.downloader" = "Mai automatico: yt-dlp viene scaricato solo quando lo chiedi.";
+"network.setting.updates" = "Impostazioni ▸ Generali ▸ Aggiornamenti";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Impossibile leggere l’audio: %@";
@@ -346,6 +371,16 @@
 "error.notFound" = "Non trovato: %@";
 "error.streamImportFailed" = "Importazione dall'indirizzo non riuscita: %@";
 "error.unsupportedFile" = "Formato non supportato: %@";
+"error.fileMissing" = "File non trovato: «%@». È stato spostato, rinominato o eliminato, oppure si trova su un disco non collegato.";
+"error.unreadableMedia" = "Impossibile leggere «%@»: il file è danneggiato o incompleto, oppure non è un file audio o video.";
+"error.unreadableMediaDetail" = "Impossibile leggere «%1$@»: il file è danneggiato o incompleto, oppure non è un file audio o video (%2$@).";
+"error.modelNotInstalled" = "Il modello «%@» non è installato. Scaricalo in Impostazioni ▸ Modelli, oppure attiva Impostazioni ▸ Privacy ▸ Consenti il download dei modelli.";
+"error.unknownModel" = "Modello sconosciuto: «%1$@». Modelli disponibili: %2$@.";
 
 /* Support/Workspace.swift */
 "error.libraryAlreadyExists" = "esiste già una libreria in questa posizione";
+"workspace.moveInsideItself" = "scegli una cartella esterna allo spazio di lavoro attuale: non può essere spostato dentro sé stesso";
+"workspace.moveDuringRecording" = "è in corso una registrazione; interrompila prima di spostare lo spazio di lavoro";
+"workspace.moveDuringProcessing" = "è in corso una trascrizione; attendi che finisca, o annullala, prima di spostare lo spazio di lavoro";
+"workspace.copyCheckFailed" = "la copia della libreria non ha superato il controllo di integrità";
+"workspace.copyIncomplete" = "la copia di «%@» è incompleta";

@@ -90,14 +90,9 @@ public struct StreamImporter: Sendable {
         // yt-dlp confie l'extraction de la piste audio à FFmpeg, qu'il cherche dans le chemin
         // d'exécution. L'application lance ses processus dans un environnement dépouillé :
         // sans cette indication explicite, le média est intégralement téléchargé, puis perdu
-        // sur un « ffprobe and ffmpeg not found » survenant après coup.
-        guard let ffmpeg = FFmpegTool.executableURL else {
-            throw TranscriberError.streamImportFailed(
-                NSLocalizedString(
-                    "import.stream.ffmpegMissing", bundle: .module,
-                    value: "FFmpeg is required to extract the audio track but was not found.",
-                    comment: ""))
-        }
+        // sur un « ffprobe and ffmpeg not found » survenant après coup. Sans FFmpeg, on
+        // demande un flux qu'AVFoundation lit tel quel plutôt que d'échouer d'emblée.
+        let ffmpeg = FFmpegTool.executableURL
 
         onProgress?(Progress(stage: .preparing))
 
@@ -114,13 +109,13 @@ public struct StreamImporter: Sendable {
             tool.url,
             arguments: Self.downloadArguments(
                 address: address, template: template,
-                ffmpegDirectory: ffmpeg.deletingLastPathComponent()),
+                ffmpegDirectory: ffmpeg?.deletingLastPathComponent()),
             onOutputLine: { line in
                 if let progress = Self.progress(fromLine: line) { onProgress?(progress) }
             })
 
         guard result.succeeded else {
-            throw failure(result, tool: tool)
+            throw failure(result, tool: tool, ffmpegAvailable: ffmpeg != nil)
         }
 
         let files = try FileManager.default.contentsOfDirectory(
@@ -172,22 +167,52 @@ public struct StreamImporter: Sendable {
         return free
     }
 
+    /// Formats demandés quand FFmpeg manque : un flux audio AAC, ou à défaut une vidéo MP4,
+    /// qu'AVFoundation décode sans conversion préalable.
+    ///
+    /// Aucun repli sur « best » : il acceptait n'importe quel conteneur (WebM, MKV), téléchargé
+    /// en entier puis refusé à l'import faute de FFmpeg. Sans format lisible, le téléchargeur
+    /// renonce avant tout téléchargement, et l'échec nomme FFmpeg.
+    static let formatsReadableWithoutFFmpeg =
+        "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/best[ext=mp4]"
+
+    /// Explication ajoutée quand le téléchargeur n'a trouvé aucun des formats demandés faute
+    /// de FFmpeg : sa propre réponse, « Requested format is not available », ne dit pas ce qui
+    /// manque.
+    static func missingFFmpegExplanation(for lines: [String], ffmpegAvailable: Bool) -> String? {
+        guard !ffmpegAvailable,
+            lines.contains(where: {
+                $0.localizedCaseInsensitiveContains("Requested format is not available")
+            })
+        else { return nil }
+        return NSLocalizedString(
+            "import.stream.needsFFmpeg", bundle: .module,
+            value:
+                "The site offers no audio format that Transcriber can read without FFmpeg, and FFmpeg was not found. FFmpeg normally ships inside Transcriber: reinstalling the app restores it.",
+            comment: "Import from a web address failed because FFmpeg is missing.")
+    }
+
     /// Arguments du téléchargement.
     ///
     /// Aucune option ne réduit la verbosité : les avertissements sont la seule voie par
     /// laquelle le téléchargeur annonce sa propre péremption, et les taire ne laissait de
     /// ses échecs que le symptôme.
-    static func downloadArguments(address: String, template: String, ffmpegDirectory: URL)
+    static func downloadArguments(address: String, template: String, ffmpegDirectory: URL?)
         -> [String]
     {
-        [
-            "--no-playlist", "-x", "--audio-format", "m4a",
-            // Une progression réécrite en place ne franchit pas un tube : sans cette option,
-            // l'avancement n'arriverait qu'à la fin, quand il ne sert plus.
-            "--newline",
-            "--ffmpeg-location", ffmpegDirectory.path,
-            "-o", template, address,
-        ]
+        var arguments = ["--no-playlist"]
+        if let ffmpegDirectory {
+            arguments += [
+                "-x", "--audio-format", "m4a", "--ffmpeg-location", ffmpegDirectory.path,
+            ]
+        } else {
+            // Sans FFmpeg, `-x` échouerait après le téléchargement complet du média.
+            arguments += ["-f", formatsReadableWithoutFFmpeg]
+        }
+        // Une progression réécrite en place ne franchit pas un tube : sans cette option,
+        // l'avancement n'arriverait qu'à la fin, quand il ne sert plus.
+        arguments += ["--newline", "-o", template, address]
+        return arguments
     }
 
     /// Nom libre voisin, pour un média homonyme mais différent.
@@ -228,8 +253,17 @@ public struct StreamImporter: Sendable {
     /// Les lignes d'erreur sont gardées telles quelles, mais l'âge du binaire est ajouté en
     /// tête quand il dépasse le seuil : un refus du site (« HTTP Error 403 ») désigne le
     /// réseau alors que la cause habituelle est un téléchargeur que le site a dépassé.
-    private func failure(_ result: ProcessRunner.Result, tool: YtDlp.Installation) -> Error {
+    private func failure(
+        _ result: ProcessRunner.Result, tool: YtDlp.Installation, ffmpegAvailable: Bool = true
+    ) -> Error {
         var reasons: [String] = []
+        let reported = Self.significantLines(
+            standardError: result.standardError, standardOutput: result.standardOutput)
+        if let explanation = Self.missingFFmpegExplanation(
+            for: reported, ffmpegAvailable: ffmpegAvailable)
+        {
+            reasons.append(explanation)
+        }
         if tool.isStale(), let version = tool.version {
             reasons.append(
                 String(
@@ -239,8 +273,6 @@ public struct StreamImporter: Sendable {
                             "yt-dlp %1$@ is more than %2$lld days old. Sites regularly stop working with older versions, which is the most common cause of this failure.",
                         comment: ""), version, Int64(YtDlp.staleAfterDays)))
         }
-        let reported = Self.significantLines(
-            standardError: result.standardError, standardOutput: result.standardOutput)
         reasons.append(contentsOf: reported)
         if reasons.isEmpty {
             reasons.append(

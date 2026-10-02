@@ -191,21 +191,84 @@ public enum YtDlp {
         case finishing
     }
 
-    /// Télécharge le binaire autonome et le pose dans l'espace de travail.
+    /// Issue d'une installation ou d'une recherche de mise à jour.
+    public enum InstallOutcome: Sendable, Hashable {
+        /// Une version a été téléchargée, vérifiée et posée.
+        case installed(Installation)
+        /// L'exemplaire géré est déjà à la dernière version publiée : rien n'a été téléchargé.
+        case alreadyUpToDate(Installation)
+
+        public var installation: Installation {
+            switch self {
+            case .installed(let installation), .alreadyUpToDate(let installation):
+                return installation
+            }
+        }
+    }
+
+    /// Accès au réseau de l'installation, remplacé dans les tests.
+    struct Transport: Sendable {
+        var latestVersion: @Sendable () async throws -> String
+        var data: @Sendable (URL) async throws -> Data
+        var download: @Sendable (URL, @escaping @Sendable (Double) -> Void) async throws -> URL
+        /// Vérifie la signature de la liste d'empreintes (document, signature).
+        var verifySignature: @Sendable (Data, Data) throws -> Void
+
+        static let live = Transport(
+            latestVersion: { try await YtDlp.latestPublishedVersion() },
+            data: { url in try await YtDlp.fetchData(url) },
+            download: { url, progress in try await YtDlp.download(url, onProgress: progress) },
+            verifySignature: { document, signature in
+                try YtDlpSignature.verify(document: document, signature: signature)
+            })
+    }
+
+    /// Télécharge le binaire autonome et le pose dans l'espace de travail, sauf s'il y est
+    /// déjà à la dernière version.
     ///
-    /// L'empreinte publiée avec la version est vérifiée avant d'écrire quoi que ce soit :
-    /// l'application installe un exécutable qu'elle lance ensuite elle-même, un fichier
-    /// tronqué ou substitué ne doit pas atteindre le disque.
+    /// L'empreinte publiée avec la version est vérifiée avant d'écrire quoi que ce soit, et
+    /// la liste d'empreintes elle-même doit porter la signature du projet : l'application
+    /// installe un exécutable qu'elle lance ensuite elle-même, un fichier tronqué ou
+    /// substitué ne doit pas atteindre le disque.
     @discardableResult
     public static func install(
         into toolsDirectory: URL,
         onStage: (@Sendable (InstallStage) -> Void)? = nil
     ) async throws -> Installation {
+        try await update(into: toolsDirectory, onStage: onStage).installation
+    }
+
+    /// Cherche la dernière version publiée et ne la télécharge que si l'exemplaire géré est
+    /// absent, muet, ou d'une autre version.
+    ///
+    /// « Rechercher une mise à jour » retéléchargeait les quelque 37 Mo du binaire à chaque
+    /// clic, y compris sur une connexion mesurée, sans jamais dire qu'il était déjà à jour.
+    public static func update(
+        into toolsDirectory: URL,
+        onStage: (@Sendable (InstallStage) -> Void)? = nil
+    ) async throws -> InstallOutcome {
+        try await update(into: toolsDirectory, onStage: onStage, transport: .live)
+    }
+
+    static func update(
+        into toolsDirectory: URL,
+        onStage: (@Sendable (InstallStage) -> Void)?,
+        transport: Transport
+    ) async throws -> InstallOutcome {
         onStage?(.findingRelease)
-        let version = try await latestPublishedVersion()
+        let version = try await transport.latestVersion()
+
+        let current = managedExecutable(in: toolsDirectory)
+        if FileManager.default.isExecutableFile(atPath: current.path),
+            let installedVersion = await self.version(of: current), installedVersion == version
+        {
+            return .alreadyUpToDate(
+                Installation(url: current, origin: .managed, version: installedVersion))
+        }
 
         guard let binaryURL = downloadURL(version: version, asset: assetName),
-            let sumsURL = downloadURL(version: version, asset: "SHA2-256SUMS")
+            let sumsURL = downloadURL(version: version, asset: "SHA2-256SUMS"),
+            let signatureURL = downloadURL(version: version, asset: "SHA2-256SUMS.sig")
         else {
             throw TranscriberError.invalidOperation(
                 NSLocalizedString(
@@ -217,7 +280,18 @@ public enum YtDlp {
         // L'empreinte est prise sur la version exacte téléchargée, jamais sur « latest » :
         // une publication survenant entre les deux requêtes ferait sinon comparer un binaire
         // à l'empreinte d'un autre, et l'installation échouerait sans raison lisible.
-        let (sumsData, _) = try await URLSession.shared.data(from: sumsURL)
+        let sumsData = try await transport.data(sumsURL)
+        let signatureData = try await transport.data(signatureURL)
+        do {
+            try transport.verifySignature(sumsData, signatureData)
+        } catch {
+            throw TranscriberError.invalidOperation(
+                NSLocalizedString(
+                    "ytdlp.badSignature", bundle: .module,
+                    value:
+                        "The checksum list of this yt-dlp release is not signed by the yt-dlp project key. Nothing was installed.",
+                    comment: "Error when the OpenPGP signature of the yt-dlp release does not verify."))
+        }
         guard
             let expected = checksum(
                 forAsset: assetName, in: String(decoding: sumsData, as: UTF8.self))
@@ -229,7 +303,7 @@ public enum YtDlp {
                     comment: ""))
         }
 
-        let temporary = try await download(binaryURL) { fraction in
+        let temporary = try await transport.download(binaryURL) { fraction in
             onStage?(.downloading(fraction: fraction))
         }
         defer { try? FileManager.default.removeItem(at: temporary) }
@@ -267,7 +341,22 @@ public enum YtDlp {
                     "ytdlp.doesNotRun", bundle: .module,
                     value: "The downloaded yt-dlp does not run on this Mac.", comment: ""))
         }
-        return Installation(url: destination, origin: .managed, version: installed)
+        return .installed(Installation(url: destination, origin: .managed, version: installed))
+    }
+
+    /// Lit un petit fichier de la publication en exigeant une réponse 200 : une page d'erreur
+    /// prise pour une liste d'empreintes ferait échouer la vérification sans dire pourquoi.
+    static func fetchData(_ url: URL) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw TranscriberError.invalidOperation(
+                String(
+                    format: NSLocalizedString(
+                        "ytdlp.downloadFailed", bundle: .module,
+                        value: "Downloading yt-dlp failed (HTTP %lld).", comment: ""),
+                    Int64(http.statusCode)))
+        }
+        return data
     }
 
     /// Retire le binaire géré. Sans effet sur une installation faite par l'utilisateur.

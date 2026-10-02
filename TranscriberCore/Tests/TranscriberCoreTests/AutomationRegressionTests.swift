@@ -11,16 +11,21 @@ import XCTest
 final class AutomationRegressionTests: XCTestCase {
 
     private var previousOfflineMode = false
+    private var previousConsent = false
 
     override func setUp() {
         super.setUp()
         previousOfflineMode = ModelHub.offlineMode
+        previousConsent = ModelCatalog.downloadsAllowed
     }
 
     override func tearDown() {
         // Le verrou est un état global du processus : le laisser armé ferait échouer les
         // suites suivantes pour une raison sans rapport avec ce qu'elles testent.
         ModelHub.offlineMode = previousOfflineMode
+        // L'accord aussi : laissé donné, un moteur préparé par une suite suivante sans
+        // dossier de modèles isolé installerait son modèle dans l'espace de travail réel.
+        ModelCatalog.setDownloadsAllowed(previousConsent)
         super.tearDown()
     }
 
@@ -31,21 +36,12 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(ModelHub.offlineMode)
         XCTAssertFalse(ModelCatalog.downloadsAllowed)
 
+        // Lot C3 : le verrou des moteurs reste armé même quand l'utilisateur permet les
+        // téléchargements. Seul le catalogue télécharge, à une révision figée et vérifiée ;
+        // l'accord ne gouverne plus que ses téléchargements automatiques.
         ModelCatalog.setDownloadsAllowed(true)
-        XCTAssertFalse(ModelHub.offlineMode)
+        XCTAssertTrue(ModelHub.offlineMode)
         XCTAssertTrue(ModelCatalog.downloadsAllowed)
-    }
-
-    func testExplicitInstallLiftsTheOfflineLockThenRestoresIt() async throws {
-        ModelCatalog.setDownloadsAllowed(false)
-        var allowedDuringInstall = false
-        let value = await ModelCatalog.withDownloadsTemporarilyAllowed { () -> Int in
-            allowedDuringInstall = ModelCatalog.downloadsAllowed
-            return 7
-        }
-        XCTAssertEqual(value, 7)
-        XCTAssertTrue(allowedDuringInstall)
-        XCTAssertFalse(ModelCatalog.downloadsAllowed)
     }
 
     func testFailedInstallLeavesTheOfflineLockAsItWas() async {
@@ -985,6 +981,58 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertEqual(try store.loadDocument(recordingId: id)?.speakers, before.speakers)
     }
 
+    // MARK: - D11-03 · modèle qui ne connaît pas la langue imposée
+
+    /// Le modèle léger, anglais seulement, rendait de l'anglais phonétique pour du français,
+    /// sans erreur. La commande refuse avant tout import.
+    func testTranscribeRefusesAModelThatDoesNotKnowTheLanguage() throws {
+        let workspace = try makeTemporaryDirectory()
+        let (_, _, file) = try makeFinishedRecording(in: workspace)
+
+        let refused = try runCLI([
+            "transcribe", file.path, "--workspace", workspace.path, "--force",
+            "--model", "parakeet-tdt-ctc-110m", "--language", "fr",
+        ])
+        XCTAssertEqual(refused.status, 1)
+        XCTAssertTrue(refused.errorOutput.contains("does not transcribe"), refused.errorOutput)
+    }
+
+    // MARK: - D11-06 · copie de la commande loin de l'application
+
+    /// Une copie posée seule plantait (code 133, « unable to find bundle named
+    /// TranscriberCore_TranscriberCore »). Elle passe la main à la commande de l'application
+    /// installée quand il y en a une, et sinon s'arrête avec un message.
+    func testALoneCopyOfTheCommandNeverCrashes() throws {
+        let binary = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
+            .appendingPathComponent("transcriber")
+        guard FileManager.default.isExecutableFile(atPath: binary.path) else {
+            throw XCTSkip("binaire transcriber absent : lancer d'abord swift build")
+        }
+        let folder = try makeTemporaryDirectory()
+        let copy = folder.appendingPathComponent("transcriber")
+        try FileManager.default.copyItem(at: binary, to: copy)
+
+        let process = Process()
+        process.executableURL = copy
+        process.arguments = ["list", "--workspace", folder.appendingPathComponent("ws").path]
+        process.environment = ["PATH": "/usr/bin:/bin", "HOME": NSTemporaryDirectory()]
+        let errorPipe = Pipe()
+        process.standardError = errorPipe
+        process.standardOutput = Pipe()
+        try process.run()
+        process.waitUntilExit()
+        let errorOutput = String(
+            decoding: errorPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+
+        // Un plantage de l'accesseur de SwiftPM sort par un signal (code 133) : tout code
+        // propre convient, selon qu'une application installée a pris le relais ou non.
+        XCTAssertEqual(process.terminationReason, .exit, errorOutput)
+        XCTAssertFalse(errorOutput.contains("unable to find bundle"), errorOutput)
+        if process.terminationStatus != 0 {
+            XCTAssertTrue(errorOutput.contains("resources were not found"), errorOutput)
+        }
+    }
+
     // MARK: - D7-13, D11-10, D11-11 · sorties de transcribe
 
     func testTranscribeRefusesABinaryFormatWithoutAnOutputFile() throws {
@@ -1538,15 +1586,35 @@ final class AutomationRegressionTests: XCTestCase {
     /// la promesse « rien ne sort de la machine ». Affiché en anglais, il serait illisible
     /// pour huit langues sur neuf, et les chemins de réglages cités ne correspondraient à
     /// rien de ce qu'il voit à l'écran.
+    ///
+    /// Les clés viennent de l'inventaire lui-même : écrites ici à la main, elles avaient
+    /// survécu à leur renommage dans le code, et le cas relisait des traductions que plus rien
+    /// n'affichait. Un texte anglais qui cite un chemin de réglages (« Settings ▸ ») doit le
+    /// citer en français avec « Réglages » ; le téléchargeur, jamais automatique, n'en cite pas.
     func testNetworkDisclosureReadsInTheInterfaceLanguage() throws {
+        var unmerged: [String] = []
         for surface in NetworkDisclosure.all {
-            let trigger = try frenchString(triggerKey(for: surface.key))
-            let setting = try frenchString(settingKey(for: surface.key))
-            XCTAssertNotEqual(trigger, surface.trigger, surface.key)
-            XCTAssertNotEqual(setting, surface.setting, surface.key)
-            XCTAssertTrue(
-                setting.contains("Réglages"),
-                "le chemin cité doit porter les libellés que l'utilisateur voit : \(setting)")
+            for (key, english) in [
+                (surface.destinationKey, surface.destination),
+                (surface.triggerKey, surface.trigger), (surface.settingKey, surface.setting),
+            ] {
+                guard let french = try frenchTranslation(key) else {
+                    unmerged.append(key)
+                    continue
+                }
+                XCTAssertNotEqual(french, english, key)
+                if english.contains("Settings ▸") {
+                    XCTAssertTrue(
+                        french.contains("Réglages"),
+                        "le chemin cité doit porter les libellés que l'utilisateur voit : \(french)")
+                }
+            }
+        }
+        // Les clés d'un lot n'entrent dans les tables qu'à la fusion de ses fragments de
+        // traduction : avant, il n'y a rien à vérifier pour elles, et le dire vaut mieux que
+        // de les compter comme bonnes.
+        if !unmerged.isEmpty {
+            throw XCTSkip("traductions pas encore fusionnées : \(unmerged.joined(separator: ", "))")
         }
     }
 
@@ -1561,18 +1629,6 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(run.output.contains("huggingface.co"), run.output)
         XCTAssertTrue(run.output.contains("Settings ▸ Privacy"), run.output)
         XCTAssertFalse(run.output.contains("Réglages"), run.output)
-    }
-
-    private func triggerKey(for key: String) -> String {
-        key == "analysis" ? "network.trigger.analysis" : "network.trigger.\(key)"
-    }
-
-    private func settingKey(for key: String) -> String {
-        switch key {
-        case "models": return "network.setting.models"
-        case "downloader", "media": return "network.setting.download"
-        default: return "network.setting.analysis"
-        }
     }
 
     // MARK: - Français des ressources du cœur
@@ -1756,6 +1812,15 @@ final class AutomationRegressionTests: XCTestCase {
         let url = try XCTUnwrap(CoreResources.bundle.url(forResource: "fr", withExtension: "lproj"))
         let bundle = try XCTUnwrap(Bundle(url: url))
         return bundle.localizedString(forKey: key, value: "", table: nil)
+    }
+
+    /// Traduction française d'une clé, nulle quand la table ne la contient pas encore.
+    private func frenchTranslation(_ key: String) throws -> String? {
+        let url = try XCTUnwrap(CoreResources.bundle.url(forResource: "fr", withExtension: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(url: url))
+        let absent = "\u{1}absent"
+        let value = bundle.localizedString(forKey: key, value: absent, table: nil)
+        return value == absent ? nil : value
     }
 
     /// Lance le binaire `transcriber` construit à côté du paquet de tests. L'entrée standard

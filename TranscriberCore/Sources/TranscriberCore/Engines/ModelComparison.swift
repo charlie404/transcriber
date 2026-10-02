@@ -51,6 +51,14 @@ public struct ModelComparison: Sendable {
         }
         let audioURL = URL(fileURLWithPath: path)
 
+        // Lot C3 : les deux modèles sont vérifiés avant tout travail. Un identifiant inconnu
+        // retombait en silence sur la v3, et un modèle manquant n'échouait qu'après la
+        // transcription complète par le premier.
+        let descriptors = try [modelIds.0, modelIds.1].map {
+            try ModelCatalog.transcriptionDescriptor(id: $0)
+        }
+        try await ModelCatalog.ensureInstalled(descriptors)
+
         let first = try await run(
             modelId: modelIds.0, audioURL: audioURL, language: language ?? recording.language,
             computeUnits: computeUnits,

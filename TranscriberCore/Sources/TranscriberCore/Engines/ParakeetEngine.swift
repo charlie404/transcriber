@@ -55,6 +55,10 @@ public actor ParakeetEngine: TranscriptionEngine {
     public func prepare() async throws {
         guard manager == nil else { return }
         do {
+            // Lot C3 : sans dossier imposé, le modèle est lu là où le catalogue le range,
+            // résolu au chargement, et installé s'il manque quand l'utilisateur l'a permis.
+            let directory = try await ModelCatalog.transcriptionModelDirectory(
+                forModel: identifier, explicitDirectory: modelsDirectory)
             var configuration: MLModelConfiguration?
             if let computeUnits {
                 let custom = AsrModels.defaultConfiguration()
@@ -62,10 +66,12 @@ public actor ParakeetEngine: TranscriptionEngine {
                 configuration = custom
             }
             let models = try await AsrModels.downloadAndLoad(
-                to: modelsDirectory, configuration: configuration, version: version)
+                to: directory, configuration: configuration, version: version)
             manager = AsrManager(config: .default, models: models)
         } catch {
-            throw TranscriberError.modelUnavailable("\(displayName): \(error.localizedDescription)")
+            // Lot C3 : un modèle absent se dit par son nom, avec le remède, et non par le
+            // message technique de FluidAudio.
+            throw ModelCatalog.engineLoadError(error, modelId: identifier, displayName: displayName)
         }
     }
 

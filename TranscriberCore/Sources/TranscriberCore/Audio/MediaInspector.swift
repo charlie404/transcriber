@@ -56,56 +56,80 @@ public enum MediaInspector {
         guard let kind = MediaFormats.kind(for: url) else {
             throw TranscriberError.unsupportedFile(url)
         }
+        // Un fichier déplacé ou un disque débranché passait par AVFoundation puis par
+        // ffprobe, et l'échec accusait FFmpeg ou se résumait à « code 1 ».
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw TranscriberError.fileMissing(url)
+        }
         let ext = url.pathExtension.lowercased()
 
-        if MediaFormats.requiresFFmpeg.contains(ext) {
-            let probe = try await FFmpegTool.probe(url)
-            guard !probe.audioTracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
-            return MediaInfo(
-                url: url, duration: probe.duration, kind: kind, fileFormat: ext,
-                audioTracks: probe.audioTracks, needsFFmpeg: true,
-                creationDate: probe.creationDate)
+        let ffmpegOnly = MediaFormats.requiresFFmpeg.subtracting(
+            MediaFormats.readableByAVFoundationOnRecentSystems)
+        if ffmpegOnly.contains(ext) {
+            return try await inspectWithFFmpeg(url, kind: kind, fileFormat: ext)
         }
 
-        let asset = AVURLAsset(url: url)
         do {
-            let duration = try await asset.load(.duration)
-            let tracks = try await asset.loadTracks(withMediaType: .audio)
-            guard !tracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
-
-            var infos: [AudioTrackInfo] = []
-            for (index, track) in tracks.enumerated() {
-                let descriptions = try await track.load(.formatDescriptions)
-                var channels = 1
-                var rate: Double = 44100
-                if let desc = descriptions.first,
-                    let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee
-                {
-                    channels = Int(asbd.mChannelsPerFrame)
-                    rate = asbd.mSampleRate
-                }
-                let language = try? await track.load(.languageCode)
-                infos.append(
-                    AudioTrackInfo(
-                        id: index, trackID: track.trackID, languageCode: language,
-                        channelCount: channels, sampleRate: rate, title: nil))
-            }
-            // `creationDate` d'AVFoundation couvre MP4, MOV et M4A : c'est la date écrite
-            // par l'appareil, pas celle du fichier, qu'une copie remettrait à zéro.
-            let created = try? await asset.load(.creationDate)?.load(.dateValue)
-            return MediaInfo(
-                url: url, duration: CMTimeGetSeconds(duration), kind: kind, fileFormat: ext,
-                audioTracks: infos, needsFFmpeg: false, creationDate: created ?? nil)
+            return try await inspectWithAVFoundation(url, kind: kind, fileFormat: ext)
         } catch let error as TranscriberError {
             throw error
         } catch {
-            // AVFoundation a refusé le conteneur : on tente FFmpeg.
-            let probe = try await FFmpegTool.probe(url)
-            guard !probe.audioTracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
-            return MediaInfo(
-                url: url, duration: probe.duration, kind: kind, fileFormat: ext,
-                audioTracks: probe.audioTracks, needsFFmpeg: true,
-                creationDate: probe.creationDate)
+            // AVFoundation a refusé le conteneur : FFmpeg le lit peut-être. Sans FFmpeg, on
+            // ne le nomme que pour un format qui en dépend. Pour un MP4 ou un WAV, c'est le
+            // fichier qui est en cause, et réclamer FFmpeg faisait installer un outil inutile.
+            guard FFmpegTool.isAvailable else {
+                if MediaFormats.requiresFFmpeg.contains(ext)
+                    || MediaFormats.oftenNeedFFmpeg.contains(ext)
+                {
+                    throw TranscriberError.ffmpegMissing(url)
+                }
+                throw TranscriberError.unreadableMedia(url, detail: nil)
+            }
+            return try await inspectWithFFmpeg(url, kind: kind, fileFormat: ext)
         }
+    }
+
+    private static func inspectWithFFmpeg(_ url: URL, kind: MediaKind, fileFormat: String)
+        async throws -> MediaInfo
+    {
+        let probe = try await FFmpegTool.probe(url)
+        guard !probe.audioTracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
+        return MediaInfo(
+            url: url, duration: probe.duration, kind: kind, fileFormat: fileFormat,
+            audioTracks: probe.audioTracks, needsFFmpeg: true,
+            creationDate: probe.creationDate)
+    }
+
+    private static func inspectWithAVFoundation(_ url: URL, kind: MediaKind, fileFormat: String)
+        async throws -> MediaInfo
+    {
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        guard !tracks.isEmpty else { throw TranscriberError.noAudioTrack(url) }
+
+        var infos: [AudioTrackInfo] = []
+        for (index, track) in tracks.enumerated() {
+            let descriptions = try await track.load(.formatDescriptions)
+            var channels = 1
+            var rate: Double = 44100
+            if let desc = descriptions.first,
+                let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee
+            {
+                channels = Int(asbd.mChannelsPerFrame)
+                rate = asbd.mSampleRate
+            }
+            let language = try? await track.load(.languageCode)
+            infos.append(
+                AudioTrackInfo(
+                    id: index, trackID: track.trackID, languageCode: language,
+                    channelCount: channels, sampleRate: rate, title: nil))
+        }
+        // `creationDate` d'AVFoundation couvre MP4, MOV et M4A : c'est la date écrite
+        // par l'appareil, pas celle du fichier, qu'une copie remettrait à zéro.
+        let created = try? await asset.load(.creationDate)?.load(.dateValue)
+        return MediaInfo(
+            url: url, duration: CMTimeGetSeconds(duration), kind: kind, fileFormat: fileFormat,
+            audioTracks: infos, needsFFmpeg: false, creationDate: created ?? nil)
     }
 }

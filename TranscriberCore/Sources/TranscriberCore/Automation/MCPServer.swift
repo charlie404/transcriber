@@ -573,6 +573,14 @@ public struct MCPServer: Sendable {
         case .notFound(let what): return "Not found: \(what)"
         case .invalidOperation(let detail): return "Operation not possible: \(detail)"
         case .streamImportFailed(let detail): return "Import from the address failed: \(detail)"
+        // Lot C3 : cas ajoutés à TranscriberError, rendus ici en anglais comme les autres.
+        case .fileMissing(let url): return "File not found: \(url.lastPathComponent)"
+        case .unreadableMedia(let url, let detail):
+            return "Cannot read \(url.lastPathComponent)" + (detail.map { ": \($0)" } ?? "")
+        case .ffmpegMissing(let url):
+            return "FFmpeg is needed to read \(url.lastPathComponent) and was not found"
+        case .modelNotInstalled(_, let id): return "Model not installed: \(id)"
+        case .unknownModel(let id): return "Unknown model: \(id)"
         }
     }
 

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Appel du binaire FFmpeg embarqué, utilisé uniquement pour les conteneurs qu'AVFoundation
-/// ne sait pas ouvrir (MKV, WebM, AVI, WMV, FLV, OGG/Opus…). Aucune requête réseau (C1).
+/// Appel des binaires FFmpeg (`ffmpeg`, `ffprobe`), utilisés pour les conteneurs
+/// qu'AVFoundation ne sait pas ouvrir (MKV, WebM, AVI, WMV, FLV…). Aucune requête réseau (C1).
 public enum FFmpegTool {
 
     public struct ProbeResult: Sendable {
@@ -17,47 +17,96 @@ public enum FFmpegTool {
         }
     }
 
-    /// Binaire livré dans le bundle, sinon celui du système (utile en développement).
-    public static var executableURL: URL? {
-        if let bundled = Bundle.main.url(forAuxiliaryExecutable: "ffmpeg") {
-            return bundled
-        }
-        if let resource = Bundle.main.url(forResource: "ffmpeg", withExtension: nil, subdirectory: "bin") {
-            return resource
-        }
-        for candidate in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"] {
-            if FileManager.default.isExecutableFile(atPath: candidate) {
-                return URL(fileURLWithPath: candidate)
+    // MARK: - Emplacement
+
+    /// Dossiers du système, après le bundle : Homebrew sur puce Apple, Homebrew sur Intel,
+    /// MacPorts. `/usr/bin` n'en fait pas partie, macOS n'y livre aucun FFmpeg.
+    public static let systemDirectories = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+
+    /// Sous-dossiers d'une application où l'outil peut être embarqué : `Resources/bin`, où la
+    /// distribution le dépose, puis `MacOS`, l'emplacement des exécutables auxiliaires.
+    static let bundledSubdirectories = ["Contents/Resources/bin", "Contents/MacOS"]
+
+    /// Recherche commune aux deux outils.
+    ///
+    /// Les deux suivaient des listes différentes : `ffprobe` n'était pas cherché dans
+    /// `Resources/bin`, là où la distribution le dépose, et un FFmpeg livré avec
+    /// l'application aurait laissé les MKV à une durée nulle et une piste unique.
+    static func locate(
+        _ tool: String,
+        applications: [@Sendable () -> URL?] = CoreResources.candidateApplications(),
+        systemDirectories: [String] = systemDirectories
+    ) -> URL? {
+        for application in applications {
+            guard let root = application() else { continue }
+            for subdirectory in bundledSubdirectories {
+                let candidate = root.appendingPathComponent(subdirectory)
+                    .appendingPathComponent(tool, isDirectory: false)
+                if FileManager.default.isExecutableFile(atPath: candidate.path) { return candidate }
             }
+        }
+        for directory in systemDirectories {
+            let candidate = URL(fileURLWithPath: directory).appendingPathComponent(tool)
+            if FileManager.default.isExecutableFile(atPath: candidate.path) { return candidate }
         }
         return nil
     }
 
-    public static var probeExecutableURL: URL? {
-        if let bundled = Bundle.main.url(forAuxiliaryExecutable: "ffprobe") { return bundled }
-        for candidate in ["/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe", "/usr/bin/ffprobe"] {
-            if FileManager.default.isExecutableFile(atPath: candidate) {
-                return URL(fileURLWithPath: candidate)
-            }
-        }
-        return nil
-    }
+    /// Binaire livré dans l'application, sinon celui du système.
+    public static var executableURL: URL? { locate("ffmpeg") }
+
+    public static var probeExecutableURL: URL? { locate("ffprobe") }
 
     public static var isAvailable: Bool { executableURL != nil }
 
+    /// État de FFmpeg, pour l'afficher avant qu'un import n'échoue.
+    public struct Installation: Sendable, Hashable {
+        public let ffmpeg: URL?
+        public let ffprobe: URL?
+
+        /// Vrai quand `ffmpeg` vient d'une application et non d'un gestionnaire de paquets.
+        public var isBundled: Bool {
+            guard let path = ffmpeg?.path else { return false }
+            return path.contains(".app/Contents/")
+        }
+    }
+
+    public static var installation: Installation {
+        Installation(ffmpeg: executableURL, ffprobe: probeExecutableURL)
+    }
+
+    /// Message d'absence : il dit ce qui manque, pourquoi c'est anormal pour une application
+    /// livrée avec FFmpeg, et où une copie installée à part est aussi cherchée.
+    ///
+    /// L'ancien message se contentait de « FFmpeg est requis » : l'utilisateur ne savait ni
+    /// quoi installer ni où le poser, et un FFmpeg de MacPorts restait invisible.
+    static func missingMessage(for file: URL) -> String {
+        String(
+            format: NSLocalizedString(
+                "audio.ffmpegNotFound", bundle: .module,
+                value:
+                    "FFmpeg is needed to read “%1$@” and was not found. It normally ships inside Transcriber, and reinstalling the app restores it. A copy installed with Homebrew or MacPorts is also used when it is in one of these folders: %2$@.",
+                comment:
+                    "Error shown when FFmpeg cannot be found. %1$@: file name. %2$@: list of folders, such as /opt/homebrew/bin, /usr/local/bin, /opt/local/bin."
+            ),
+            file.lastPathComponent, systemDirectories.joined(separator: ", "))
+    }
+
     // MARK: - Sondage
+
+    /// Arguments de `ffprobe`. Le niveau « error » et non « quiet » : en silence, un fichier
+    /// abîmé ne laissait comme explication que « code 1 ».
+    static func probeArguments(for url: URL) -> [String] {
+        [
+            "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+            "-select_streams", "a", url.path,
+        ]
+    }
 
     public static func probe(_ url: URL) async throws -> ProbeResult {
         guard let ffprobe = probeExecutableURL else {
             // Sans ffprobe, on se rabat sur une durée inconnue et une piste unique.
-            guard isAvailable else {
-                throw TranscriberError.audioDecodingFailed(
-                    String(
-                        format: NSLocalizedString(
-                            "audio.ffmpegMissing", bundle: .module,
-                            value: "FFmpeg is required to read %@ but was not found.", comment: ""),
-                        url.lastPathComponent))
-            }
+            guard isAvailable else { throw TranscriberError.ffmpegMissing(url) }
             return ProbeResult(
                 duration: 0,
                 audioTracks: [
@@ -67,12 +116,11 @@ public enum FFmpegTool {
                 ])
         }
 
-        let output = try await run(
-            ffprobe,
-            arguments: [
-                "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams",
-                "-select_streams", "a", url.path,
-            ])
+        let result = try await ProcessRunner.run(ffprobe, arguments: probeArguments(for: url))
+        guard result.succeeded else {
+            throw TranscriberError.unreadableMedia(
+                url, detail: Self.firstMeaningfulLine(of: result.standardError))
+        }
 
         struct Probe: Decodable {
             struct Format: Decodable {
@@ -89,7 +137,10 @@ public enum FFmpegTool {
             let streams: [Stream]?
         }
 
-        let decoded = try JSONDecoder().decode(Probe.self, from: Data(output.utf8))
+        guard let decoded = try? JSONDecoder().decode(Probe.self, from: Data(result.standardOutput.utf8))
+        else {
+            throw TranscriberError.unreadableMedia(url, detail: nil)
+        }
         let duration = Double(decoded.format?.duration ?? "") ?? 0
         let tracks = (decoded.streams ?? []).enumerated().map { offset, stream in
             AudioTrackInfo(
@@ -164,14 +215,7 @@ public enum FFmpegTool {
     public static func decodeToWav(
         source: URL, destination: URL, trackIndex: Int = 0, channels: Int = 1
     ) async throws {
-        guard let ffmpeg = executableURL else {
-            throw TranscriberError.audioDecodingFailed(
-                String(
-                    format: NSLocalizedString(
-                        "audio.ffmpegMissing", bundle: .module,
-                        value: "FFmpeg is required to read %@ but was not found.", comment: ""),
-                    source.lastPathComponent))
-        }
+        guard let ffmpeg = executableURL else { throw TranscriberError.ffmpegMissing(source) }
         try? FileManager.default.removeItem(at: destination)
         _ = try await run(
             ffmpeg,
@@ -187,38 +231,67 @@ public enum FFmpegTool {
 
     // MARK: - Exécution
 
+    /// Lance l'outil et rend sa sortie standard.
+    ///
+    /// Passe par `ProcessRunner`, qui lit les tubes pendant l'exécution : lire stdout et
+    /// stderr seulement à la fin du processus bloquait FFmpeg dès que son journal dépassait
+    /// les 64 Kio d'un tube, ce qu'un fichier abîmé produit en une seconde, et figeait toute
+    /// la file de traitement. L'annulation de la tâche arrête aussi le processus.
     @discardableResult
     static func run(_ executable: URL, arguments: [String]) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = executable
-            process.arguments = arguments
-            let stdout = Pipe()
-            let stderr = Pipe()
-            process.standardOutput = stdout
-            process.standardError = stderr
-            // Isolation : pas d'héritage d'environnement inutile.
-            process.environment = ["PATH": "/usr/bin:/bin"]
-
-            process.terminationHandler = { proc in
-                let out = String(
-                    data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                let err = String(
-                    data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                if proc.terminationStatus == 0 {
-                    continuation.resume(returning: out)
-                } else {
-                    continuation.resume(
-                        throwing: TranscriberError.audioDecodingFailed(
-                            err.isEmpty ? "code \(proc.terminationStatus)" : err))
-                }
-            }
-
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: TranscriberError.audioDecodingFailed(error.localizedDescription))
-            }
+        let result: ProcessRunner.Result
+        do {
+            result = try await ProcessRunner.run(executable, arguments: arguments)
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw TranscriberError.audioDecodingFailed(error.localizedDescription)
         }
+        guard result.succeeded else {
+            throw TranscriberError.audioDecodingFailed(failureSummary(result))
+        }
+        return result.standardOutput
+    }
+
+    /// Nombre de lignes du journal gardées pour expliquer un échec.
+    static let keptErrorLines = 3
+
+    /// Les dernières lignes du journal d'erreur, qui disent pourquoi l'outil s'est arrêté.
+    ///
+    /// Le journal entier remontait comme raison d'échec : plus d'une centaine de lignes pour
+    /// un MP3 abîmé, illisibles dans une alerte.
+    static func failureSummary(_ result: ProcessRunner.Result) -> String {
+        let lines = result.standardError
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard !lines.isEmpty else {
+            return String(
+                format: NSLocalizedString(
+                    "audio.toolExitCode", bundle: .module,
+                    value: "the decoder stopped with code %lld",
+                    comment: "Reason of a decoding failure when FFmpeg printed nothing. %lld: exit code."),
+                Int64(result.exitCode))
+        }
+        let kept = lines.suffix(keptErrorLines).map { line in
+            line.count > 300 ? String(line.prefix(300)) + "…" : line
+        }
+        return kept.joined(separator: "\n")
+    }
+
+    /// Première ligne utile d'un journal d'erreur, sans le préfixe du fichier que `ffprobe`
+    /// répète en tête de chaque message.
+    static func firstMeaningfulLine(of log: String) -> String? {
+        guard
+            let line = log.split(whereSeparator: \.isNewline)
+                .map({ $0.trimmingCharacters(in: .whitespaces) })
+                .first(where: { !$0.isEmpty })
+        else { return nil }
+        // « /chemin/fichier.mp4: Invalid data found when processing input »
+        if let range = line.range(of: ": ", options: .backwards) {
+            let message = line[range.upperBound...].trimmingCharacters(in: .whitespaces)
+            if !message.isEmpty { return String(message.prefix(300)) }
+        }
+        return String(line.prefix(300))
     }
 }
