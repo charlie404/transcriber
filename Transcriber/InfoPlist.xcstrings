@@ -61,66 +61,6 @@
         }
       }
     },
-    "NSSystemAdministrationUsageDescription": {
-      "comment": "macOS permission prompt shown before capturing system audio (which goes through the screen recording permission). Must state what is captured and that nothing is uploaded.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber nimmt das Audio deiner Apps auf, um deine Besprechungen zu transkribieren. Nichts wird ins Internet gesendet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber captures audio from your apps to transcribe your meetings, without sending anything online."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber captura el audio de tus apps para transcribir tus reuniones, sin enviar nada a internet."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber capture l'audio de vos apps pour transcrire vos réunions, sans rien envoyer en ligne."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber registra l’audio delle tue app per trascrivere le tue riunioni, senza inviare nulla online."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriberは、会議を文字起こしするためにアプリの音声を収録します。オンラインに送信されるものは一切ありません。"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber legt de audio van je apps vast om je vergaderingen te transcriberen, zonder iets online te versturen."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Transcriber captura o áudio dos seus apps para transcrever suas reuniões, sem enviar nada para a internet."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriber 会采集你的 App 播放的音频，用来转写你的会议，不会将任何内容发送到网上。"
-          }
-        }
-      }
-    },
     "NSAppleEventsUsageDescription": {
       "comment": "macOS permission prompt shown before running the user's own post-processing scripts through AppleScript. \"You have added\" matters: the app runs nothing the user did not configure.",
       "extractionState": "manual",
@@ -182,61 +122,61 @@
       }
     },
     "NSHumanReadableCopyright": {
-      "comment": "Copyright line of the app bundle, shown in the Finder info panel and the About window. Here it is used as a short tagline rather than a legal notice.",
+      "comment": "Copyright line shown in the About window and in Get Info. The publisher's name is a proper noun: keep it unchanged in every language.",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lokale Transkription, keine Cloud."
+            "value": "© 2026 Noobgang"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local transcription, no cloud."
+            "value": "© 2026 Noobgang"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcripción local, sin nube."
+            "value": "© 2026 Noobgang"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcription locale, sans cloud."
+            "value": "© 2026 Noobgang"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trascrizione in locale, senza cloud."
+            "value": "© 2026 Noobgang"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ローカルで文字起こし、クラウド不要。"
+            "value": "© 2026 Noobgang"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lokale transcriptie, geen cloud."
+            "value": "© 2026 Noobgang"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcrição local, sem nuvem."
+            "value": "© 2026 Noobgang"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地转写，不经云端。"
+            "value": "© 2026 Noobgang"
           }
         }
       }
@@ -357,66 +297,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcriber 录音引用"
-          }
-        }
-      }
-    },
-    "Transcribe with Transcriber": {
-      "comment": "Title of the macOS Services menu item, shown when right-clicking an audio or video file in the Finder. \"Transcriber\" is the app name and stays untranslated. Keep it short, it sits in a context menu.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit Transcriber transkribieren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe with Transcriber"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribir con Transcriber"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrire avec Transcriber"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivi con Transcriber"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriberで文字起こし"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribeer met Transcriber"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrever com o Transcriber"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 Transcriber 转写"
           }
         }
       }

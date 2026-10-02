@@ -18,6 +18,25 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEAD_CODE_STRIPPING: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Le moteur CoreML et le FFmpeg embarqué ne visent que les puces Apple : une tranche
+    # x86_64 doublerait la taille sans qu'aucun Mac Intel puisse transcrire.
+    ARCHS: arm64
+    SWIFT_STRICT_CONCURRENCY: complete
+    # Signature par certificat plutôt qu'ad hoc : TCC identifie l'application par sa
+    # signature, et une signature ad hoc change à chaque compilation. Les autorisations
+    # micro et enregistrement d'écran étaient donc perdues à chaque réinstallation. La
+    # version publiée est re-signée en Developer ID par Scripts/release.sh.
+    CODE_SIGN_IDENTITY: "Apple Development: Charlie Bitan (3GLT8CNTB5)"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: "7WQ87W86NJ"
+    PROVISIONING_PROFILE_SPECIFIER: ""
+    ENABLE_HARDENED_RUNTIME: YES
+  configs:
+    # get-task-allow, qu'Xcode ajoute d'office, permet à un autre processus de lire la
+    # mémoire de l'application, et la notarisation le refuse : la compilation Release
+    # locale doit ressembler à ce qui sera publié.
+    Release:
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 
 packages:
   TranscriberCore:
@@ -29,9 +48,37 @@ targets:
     platform: macOS
     sources:
       - path: Transcriber
+        excludes:
+          - Resources/Licenses/**
+      # Les textes de licence gardent leur dossier dans le bundle : à plat, ils se
+      # mêleraient aux autres ressources sous des noms génériques.
+      - path: Transcriber/Resources/Licenses
+        includes:
+          - "*.txt"
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Licenses
+      # FFmpeg compilé en LGPL (Scripts/build_ffmpeg.sh) : MKV, WebM, OGG, WMA et l'import
+      # par adresse doivent marcher sur un Mac sans Homebrew. FFmpegTool le cherche ici.
+      - path: Vendor/FFmpeg/bin
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: bin
     dependencies:
       - package: TranscriberCore
         product: TranscriberCore
+      # La commande transcriber et le serveur MCP voyagent avec l'application. Le nom
+      # transcriber-cli n'est pas un choix de style : sur APFS insensible à la casse,
+      # Contents/MacOS/transcriber serait le même fichier que l'exécutable Transcriber.
+      - target: transcriber-cli
+        embed: true
+        copy:
+          destination: executables
+      - framework: Vendor/Sparkle/Sparkle.framework
+        embed: true
+        codeSign: true
     info:
       path: Transcriber/Info.plist
       properties:
@@ -41,15 +88,21 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.productivity
-        NSHumanReadableCopyright: "Local transcription, no cloud."
+        NSHumanReadableCopyright: "© 2026 Noobgang"
         CFBundleDevelopmentRegion: en
-        NSSupportsAutomaticTermination: true
+        # Une application qui peut enregistrer depuis la barre des menus, sans fenêtre,
+        # ne doit pas être terminée d'office par le système au milieu d'une capture.
+        NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false
         NSMicrophoneUsageDescription: "Transcriber records your microphone to transcribe your interviews. The audio stays on your Mac."
-        NSSystemAdministrationUsageDescription: "Transcriber captures audio from your apps to transcribe your meetings, without sending anything online."
         NSAppleEventsUsageDescription: "Transcriber runs the post-processing scripts you have added."
         NSAppleScriptEnabled: true
+        # Mises à jour par Sparkle. SUEnableAutomaticChecks est absent exprès : Sparkle
+        # demande alors à l'utilisateur, au deuxième lancement, s'il accepte la vérification.
+        # SUPublicEDKey s'ajoute ici dès que l'éditeur a généré sa clé (RELEASING.md).
+        SUFeedURL: https://charlie404.github.io/transcriber-releases/appcast.xml
         # IMP-10 et IMP-11 · « Transcrire avec Transcriber » dans le Finder et le menu Services.
+        # Le titre se traduit dans ServicesMenu.xcstrings, pas dans InfoPlist.xcstrings.
         NSServices:
           - NSMenuItem:
               default: "Transcribe with Transcriber"
@@ -60,7 +113,7 @@ targets:
               - public.file-url
             NSRequiredContext:
               NSTextContent: FilePath
-        # Types de documents acceptés par glisser-déposer sur l'icône.
+        # Types de documents acceptés par « Ouvrir avec » et par un dépôt sur l'icône du Dock.
         CFBundleDocumentTypes:
           - CFBundleTypeName: "Audio or Video File"
             CFBundleTypeRole: Viewer
@@ -78,18 +131,43 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.boldhouse.transcriber
         PRODUCT_NAME: Transcriber
-        INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_ENTITLEMENTS: Transcriber/Transcriber.entitlements
-        # Signature par certificat plutôt qu'ad hoc : TCC identifie l'application par sa
-        # signature, et une signature ad hoc change à chaque compilation. Les autorisations
-        # micro et enregistrement d'écran étaient donc perdues à chaque réinstallation.
-        CODE_SIGN_IDENTITY: "Apple Development: Charlie Bitan (3GLT8CNTB5)"
-        CODE_SIGN_STYLE: Manual
-        DEVELOPMENT_TEAM: "7WQ87W86NJ"
-        PROVISIONING_PROFILE_SPECIFIER: ""
-        ENABLE_HARDENED_RUNTIME: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         COMBINE_HIDPI_IMAGES: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        SWIFT_STRICT_CONCURRENCY: complete
+    postBuildScripts:
+      # FluidAudio livre le lexique de son synthétiseur LuxTTS, tiré d'espeak-ng (GPL-3).
+      # Transcriber ne fait aucune synthèse vocale : ces données sortent du bundle avant la
+      # signature, sans toucher Vendor/FluidAudio (Transcriber/Resources/Licenses/README.md).
+      - name: Exclude LuxTTS data
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/FluidAudio_FluidAudio.bundle
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/FluidAudio_FluidAudio.bundle/Contents/Resources/luxtts_en_us_lexicon.tsv.zz
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/FluidAudio_FluidAudio.bundle/Contents/Resources/luxtts_en_us_g2p_aux.json
+        script: |
+          set -eu
+          rm -f "$SCRIPT_OUTPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_1"
+
+  transcriber-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - path: TranscriberCore/Sources/transcriber-cli
+    dependencies:
+      - package: TranscriberCore
+        product: TranscriberCore
+    settings:
+      base:
+        PRODUCT_NAME: transcriber-cli
+        PRODUCT_BUNDLE_IDENTIFIER: com.boldhouse.transcriber.cli
+        # transcriber record capte le micro : sous runtime durci, sans ce droit, la capture
+        # démarre sans erreur et n'enregistre que du silence.
+        CODE_SIGN_ENTITLEMENTS: Transcriber/TranscriberCLI.entitlements
+        # Sans SKIP_INSTALL, l'archive de l'application deviendrait une archive générique.
+        SKIP_INSTALL: YES
+        # main.swift porte @main : hors de SwiftPM, il faut le dire au compilateur.
+        OTHER_SWIFT_FLAGS: "$(inherited) -parse-as-library"

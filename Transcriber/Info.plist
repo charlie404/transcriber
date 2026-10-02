@@ -45,7 +45,7 @@
 	<key>NSAppleScriptEnabled</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Local transcription, no cloud.</string>
+	<string>© 2026 Noobgang</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Transcriber records your microphone to transcribe your interviews. The audio stays on your Mac.</string>
 	<key>NSServices</key>
@@ -73,11 +73,11 @@
 		</dict>
 	</array>
 	<key>NSSupportsAutomaticTermination</key>
-	<true/>
+	<false/>
 	<key>NSSupportsSuddenTermination</key>
 	<false/>
-	<key>NSSystemAdministrationUsageDescription</key>
-	<string>Transcriber captures audio from your apps to transcribe your meetings, without sending anything online.</string>
+	<key>SUFeedURL</key>
+	<string>https://charlie404.github.io/transcriber-releases/appcast.xml</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

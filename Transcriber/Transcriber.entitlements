@@ -3,17 +3,18 @@
 <plist version="1.0">
 <dict>
 	<!-- Distribution hors App Store : pas de bac à sable, pour lire les fichiers déposés
-	     où qu'ils soient et lancer le décodeur FFmpeg embarqué. -->
+	     où qu'ils soient et lancer FFmpeg, yt-dlp et les scripts de fin de traitement. -->
 	<key>com.apple.security.app-sandbox</key>
 	<false/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
-	<!-- Requis pour exécuter le binaire FFmpeg embarqué sous runtime durci. -->
-	<key>com.apple.security.cs.disable-library-validation</key>
-	<true/>
 	<!-- Le runtime durci coupe l'accès au micro tant que cet accès n'est pas déclaré :
 	     sans lui, la capture démarre sans erreur et n'enregistre que du silence. -->
 	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- Un script de fin de traitement peut piloter une autre application par événements
+	     Apple ; sous runtime durci, macOS les refuse si ce droit manque. -->
+	<key>com.apple.security.automation.apple-events</key>
 	<true/>
 </dict>
 </plist>
