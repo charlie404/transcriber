@@ -1035,6 +1035,10 @@ on run argv
 				if useBackground then
 					set background picture of viewOptions to file ".background:background.tiff"
 				end if
+				-- Un Finder qui affiche les fichiers cachés (AppleShowAllFiles) montre .background et
+				-- décale la grille : on écarte d'abord tout hors de la fenêtre, puis on place les
+				-- deux icônes utiles.
+				set position of every item of container window to {windowWidth + 200, 100}
 				set position of item appItem of container window to {appX, appY}
 				set position of item "Applications" of container window to {linkX, linkY}
 				close

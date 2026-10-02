@@ -1,0 +1,34 @@
+# Réunion de travail en anglais à quatre voix, avec décisions, actions et une question
+# laissée ouverte : de quoi remplir le compte rendu de l'analyse locale.
+titre: Weekly product sync, offline mode
+langue: en
+personnes: hannah, oliver, priya, marcus
+dossier: Équipe produit
+étiquettes: Réunion
+date: J-4 09:30
+notes:
+  Decision: 4.2 ships offline sync with a conflict warning; full merging moves to next quarter.
+  Open question: photo size limit while offline. Oliver brings storage stats next week.
+  Hannah sends the release date to everyone on Friday.
+---
+hannah: Okay, let's get started. The only topic today is offline mode for the inspection app. We need to decide what goes into release four point two and what waits. Oliver, where are we on sync?
+oliver: Sync works for forms and photos. We tested it on twenty devices last week, with the network switched off for a full day, and nothing was lost. The weak spot is conflicts. If two technicians edit the same inspection while offline, the second one to reconnect overwrites the first.
+hannah: How often does that actually happen?
+marcus: Rarely, judging by the support tickets. Inspections are usually assigned to one person. I found six cases in the last three months, all on large sites where two people split a building.
+priya: But when it happens, it hurts. The technician sees their work disappear without any warning. Could we at least show a message instead of silently overwriting?
+oliver: A warning is cheap. A real merge screen is not. I'd say two weeks for the warning and a conflict log, and probably six weeks for proper merging.
+hannah: Then let's split it. Decision: release four point two ships offline sync with a conflict warning, and full merging moves to next quarter. Does anyone disagree?
+priya: That works for me, as long as the warning says which version was kept.
+marcus: Agreed. And support needs a way to recover the overwritten version, even a manual one.
+oliver: We keep both versions on the server anyway. I can expose the older one in the admin console.
+hannah: Great. Second point, the offline indicator. Priya, you had concerns about the current design.
+priya: Yes. Right now it's a small grey cloud in the corner, and in the field tests most people never noticed it. I'd like a banner at the top of the screen when the device goes offline, and a counter of items waiting to sync.
+oliver: The counter is easy. The banner needs care so it doesn't cover the form fields.
+priya: I'll design it so it pushes the content down instead of covering it.
+hannah: Good. Last point, the release date. Marcus, what does support need before launch?
+marcus: A help article, a short video for the technicians, and two days of notice so we can brief the team.
+hannah: Okay, here are the actions. Oliver builds the conflict warning and the recovery option in the admin console by the end of next week. Priya delivers the banner and counter mockups by Thursday. Marcus drafts the help article and the video script by Monday. And I'll confirm the release date with the regional managers and send it to everyone on Friday.
+oliver: One open question. Do we allow photos larger than ten megabytes while offline? Storage fills up fast on older devices.
+hannah: Good point. Let's park it and decide next week with real numbers. Oliver, can you pull the storage stats?
+oliver: Sure. I'll bring the numbers from the last two releases.
+hannah: Thanks, everyone. See you next week.

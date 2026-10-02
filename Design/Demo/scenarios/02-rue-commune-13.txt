@@ -1,0 +1,26 @@
+# Deuxième épisode, à deux voix : Claire et Julien reviennent. Le script vérifie que la
+# bibliothèque de voix les nomme d'elle-même, sans qu'on les désigne.
+titre: Rue commune 13, des jardins au pied des immeubles
+langue: fr
+personnes: claire, julien
+dossier: Rue commune
+étiquettes: Jardinage, Podcast
+date: J-9 14:00
+notes:
+  Julien était déjà l'invité de l'épisode 12.
+  Demander au bailleur des Peupliers des photos du jardin pour la page de l'épisode.
+  Légumes d'hiver cités : fèves, mâche, épinards, ail. Engrais vert : phacélie.
+---
+claire: Bonjour et bienvenue dans Rue commune. La semaine dernière, on parlait de la rue devant l'école. Aujourd'hui, on descend au pied des immeubles, là où des pelouses tondues deviennent des jardins. Julien Morel, urbaniste, est de retour avec nous. Bonjour Julien.
+julien: Bonjour Claire. Content de revenir, surtout pour parler de jardins.
+claire: Vous avez suivi la création d'un jardin partagé à la résidence des Peupliers. Comment est-il né ?
+julien: Au départ, il y avait une grande pelouse que personne n'utilisait, à part les chiens. Quelques voisins ont demandé au bailleur de leur prêter un coin de deux cents mètres carrés. Il a dit oui pour un an, à l'essai. C'était il y a quatre ans, et le jardin est toujours là.
+claire: Et concrètement, qu'est-ce qu'on y cultive ?
+julien: Des légumes faciles, surtout. Des tomates, des courgettes et des haricots en été. En ce moment, les jardiniers préparent l'hiver : ils sèment des fèves, de la mâche et des épinards, et ils plantent l'ail. Leur règle, c'est de ne jamais laisser la terre nue. Quand une parcelle se libère, ils la couvrent de feuilles mortes ou ils sèment de la phacélie.
+claire: Pour un urbaniste, qu'est-ce que ce genre de jardin change à un quartier ?
+julien: D'abord, il donne des raisons de sortir de chez soi et de se croiser. Ensuite, il change le trajet de l'eau. Une pelouse tassée laisse ruisseler la pluie, alors qu'une terre cultivée et paillée l'absorbe. Sur une résidence de cette taille, la différence se voit dès le premier orage.
+claire: Faut-il alors en installer au pied de chaque immeuble ?
+julien: Pas partout, et jamais sans les habitants. Un jardin décidé d'en haut est abandonné en deux saisons. Ce qui marche, c'est un petit périmètre, un groupe de voisins motivés, un bailleur qui accepte de prêter le terrain sans tout encadrer, et un point d'eau. Sans robinet, on porte des arrosoirs depuis les appartements, et l'enthousiasme fond très vite.
+claire: Combien de personnes jardinent aux Peupliers aujourd'hui ?
+julien: Une trentaine de foyers, dont une dizaine très réguliers. Le mercredi après-midi, les enfants du centre de loisirs ont leur propre carré. Cette année, ils ont récolté onze kilos de pommes de terre, et ils les ont pesées trois fois pour être sûrs.
+claire: Merci Julien. Dans le prochain épisode, on parlera des cours d'école qu'on transforme en îlots de fraîcheur. À bientôt sur Rue commune.

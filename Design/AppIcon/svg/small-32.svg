@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- Rendu 32 px redessiné, une unité = un pixel. Réduite depuis light.svg, l'icône posait
+     ses traits de 1,9 px à cheval sur deux rangées : ils sortaient flous. Ici les traits font
+     2 px et leurs bords tombent sur la grille (lignes centrées sur les rangées 11, 16 et 21),
+     le corps fait 26 px comme celui des icônes du système à cette taille, et l'amplitude de
+     l'onde passe de 2,3 à 3 px pour rester lisible. Sert au 16 pt @2x et au 32 pt @1x. -->
+<defs>
+<path id="body" d="M29.000 16.000L29.000 20.057C29.000 22.632 29.000 23.920 28.562 25.306C28.011 26.819 26.819 28.011 25.306 28.562C23.920 29.000 22.632 29.000 20.057 29.000L11.943 29.000C9.368 29.000 8.080 29.000 6.694 28.562C5.181 28.011 3.989 26.819 3.438 25.306C3.000 23.920 3.000 22.632 3.000 20.057L3.000 11.943C3.000 9.368 3.000 8.080 3.438 6.694C3.989 5.181 5.181 3.989 6.694 3.438C8.080 3.000 9.368 3.000 11.943 3.000L20.057 3.000C22.632 3.000 23.920 3.000 25.306 3.438C26.819 3.989 28.011 5.181 28.562 6.694C29.000 8.080 29.000 9.368 29.000 11.943Z"/>
+<clipPath id="clip"><use href="#body"/></clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E96EE"/><stop offset="1" stop-color="#14538F"/></linearGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".26"/><stop offset=".52" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<filter id="shadow" x="0" y="0" width="32" height="32" filterUnits="userSpaceOnUse"><feDropShadow dx="0" dy="0.5" stdDeviation="0.45" flood-color="#04213F" flood-opacity=".5"/></filter>
+</defs>
+<g clip-path="url(#clip)">
+<rect x="3" y="3" width="26" height="26" fill="url(#bg)"/>
+<rect x="3" y="3" width="26" height="26" fill="url(#gloss)" opacity=".55"/>
+<g filter="url(#shadow)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round">
+<path d="M7.5 16 C9 16 9.2 13 10.6 13 C12 13 12.4 19 13.8 19 C15.2 19 15.3 16 16.7 16 L25 16 M17 11 L25 11"/>
+<path stroke-opacity="0.6" d="M17 21 L22 21"/>
+</g>
+</g>
+</svg>

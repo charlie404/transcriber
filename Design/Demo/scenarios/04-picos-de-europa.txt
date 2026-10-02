@@ -1,0 +1,22 @@
+# Échange court en espagnol à deux voix : une troisième langue détectée sans réglage.
+titre: Ruta por los Picos de Europa
+langue: es
+personnes: lucia, andrea
+dossier: Perso
+étiquettes: Voyage
+date: J-6 21:15
+notes:
+  Reservar el refugio antes del jueves.
+  Lucía lleva el botiquín y el hornillo; Andrea, el mapa y las linternas.
+---
+lucia: Oye, Andrea, ¿has mirado ya lo del viaje a los Picos de Europa?
+andrea: Sí, anoche estuve mirando rutas. Creo que lo mejor es salir el viernes temprano y llegar a Fuente Dé antes del mediodía.
+lucia: ¿Y subimos en el teleférico o andando? Yo prefiero no cansarme demasiado el primer día.
+andrea: En teleférico, que la subida a pie son casi mil metros de desnivel. Desde arriba sale una ruta circular de unas cinco horas, con vistas a los picos.
+lucia: Perfecto. ¿Y dónde dormimos el viernes?
+andrea: Hay un refugio a dos horas de la estación de arriba. Tienen literas y cena, pero hay que reservar con una semana de antelación como mínimo.
+lucia: Vale, lo reservo yo hoy mismo. ¿Qué tiempo dan?
+andrea: Por ahora, sol el sábado y lluvia el domingo por la tarde. Así que bajamos el domingo por la mañana y comemos en Potes antes de volver.
+lucia: Me parece bien. Yo llevo el botiquín y el hornillo. Tú encárgate del mapa y de las linternas.
+andrea: Hecho. Y no olvides las botas buenas, que el último tramo tiene mucha piedra suelta.
+lucia: Tranquila, ya las tengo preparadas. ¡Qué ganas de estar allí!

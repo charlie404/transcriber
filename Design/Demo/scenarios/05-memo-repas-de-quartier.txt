@@ -1,0 +1,11 @@
+# Mémo vocal d'une seule personne, dicté d'une traite.
+titre: Mémo, repas de quartier
+langue: fr
+personnes: helene
+dossier: Perso
+étiquettes: Mémo
+date: J-1 18:40
+notes:
+  À faire avant jeudi : appeler la mairie pour les tables, imprimer trente affiches.
+---
+helene: Petit mémo pour le repas de quartier de samedi. Un, confirmer avec la mairie le prêt des tables et des bancs, il nous en faut au moins vingt. Deux, demander à Karim s'il peut tirer une rallonge depuis son garage pour la sono. Trois, les inscriptions : on en est à quarante-deux personnes, dont onze enfants. Prévoir des assiettes et des gobelets réutilisables, il en reste une caisse à la maison des associations. Quatre, la météo annonce du vent l'après-midi, donc on installe les tables le long du mur de la cour plutôt qu'au milieu de la place. Et cinq, ne pas oublier de prévenir les voisins du numéro douze, la dernière fois ils n'avaient pas vu l'affiche. Je rappelle Sophie demain matin pour le reste.

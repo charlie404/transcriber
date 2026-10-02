@@ -1,0 +1,43 @@
+# Distribution de la bibliothèque de démonstration.
+#
+# Une ligne par personne, cinq champs séparés par « | » :
+#   identifiant | nom affiché | langue de la voix | voix candidates | rôle
+#
+# Les personnes sont fictives. L'identifiant est celui qu'emploient les scénarios devant
+# chaque réplique ; le rôle devient la note de la fiche dans la bibliothèque de voix.
+#
+# Une voix candidate s'écrit par son nom de base, tel que `say -v '?'` l'affiche avant la
+# parenthèse : « Aurélie » désigne « Aurélie (Enhanced) » comme la version compacte. Le
+# script prend la première voix installée qu'aucune personne précédente n'a déjà reçue :
+# l'ordre des lignes compte. Deux personnes ne partagent jamais un même nom de base, même
+# dans deux langues : « Eddy » en espagnol et « Eddy » en français sortent du même
+# synthétiseur, et la bibliothèque de voix y reconnaîtrait la même personne. Une voix peut
+# porter un débit en mots par minute : « Jacques@160 ».
+#
+# Ce qu'ont montré les essais (Parakeet v3, pyannote community-1, seuil de reconnaissance
+# des voix à 0,6) :
+#   - Les voix françaises Sandy et Shelley sont mal transcrites : mots inventés, phrases qui
+#     basculent en anglais. Elles restent en fin de liste, pour qu'un Mac sans voix
+#     améliorées trouve toujours une voix.
+#   - Jacques, seul dans un fichier, est bien transcrit ; dans l'épisode 12, des répliques de
+#     Marc basculaient en anglais (« with a bit of 400 signatures »). Le nombre de mots
+#     anglais varie sans ordre avec le débit (9 au débit par défaut, 7 à 150, 0 à 160, 4 à
+#     170, 10 à 180) : 160 est retenu parce qu'il n'en laisse aucun sur ce texte. Un texte
+#     modifié peut demander un autre débit.
+#   - Aurélie et Amélie dans un même fichier se confondent aux changements de tour
+#     (ressemblance 0,54) : aucun scénario ne les fait dialoguer.
+#   - Eddy, Reed et Jacques se ressemblent assez pour que la bibliothèque de voix reconnaisse
+#     Jacques dans les deux autres : une seule des trois est employée.
+# Pour le meilleur résultat, installer « Aurélie (améliorée) », « Ava (améliorée) » et
+# « Zoe (améliorée) » dans Réglages Système > Accessibilité > Contenu énoncé.
+
+claire  | Claire Vasseur | fr_FR | Aurélie, Amélie, Flo         | animatrice du podcast Rue commune
+julien  | Julien Morel   | fr_FR | Thomas, Rocko, Grandpa       | urbaniste, invité des épisodes 12 et 13
+marc    | Marc Ferrand   | fr_FR | Jacques@160, Eddy, Reed      | président de l'association de parents d'élèves
+helene  | Hélène Roux    | fr_FR | Amélie, Shelley, Sandy       | voisine qui organise le repas de quartier
+hannah  | Hannah Brooks  | en_US | Ava, Samantha, Zoe, Flo      | product manager
+oliver  | Oliver Grant   | en_GB | Daniel, Rocko, Reed          | responsable technique
+priya   | Priya Raman    | en_US | Zoe, Samantha, Sandy         | designer
+marcus  | Marcus Bell    | en_US | Fred, Ralph, Reed            | responsable du support
+lucia   | Lucía Romero   | es_ES | Mónica, Paulina, Flo         | randonneuse
+andrea  | Andrea Vidal   | es_MX | Paulina, Sandy, Grandma      | randonneuse

@@ -1,0 +1,33 @@
+# Entretien en français à trois voix. Julien Morel revient dans l'épisode 13 : sa voix,
+# mémorisée ici, doit y être reconnue sans qu'on la nomme.
+titre: Rue commune 12, la rue devant l'école
+langue: fr
+personnes: claire, julien, marc
+dossier: Rue commune
+étiquettes: Urbanisme, Podcast
+date: J-16 10:30
+notes:
+  Montage : resserrer la réponse de Julien sur la fosse continue, vers 1 min 50.
+  Vérifier avec la mairie le nombre de signatures de la pétition (environ 400).
+  Demander à Marc une photo des tableaux de comptage faits par les enfants.
+  Julien revient dans l'épisode 13, consacré aux jardins au pied des immeubles.
+---
+claire: Bonjour et bienvenue dans Rue commune, le podcast qui parle de la ville à hauteur de trottoir. Aujourd'hui, on s'intéresse à une rue de quartier tout à fait ordinaire, la rue des Tilleuls, qui passe devant une école primaire. Depuis la rentrée, elle est fermée aux voitures le matin et le soir. Pour en parler, j'ai invité Julien Morel, urbaniste, et Marc Ferrand, qui préside l'association des parents d'élèves. Bonjour à tous les deux.
+julien: Bonjour Claire, bonjour Marc. Merci pour l'invitation.
+marc: Bonjour à vous deux. Merci de nous recevoir, c'est un sujet qui occupe l'association depuis trois ans.
+claire: Marc, commençons par le point de départ. À quoi ressemblait cette rue il y a un an ?
+marc: Franchement, aux heures d'entrée, c'était la cohue. Les voitures se garaient en double file, les enfants passaient entre les pare-chocs, et le trottoir faisait à peine un mètre de large. Des parents n'osaient plus venir à pied, ce qui ajoutait encore des voitures. C'était un cercle vicieux.
+claire: Et qu'est-ce qui a fait bouger les choses ? J'imagine qu'il a fallu convaincre la mairie.
+marc: Oui, et ça n'a pas été rapide. Une pétition, d'abord, avec un peu plus de quatre cents signatures. Puis on a fait un comptage avec les enfants pendant une semaine. Ils ont noté chaque voiture, chaque vélo, chaque trottinette. Les chiffres ont beaucoup plus pesé que nos plaintes.
+claire: Julien, vous avez accompagné la commune sur ce projet. Qu'est-ce qui a changé concrètement ?
+julien: Le principe est simple. La rue est fermée par des barrières amovibles de huit heures à huit heures quarante-cinq, puis de seize heures à seize heures quarante-cinq. Les riverains gardent un accès, les secours aussi. On a profité de l'été pour élargir le trottoir côté école et planter six arbres dans une fosse continue, ce qui donne de l'ombre à la sortie des classes.
+claire: Six arbres, ça paraît peu pour une rue entière.
+julien: C'est peu, mais c'est un début. Dans une fosse continue, les racines se partagent la terre, et les arbres poussent beaucoup mieux que dans des trous isolés. Dans dix ans, ces six arbres couvriront la moitié du trottoir.
+claire: Il y a eu des oppositions ? Un projet comme celui-là fait rarement l'unanimité.
+marc: Oui, bien sûr. Deux commerçants avaient peur de perdre leurs clients. On les a invités aux réunions, et la mairie a ajouté deux places de livraison au bout de la rue. Aujourd'hui, la boulangère dit qu'elle voit plus de monde le matin, parce que les parents s'arrêtent en rentrant à pied.
+julien: C'est un effet qu'on observe souvent. Quand on retire le trafic de passage, les gens restent plus longtemps. Une rue redevient un endroit où l'on s'arrête, et plus seulement un endroit qu'on traverse.
+claire: Et comment savoir si ça marche, au-delà des impressions ?
+julien: On a refait le comptage en septembre. La part des enfants qui viennent à pied ou à vélo est passée d'un tiers à plus de la moitié. Et on n'a constaté aucun report gênant sur les rues voisines, ce qui était la grande crainte du conseil municipal.
+claire: Marc, que diriez-vous à une association qui veut lancer la même démarche ?
+marc: Commencez par compter. Une impression se discute, un chiffre beaucoup moins. Et associez les enfants : ce sont eux qui ont convaincu le maire, avec leurs tableaux faits à la main.
+claire: Merci à tous les deux. Dans le prochain épisode, Julien revient avec nous pour parler des jardins au pied des immeubles. À bientôt sur Rue commune.

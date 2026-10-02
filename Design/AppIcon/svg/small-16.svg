@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+<!-- Rendu 16 px dessiné au pixel : une unité = un pixel, chaque carré blanc est un pixel du
+     motif et son opacité vaut sa couverture. Réduite, l'icône donnait un corps de 13 px où
+     l'onde tenait en trois pixels gris. Ici le corps fait 14 px (colonnes et rangées 1 à 14,
+     comme les icônes du système à 16 px), les trois lignes occupent chacune une rangée
+     entière (4, 7, 10) et l'onde monte et descend de deux rangées autour de la ligne du
+     milieu. Les pixels à opacité partielle arrondissent les bouts et la crête. -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E96EE"/><stop offset="1" stop-color="#14538F"/></linearGradient>
+</defs>
+<path shape-rendering="geometricPrecision" fill="url(#bg)" d="M15.000 8.000L15.000 10.185C15.000 11.571 15.000 12.265 14.764 13.011C14.467 13.826 13.826 14.467 13.011 14.764C12.265 15.000 11.571 15.000 10.185 15.000L5.815 15.000C4.429 15.000 3.735 15.000 2.989 14.764C2.174 14.467 1.533 13.826 1.236 13.011C1.000 12.265 1.000 11.571 1.000 10.185L1.000 5.815C1.000 4.429 1.000 3.735 1.236 2.989C1.533 2.174 2.174 1.533 2.989 1.236C3.735 1.000 4.429 1.000 5.815 1.000L10.185 1.000C11.571 1.000 12.265 1.000 13.011 1.236C13.826 1.533 14.467 2.174 14.764 2.989C15.000 3.735 15.000 4.429 15.000 5.815Z"/>
+<g fill="#FFFFFF">
+<!-- Ligne haute, rangée 4 -->
+<rect x="8" y="4" width="1" height="1" fill-opacity=".667"/>
+<rect x="9" y="4" width="4" height="1"/>
+<rect x="13" y="4" width="1" height="1" fill-opacity=".235"/>
+<!-- Ligne du milieu, rangée 7, dans laquelle l'onde se termine -->
+<rect x="8" y="7" width="1" height="1" fill-opacity=".784"/>
+<rect x="9" y="7" width="4" height="1"/>
+<rect x="13" y="7" width="1" height="1" fill-opacity=".235"/>
+<!-- Onde : départ à gauche, crête en (5,5), descente en colonne 6, creux en (7,9) -->
+<rect x="2" y="7" width="1" height="1" fill-opacity=".471"/>
+<rect x="3" y="7" width="1" height="1"/>
+<rect x="3" y="6" width="1" height="1" fill-opacity=".275"/>
+<rect x="4" y="7" width="1" height="1" fill-opacity=".176"/>
+<rect x="4" y="6" width="1" height="1"/>
+<rect x="4" y="5" width="1" height="1" fill-opacity=".588"/>
+<rect x="5" y="5" width="1" height="1"/>
+<rect x="5" y="6" width="1" height="1" fill-opacity=".275"/>
+<rect x="5" y="8" width="1" height="1" fill-opacity=".118"/>
+<rect x="6" y="5" width="1" height="1" fill-opacity=".353"/>
+<rect x="6" y="6" width="1" height="3"/>
+<rect x="6" y="9" width="1" height="1" fill-opacity=".431"/>
+<rect x="7" y="7" width="1" height="1" fill-opacity=".157"/>
+<rect x="7" y="8" width="1" height="1" fill-opacity=".431"/>
+<rect x="7" y="9" width="1" height="1"/>
+<rect x="8" y="8" width="1" height="1" fill-opacity=".745"/>
+<rect x="8" y="9" width="1" height="1" fill-opacity=".353"/>
+<!-- Ligne courte, rangée 10, à 60 % comme sur les grandes tailles -->
+<g opacity=".6">
+<rect x="8" y="10" width="1" height="1" fill-opacity=".667"/>
+<rect x="9" y="10" width="2" height="1"/>
+<rect x="11" y="10" width="1" height="1" fill-opacity=".784"/>
+</g>
+</g>
+</svg>
