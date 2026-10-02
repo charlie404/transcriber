@@ -186,6 +186,10 @@ GitHub Pages) : les fichiers sont servis tels quels. Le flux sera servi à
 `https://github.com/charlie404/transcriber-releases/issues/new`. Le clone local sert à publier
 le flux.
 
+Les pages de téléchargement viennent de `Site/` : les copier à la racine du clone, sans
+écraser son `README.md` ni `appcast.xml`, comme le décrit `Site/README.md`, puis les pousser.
+Elles portent déjà la mention de FFmpeg et le lien vers la dernière release.
+
 Le README du dépôt reçoit la phrase que ffmpeg.org/legal.html demande sur chaque page d'où l'on
 télécharge l'application ; le lien mène à la dernière release, qui porte les sources de FFmpeg
 de la version qu'elle distribue. Chaque release reprend cette phrase dans ses notes (étape 5).
@@ -246,9 +250,10 @@ en ligne, et le script en crée un.
    `TranscriberCore/Package.resolved` après les tests : le script refuse une version de GRDB
    différente de celle que ce fichier fixe. Committer.
 
-2. Écrire les notes de version en Markdown, hors du dépôt, par exemple dans le clone de
-   `transcriber-releases`. Elles sont intégrées au flux ; Sparkle affiche le Markdown depuis sa
-   version 2.9, sur macOS 12 et suivants.
+2. Écrire les notes de version en Markdown dans `ReleaseNotes/Transcriber-<version>.md`
+   (celles de la 1.0 y sont). Elles sont intégrées au flux ; Sparkle affiche le Markdown depuis
+   sa version 2.9, sur macOS 12 et suivants. Elles sont en anglais : intégrées au flux, Sparkle
+   n'en montre qu'une langue (`Vendor/Sparkle/README.md`, « Notes de version »).
 
 3. Essai complet, sources de FFmpeg désignées (section « Sources de FFmpeg ») :
 
