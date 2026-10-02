@@ -238,7 +238,7 @@ final class LibraryMaintenanceRegressionTests: XCTestCase {
 
     override func setUpWithError() throws {
         scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("library-c1-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("library-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     }
 
@@ -947,5 +947,55 @@ final class ConversationRegressionTests: XCTestCase {
 
         XCTAssertTrue(try store.messages(conversationId: id).isEmpty)
         XCTAssertNil(try store.conversation(id: id))
+    }
+}
+
+// MARK: - Ordre des noms dans la bibliothèque
+
+extension LibraryRegressionTests {
+
+    /// Noms rangés comme le Finder les range.
+    private var finderOrder: [String] {
+        ["atelier", "Dossier 9", "Dossier 10", "Équipe produit", "Rue commune"]
+    }
+
+    /// Les noms étaient triés par octets : « Équipe produit » passait après « Rue commune »,
+    /// « atelier » après tous les noms à majuscule, et « Dossier 10 » avant « Dossier 9 ».
+    func testFoldersAreSortedLikeTheFinder() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let parent = try store.createFolder(name: "Archives")
+        for name in finderOrder.reversed() {
+            _ = try store.createFolder(name: name)
+            _ = try store.createFolder(name: name, parentId: parent.id)
+        }
+
+        XCTAssertEqual(
+            try store.allFolders().filter { $0.parentId == nil }.map(\.name),
+            ["Archives"] + finderOrder)
+        let tree = try store.folderTree()
+        XCTAssertEqual(tree.map(\.folder.name), ["Archives"] + finderOrder)
+        XCTAssertEqual(tree.first?.children.map(\.folder.name), finderOrder)
+    }
+
+    func testTagsAreSortedLikeTheFinder() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let recording = try store.insert(Recording(sourcePath: "/tmp/ordre.wav", title: "Ordre"))
+        let recordingId = try XCTUnwrap(recording.id)
+        for name in finderOrder.reversed() {
+            let tag = try store.createTag(name: name)
+            try store.addTag(try XCTUnwrap(tag.id), to: [recordingId])
+        }
+
+        XCTAssertEqual(try store.allTags().map(\.name), finderOrder)
+        XCTAssertEqual(try store.tagUsage().map(\.tag.name), finderOrder)
+        XCTAssertEqual(try store.tags(of: recordingId).map(\.name), finderOrder)
+    }
+
+    func testPeopleAreSortedLikeTheFinder() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let library = VoiceLibrary(store: store)
+        for name in finderOrder.reversed() { _ = try library.createPerson(name: name) }
+
+        XCTAssertEqual(try library.allPeople().map(\.person.name), finderOrder)
     }
 }

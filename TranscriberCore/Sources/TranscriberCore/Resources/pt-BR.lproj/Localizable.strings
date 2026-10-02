@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "Verificando o Idioma";
 "pipeline.enhancementFailed" = "Não foi possível normalizar o volume e reduzir o ruído (%@). O áudio original foi usado.";
 "pipeline.silenceSkippingFailed" = "Não foi possível ignorar os silêncios (%@). O arquivo inteiro foi transcrito.";
+"progress.activity.downloadingModels" = "Baixando os Modelos";
+"progress.activity.withPercent" = "%1$@ (%2$lld%%)";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Mecanismo de áudio indisponível";

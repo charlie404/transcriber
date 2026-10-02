@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "Sprache prüfen";
 "pipeline.enhancementFailed" = "Lautstärkeanpassung und Rauschunterdrückung konnten nicht angewendet werden (%@). Das Originalaudio wurde verwendet.";
 "pipeline.silenceSkippingFailed" = "Stille konnte nicht übersprungen werden (%@). Die gesamte Datei wurde transkribiert.";
+"progress.activity.downloadingModels" = "Modelle laden";
+"progress.activity.withPercent" = "%1$@ (%2$lld %%)";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Audio-Engine nicht verfügbar";

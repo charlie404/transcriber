@@ -117,7 +117,7 @@ final class LanguageRegressionTests: XCTestCase {
 
     func testAutomaticModeLetsTheEngineDetectTheLanguageOnEveryPass() async throws {
         let (store, workspace, id) = try makeRecording()
-        let engine = C2LanguageRecordingEngine(
+        let engine = LanguageRecordingEngine(
             output: TranscriptionOutput(
                 text: "bonjour tout le monde", words: makeWords("bonjour tout le monde", from: 0.5),
                 language: "fr"))
@@ -162,7 +162,7 @@ final class LanguageRegressionTests: XCTestCase {
         }
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace,
-            transcriptionEngine: C2LanguageRecordingEngine(
+            transcriptionEngine: LanguageRecordingEngine(
                 output: TranscriptionOutput(text: "", words: all, language: "en")),
             diarizationEngine: ScriptedDiarizationEngine(
                 segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: time)]))

@@ -96,7 +96,7 @@ public enum SpeechCompactor {
 
         let manager: VadManager
         do {
-            // Lot C3 : le détecteur est lu là où le catalogue l'installe, sans passer par le
+            // Le détecteur est lu là où le catalogue l'installe, sans passer par le
             // téléchargeur de FluidAudio.
             manager = try await ModelCatalog.makeVoiceActivityManager()
         } catch let error as TranscriberError {

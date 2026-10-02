@@ -591,3 +591,53 @@ public final class StandardErrorSilencer: @unchecked Sendable {
         }
     }
 }
+
+// MARK: - Messages et progression
+
+/// Textes que `transcriber` écrit sur la sortie d'erreur, en anglais comme toute la CLI.
+public enum CommandLineOutput {
+
+    /// Message d'une erreur, complété quand un modèle manque : le téléchargement est coupé
+    /// par défaut, et l'erreur seule ne disait pas comment l'obtenir.
+    public static func describe(_ error: Error, downloadsAllowed: Bool) -> String {
+        var message = error.localizedDescription
+        // Le message d'un modèle absent renvoie aux réglages de l'application : la ligne de
+        // commande donne les siens, avec l'identifiant à installer.
+        if let failure = error as? TranscriberError,
+            case .modelNotInstalled(let name, let id) = failure
+        {
+            return "The model “\(name)” is not installed."
+                + "\nInstall it with `transcriber models install \(id)`"
+                + (downloadsAllowed ? "." : ", or pass --allow-downloads.")
+        }
+        if let failure = error as? TranscriberError, case .modelUnavailable = failure,
+            !downloadsAllowed
+        {
+            message +=
+                "\nInstall it with `transcriber models install <id>` (see `transcriber models`),"
+                + " or pass --allow-downloads."
+        }
+        return message
+    }
+
+    /// Ligne de progression, sans retour chariot.
+    public static func progressLine(for progress: PipelineProgress) -> String {
+        let label: String
+        switch progress.step {
+        case .preparing: label = "preparing"
+        case .extracting: label = "extracting audio"
+        case .diarizing: label = "diarizing"
+        case .transcribing: label = "transcribing"
+        case .merging: label = "merging"
+        case .finishing: label = "finishing"
+        }
+        var shown = (label: label, fraction: progress.overall)
+        // Le téléchargement des modèles précède le traitement et a son propre avancement :
+        // sans lui, la ligne restait sur « preparing 0 % » le temps de plusieurs centaines de Mo.
+        if progress.activity == .downloadingModels {
+            shown = ("downloading models", progress.activityFraction ?? 0)
+        }
+        let padded = shown.label.padding(toLength: 18, withPad: " ", startingAt: 0)
+        return String(format: "  %@ %3.0f %%", padded, shown.fraction * 100)
+    }
+}

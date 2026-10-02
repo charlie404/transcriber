@@ -39,6 +39,13 @@ public actor FluidDiarizationEngine: DiarizationEngine {
 
     public var isPrepared: Bool { models != nil }
 
+    /// Le diariseur du catalogue, quand aucun dossier n'est imposé.
+    public nonisolated var requiredModels: [ModelDescriptor] {
+        guard modelsDirectory == nil, let descriptor = ModelCatalog.descriptor(id: identifier)
+        else { return [] }
+        return [descriptor]
+    }
+
     public func prepare() async throws {
         _ = try await loadedModels()
     }

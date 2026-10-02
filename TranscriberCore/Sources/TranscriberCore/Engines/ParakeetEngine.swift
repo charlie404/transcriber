@@ -64,6 +64,15 @@ public actor ParakeetEngine: TranscriptionEngine {
 
     public var isPrepared: Bool { models != nil }
 
+    /// Le modèle choisi, lu dans le catalogue quand aucun dossier n'est imposé. Un identifiant
+    /// que le catalogue ne connaît pas ne demande rien : sa préparation échouera en le nommant.
+    public nonisolated var requiredModels: [ModelDescriptor] {
+        guard modelsDirectory == nil,
+            let descriptor = try? ModelCatalog.transcriptionDescriptor(id: identifier)
+        else { return [] }
+        return [descriptor]
+    }
+
     public func prepare() async throws {
         _ = try await fileManager()
     }

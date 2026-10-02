@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "Taal controleren";
 "pipeline.enhancementFailed" = "Luidheid normaliseren en ruis verminderen is niet gelukt (%@). De originele audio is gebruikt.";
 "pipeline.silenceSkippingFailed" = "Stiltes overslaan is niet gelukt (%@). Het hele bestand is getranscribeerd.";
+"progress.activity.downloadingModels" = "Modellen downloaden";
+"progress.activity.withPercent" = "%1$@ (%2$lld%%)";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Audio-engine niet beschikbaar";

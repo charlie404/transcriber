@@ -16,6 +16,9 @@ public struct ProcessingWarning: Sendable, Hashable {
         /// La mise à niveau du volume ou la réduction de bruit a échoué : l'audio d'origine a
         /// servi.
         case audioEnhancement
+        /// Un script de fin de traitement a échoué. L'échec n'allait qu'au journal :
+        /// l'utilisateur croyait faite une publication qui n'avait pas eu lieu.
+        case postProcessingScript
     }
 
     public let kind: Kind

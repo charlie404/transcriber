@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "Checking Language";
 "pipeline.enhancementFailed" = "Loudness leveling and noise reduction could not be applied (%@). The original audio was used.";
 "pipeline.silenceSkippingFailed" = "Silences could not be skipped (%@). The whole file was transcribed.";
+"progress.activity.downloadingModels" = "Downloading Models";
+"progress.activity.withPercent" = "%1$@ (%2$lld%%)";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "Audio engine unavailable";

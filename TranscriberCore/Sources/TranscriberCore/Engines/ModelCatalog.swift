@@ -416,7 +416,7 @@ public enum ModelCatalog {
     // MARK: - État
 
     private static var diarizer: ModelDescriptor? { descriptor(id: "pyannote-community-1") }
-    private static var voiceActivity: ModelDescriptor? { descriptor(id: "silero-vad") }
+    static var voiceActivity: ModelDescriptor? { descriptor(id: "silero-vad") }
 
     /// Vrai quand chaque fichier du manifeste est là, à sa taille.
     static func isComplete(_ directory: URL, manifest: ModelManifest) -> Bool {
@@ -610,9 +610,19 @@ public enum ModelCatalog {
         _ descriptors: [ModelDescriptor],
         progress: (@Sendable (ModelDescriptor, ModelInstallProgress) -> Void)? = nil
     ) async throws {
+        try await ensureInstalled(descriptors, installer: ModelInstaller(), progress: progress)
+    }
+
+    /// Même règle, avec un téléchargeur donné : les tests y passent un transport d'essai.
+    static func ensureInstalled(
+        _ descriptors: [ModelDescriptor], installer: ModelInstaller,
+        progress: (@Sendable (ModelDescriptor, ModelInstallProgress) -> Void)?
+    ) async throws {
         for descriptor in missingModels(among: descriptors) {
             if downloadsAllowed {
-                try await install(descriptor, progress: { progress?(descriptor, $0) })
+                try await install(
+                    descriptor, into: modelsDirectory, installer: installer,
+                    progress: { progress?(descriptor, $0) })
                 continue
             }
             if let manifest = (self.descriptor(id: descriptor.id) ?? descriptor).manifest {

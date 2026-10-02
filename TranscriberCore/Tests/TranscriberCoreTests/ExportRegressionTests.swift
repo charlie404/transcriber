@@ -398,7 +398,7 @@ final class ExportRegressionTests: XCTestCase {
             try NoteExporter().write(makeSimpleDocument(title: "A"), settings: settings))
     }
 
-    // MARK: - Lot C6 · documents d'essai
+    // MARK: - Documents d'essai
 
     /// Locale figée des tests qui comparent une date ou un nom de langue.
     private let posix = Locale(identifier: "en_US_POSIX")

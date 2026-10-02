@@ -26,9 +26,12 @@ public struct CommandLineConfiguration: Sendable {
     public var asrModelId: String = "parakeet-tdt-0.6b-v3"
     public var language: String?
     public var speakers: Int?
-    public var clusteringThreshold: Double = 0.6
-    public var minDurationOn: Double = 0.2
-    public var minDurationOff: Double = 0.5
+    // Les valeurs par défaut de la diarisation sont celles du traitement : la ligne de
+    // commande gardait en dur un tour minimal de 0,2 s quand l'application passait à 0,5 s,
+    // valeur mesurée meilleure sur des réunions (voir `DiarizationOptions`).
+    public var clusteringThreshold: Double = DiarizationOptions.default.clusteringThreshold
+    public var minDurationOn: Double = DiarizationOptions.default.minDurationOn
+    public var minDurationOff: Double = DiarizationOptions.default.minDurationOff
     public var removeFillers = false
     public var removeSilences = false
     public var identifySpeakers = true

@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "Comprobando el idioma";
 "pipeline.enhancementFailed" = "No se pudieron normalizar el volumen ni reducir el ruido (%@). Se usó el audio original.";
 "pipeline.silenceSkippingFailed" = "No se pudieron omitir los silencios (%@). Se transcribió el archivo completo.";
+"progress.activity.downloadingModels" = "Descargando los modelos";
+"progress.activity.withPercent" = "%1$@ (%2$lld %%)";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "motor de audio no disponible";

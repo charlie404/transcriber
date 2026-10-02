@@ -35,20 +35,6 @@ func printJSON(_ object: Any) {
     print(String(decoding: data, as: UTF8.self))
 }
 
-/// Message d'une erreur, complété quand un modèle manque : le téléchargement est désormais
-/// coupé par défaut, et l'erreur seule ne disait pas comment l'obtenir.
-func describe(_ error: Error, downloadsAllowed: Bool) -> String {
-    var message = error.localizedDescription
-    if let failure = error as? TranscriberError, case .modelUnavailable = failure,
-        !downloadsAllowed
-    {
-        message +=
-            "\nInstall it with `transcriber models install <id>` (see `transcriber models`),"
-            + " or pass --allow-downloads."
-    }
-    return message
-}
-
 /// Termine le processus comme l'aurait fait le signal reçu.
 ///
 /// Un shell qui attend la commande distingue ainsi l'interruption d'une erreur : une boucle
@@ -273,7 +259,7 @@ struct CLI {
                 exit(1)
             }
         } catch {
-            printError(describe(error, downloadsAllowed: downloadsAllowed))
+            printError(CommandLineOutput.describe(error, downloadsAllowed: downloadsAllowed))
             exit(1)
         }
     }
@@ -400,8 +386,9 @@ struct CLI {
                     reporter.finish()
                     // Un fichier en échec n'arrête plus le lot : les suivants sont traités,
                     // et le code de sortie dit qu'il y a eu un échec.
-                    printError(
-                        "\(recording.title): \(describe(error, downloadsAllowed: config.allowDownloads))")
+                    let message = CommandLineOutput.describe(
+                        error, downloadsAllowed: config.allowDownloads)
+                    printError("\(recording.title): \(message)")
                     failures += 1
                     continue
                 }
@@ -1148,7 +1135,6 @@ struct CLI {
 /// Affiche la progression sur la sortie d'erreur pour ne pas polluer un chaînage.
 final class ProgressReporter: @unchecked Sendable {
     private let quiet: Bool
-    private var lastStep: String = ""
     private let lock = NSLock()
 
     init(quiet: Bool) { self.quiet = quiet }
@@ -1157,18 +1143,8 @@ final class ProgressReporter: @unchecked Sendable {
         guard !quiet else { return }
         lock.lock()
         defer { lock.unlock() }
-        let label: String
-        switch progress.step {
-        case .preparing: label = "preparing"
-        case .extracting: label = "extracting audio"
-        case .diarizing: label = "diarizing"
-        case .transcribing: label = "transcribing"
-        case .merging: label = "merging"
-        case .finishing: label = "finishing"
-        }
-        let line = String(format: "  %@ %3.0f %%", label.padding(toLength: 18, withPad: " ", startingAt: 0), progress.overall * 100)
+        let line = CommandLineOutput.progressLine(for: progress)
         FileHandle.standardError.write(Data("\r\(line)".utf8))
-        lastStep = label
     }
 
     func finish() {

@@ -761,11 +761,11 @@ private final class Counted: @unchecked Sendable {
     }
 }
 
-// MARK: - Lot C2 · traitement, moteurs et qualité
+// MARK: - Traitement, moteurs et qualité
 
 /// Transcription d'essai qui retient la consigne de langue reçue à chaque passage, et rend
 /// la langue comme le fait Parakeet : la consigne, sinon celle qu'elle a détectée.
-actor C2LanguageRecordingEngine: TranscriptionEngine {
+actor LanguageRecordingEngine: TranscriptionEngine {
     nonisolated let identifier = "asr-langue"
     nonisolated let displayName = "ASR d'essai (langue)"
 
@@ -799,7 +799,7 @@ actor C2LanguageRecordingEngine: TranscriptionEngine {
 
 /// Diarisation d'essai qui rend une réponse par appel, compte les appels et les voies des
 /// fichiers reçus, et peut se dire non préparée.
-actor C2SequenceDiarizationEngine: DiarizationEngine {
+actor SequenceDiarizationEngine: DiarizationEngine {
     nonisolated let identifier = "diarisation-sequence"
     nonisolated let displayName = "Diarisation d'essai (séquence)"
 
@@ -832,7 +832,7 @@ actor C2SequenceDiarizationEngine: DiarizationEngine {
 }
 
 /// Diarisation d'essai qui attend qu'on la laisse passer : de quoi tenir la file occupée.
-actor C2GateDiarizationEngine: DiarizationEngine {
+actor GateDiarizationEngine: DiarizationEngine {
     nonisolated let identifier = "diarisation-barriere"
     nonisolated let displayName = "Diarisation d'essai (barrière)"
 
@@ -1166,7 +1166,7 @@ extension ProcessingRegressionTests {
         row.forcedSpeakerCount = 3
         try store.update(row)
 
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 8)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -1200,7 +1200,7 @@ extension ProcessingRegressionTests {
                 segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 4)]))
         try await first.process(recordingId: id, options: quietOptions()) { _ in }
 
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 4)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -1218,7 +1218,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let id = try await processedWithTwoSpeakers(store, workspace)
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -1393,7 +1393,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let ids = try (0..<3).map { try importSource(store, title: "Fichier \($0)") }
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -1420,7 +1420,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let ids = try (0..<4).map { try importSource(store, title: "F\($0)") }
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -1441,7 +1441,7 @@ extension ProcessingRegressionTests {
         let workspace = try makeWorkspace()
         let running = try importSource(store, title: "En cours")
         let waiting = try importSource(store, title: "En attente")
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -1483,7 +1483,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let id = try importSource(store)
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -1555,12 +1555,12 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let id = try importSource(store)
-        let diarization = C2SequenceDiarizationEngine(
+        let diarization = SequenceDiarizationEngine(
             responses: [[DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)]], startsPrepared: false)
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: diarization)
-        let seen = C2ActivityLog()
+        let seen = PipelineActivityLog()
         try await pipeline.process(recordingId: id, options: quietOptions()) { seen.record($0.activity) }
 
         XCTAssertTrue(seen.contains(.preparingModels))
@@ -1574,7 +1574,7 @@ extension ProcessingRegressionTests {
         let id = try importSource(store)
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace,
-            transcriptionEngine: C2LanguageRecordingEngine(
+            transcriptionEngine: LanguageRecordingEngine(
                 output: TranscriptionOutput(text: "bonjour", words: words("bonjour", from: 0.5), language: "fr"),
                 progressBurst: 20_000),
             diarizationEngine: ScriptedDiarizationEngine(
@@ -1600,7 +1600,7 @@ extension ProcessingRegressionTests {
 }
 
 /// Relevé thread-safe des activités annoncées par la progression.
-final class C2ActivityLog: @unchecked Sendable {
+final class PipelineActivityLog: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [PipelineProgress.Activity] = []
 
@@ -1701,7 +1701,7 @@ extension ProcessingRegressionTests {
 
 /// Débruitage tel qu'il était avant d'être écrit en flux, gardé comme référence : le
 /// traitement par blocs doit rendre le même signal.
-enum C2ReferenceAudio {
+enum ReferenceAudio {
     static func denoise(_ samples: [Float], strength: Float = 1.4, frameSize: Int = 1024) -> [Float] {
         let hop = frameSize / 2
         guard samples.count > frameSize * 4 else { return samples }
@@ -1847,7 +1847,7 @@ extension ProcessingRegressionTests {
 
     func testStreamedDenoiseMatchesTheFormerInMemoryAlgorithm() {
         let signal = noisySignal(count: 16000 * 20, seed: 7)
-        let reference = C2ReferenceAudio.denoise(signal)
+        let reference = ReferenceAudio.denoise(signal)
         let streamed = AudioEnhancement.spectralDenoise(signal)
         XCTAssertEqual(streamed.count, reference.count)
         let gap = zip(streamed, reference).map { abs($0 - $1) }.max() ?? 1
@@ -1862,7 +1862,7 @@ extension ProcessingRegressionTests {
         // La référence part des échantillons tels que le fichier 16 bits les a gardés.
         let stored = try AudioNormalizer.loadChannels(source)
         let reference = AudioEnhancement.normalize(
-            channels: stored.map { C2ReferenceAudio.denoise($0) }, targetDb: -16)
+            channels: stored.map { ReferenceAudio.denoise($0) }, targetDb: -16)
 
         let destination = scratch.appendingPathComponent("traite.wav")
         let produced = try XCTUnwrap(
@@ -1944,11 +1944,11 @@ extension ProcessingRegressionTests {
     }
 }
 
-// MARK: - Lot C2 · reprise après revue
+// MARK: - Reprises, relances et cycle de vie des moteurs
 
 /// Transcription d'essai qui compte préparations et libérations, et peut retenir une
 /// libération pour qu'un travail arrive pendant qu'elle dure.
-actor C2LifecycleTranscriptionEngine: TranscriptionEngine {
+actor LifecycleTranscriptionEngine: TranscriptionEngine {
     nonisolated let identifier = "asr-cycle"
     nonisolated let displayName = "ASR d'essai (cycle de vie)"
 
@@ -1997,7 +1997,7 @@ actor C2LifecycleTranscriptionEngine: TranscriptionEngine {
 }
 
 /// Relevé thread-safe de toutes les progressions publiées par un traitement.
-final class C2ProgressLog: @unchecked Sendable {
+final class PipelineProgressLog: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [PipelineProgress] = []
 
@@ -2153,7 +2153,7 @@ extension ProcessingRegressionTests {
         row.forcedSpeakerCount = 3
         try store.update(row)
 
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 8)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -2177,7 +2177,7 @@ extension ProcessingRegressionTests {
         row.clusteringThreshold = 0.42
         try store.update(row)
 
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 8)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -2201,7 +2201,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let id = try await processedWithTwoSpeakers(store, workspace)
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 8)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -2268,7 +2268,7 @@ extension ProcessingRegressionTests {
             audioTools: tools)
         var options = quietOptions()
         options.removeSilences = true
-        let log = C2ProgressLog()
+        let log = PipelineProgressLog()
         try await pipeline.process(recordingId: id, options: options) { log.record($0) }
 
         let detection = log.all.filter { $0.activity == .detectingSpeech }
@@ -2285,8 +2285,8 @@ extension ProcessingRegressionTests {
     func testPreparingTheEnginesLoadsBothModels() async throws {
         let store = try makeStore()
         let workspace = try makeWorkspace()
-        let transcription = C2LifecycleTranscriptionEngine()
-        let diarization = C2SequenceDiarizationEngine(responses: [], startsPrepared: false)
+        let transcription = LifecycleTranscriptionEngine()
+        let diarization = SequenceDiarizationEngine(responses: [], startsPrepared: false)
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: transcription,
             diarizationEngine: diarization)
@@ -2302,8 +2302,8 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let ids = try (0..<2).map { try importSource(store, title: "F\($0)") }
-        let transcription = C2LifecycleTranscriptionEngine()
-        let gate = C2GateDiarizationEngine()
+        let transcription = LifecycleTranscriptionEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: transcription,
             diarizationEngine: gate)
@@ -2330,8 +2330,8 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let id = try importSource(store)
-        let transcription = C2LifecycleTranscriptionEngine(holdsRelease: true)
-        let diarization = C2SequenceDiarizationEngine(responses: [[
+        let transcription = LifecycleTranscriptionEngine(holdsRelease: true)
+        let diarization = SequenceDiarizationEngine(responses: [[
             DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)
         ]])
         let pipeline = TranscriptionPipeline(
@@ -2364,7 +2364,7 @@ extension ProcessingRegressionTests {
         let store = try makeStore()
         let workspace = try makeWorkspace()
         let ids = try (0..<3).map { try importSource(store, title: "F\($0)") }
-        let gate = C2GateDiarizationEngine()
+        let gate = GateDiarizationEngine()
         let pipeline = TranscriptionPipeline(
             store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
             diarizationEngine: gate)
@@ -2401,5 +2401,153 @@ extension ProcessingRegressionTests {
 
         await queue.cancelAll()
         await gate.letThrough()
+    }
+}
+
+// MARK: - Raccords du traitement : original déplacé, index par le sens, scripts
+
+extension ProcessingRegressionTests {
+
+    /// Pose sur l'enregistrement le signet de son original, comme le fait l'import.
+    private func bookmarkSource(_ store: LibraryStore, _ id: Int64) throws -> URL {
+        var row = try XCTUnwrap(store.recording(id: id))
+        row.sourceBookmark = MediaImporter.bookmark(for: row.sourceURL)
+        XCTAssertNotNil(row.sourceBookmark)
+        try store.update(row)
+        return row.sourceURL
+    }
+
+    /// Un original rangé ou renommé dans le Finder faisait échouer son traitement sur un
+    /// fichier introuvable : le signet savait où il était, mais le traitement ne le lisait pas.
+    func testProcessingFollowsAnOriginalMovedSinceItsImport() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let id = try importSource(store)
+        let original = try bookmarkSource(store, id)
+        let moved = scratch.appendingPathComponent("Rangé", isDirectory: true)
+            .appendingPathComponent("entretien.wav")
+        try FileManager.default.createDirectory(
+            at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: original, to: moved)
+
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)]))
+        try await pipeline.process(recordingId: id, options: quietOptions()) { _ in }
+
+        let row = try XCTUnwrap(store.recording(id: id))
+        XCTAssertEqual(row.status, .done)
+        XCTAssertEqual(
+            URL(fileURLWithPath: row.sourcePath).resolvingSymlinksInPath().path,
+            moved.resolvingSymlinksInPath().path)
+    }
+
+    /// L'audio d'une version antérieure, sans point de reprise, est confronté à la source pour
+    /// savoir quelle piste l'a produit. Une source déplacée passait pour illisible, donc pour
+    /// une piste unique : la relance de la diarisation réextrayait alors une source introuvable
+    /// et échouait.
+    func testRediarizingLegacyAudioFollowsAnOriginalMovedSinceItsImport() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let id = try await importTwoTrackSource(store, audioTrackIndex: 1)
+        try await twoSpeakerPipeline(store, workspace).process(recordingId: id, options: quietOptions()) { _ in }
+        try namePaul(store, id)
+        try store.clearCheckpoints(recordingId: id)
+        let original = try bookmarkSource(store, id)
+        let moved = scratch.appendingPathComponent("deux-pistes-renommé.mov")
+        try FileManager.default.moveItem(at: original, to: moved)
+
+        let pipeline = twoSpeakerPipeline(
+            store, workspace,
+            transcription: ScriptedTranscriptionEngine(failure: TranscriberError.invalidOperation("pas d'ASR")),
+            labels: ("S7", "S8"))
+        try await pipeline.rediarize(recordingId: id, options: quietOptions()) { _ in }
+
+        XCTAssertEqual(try namedSpeakers(store, id), ["Paul"])
+        XCTAssertEqual(
+            try XCTUnwrap(store.recording(id: id)).sourceURL.resolvingSymlinksInPath().path,
+            moved.resolvingSymlinksInPath().path)
+    }
+
+    /// Un fichier qui venait d'être transcrit n'entrait dans la recherche par le sens qu'à la
+    /// prochaine reconstruction de l'index : la ligne de commande ne la déclenchait jamais, et
+    /// l'application seulement depuis l'écran de recherche.
+    func testAFinishedProcessingEntersTheSemanticIndex() async throws {
+        try XCTSkipUnless(
+            SemanticIndex.isAvailable(for: "fr"), "Le plongement de mots français est indisponible ici.")
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let id = try importSource(store, seconds: 8)
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace,
+            transcriptionEngine: ScriptedTranscriptionEngine(
+                output: TranscriptionOutput(
+                    text: "",
+                    words: words(
+                        "Le conseil municipal a voté le budget des transports publics pour la rentrée.",
+                        from: 0.2),
+                    language: "fr")),
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 8)]))
+
+        try await pipeline.process(recordingId: id, options: quietOptions()) { _ in }
+
+        let index = SemanticIndex(store: store)
+        XCTAssertTrue(try index.isIndexed(recordingId: id), "le fichier attendait la prochaine reconstruction")
+        XCTAssertTrue(try index.status().isUpToDate)
+    }
+
+    /// Une langue que la recherche par le sens ne couvre pas ne doit pas faire passer pour un
+    /// échec un traitement qui a abouti.
+    func testAnIndexingFailureDoesNotFailTheProcessing() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let id = try importSource(store)
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace,
+            transcriptionEngine: ScriptedTranscriptionEngine(
+                output: TranscriptionOutput(
+                    text: "", words: words("こんにちは 皆さん", from: 0.5), language: "ja")),
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)]))
+        var options = quietOptions()
+        options.language = "ja"
+
+        let report = try await pipeline.process(recordingId: id, options: options) { _ in }
+
+        XCTAssertEqual(try store.recording(id: id)?.status, .done)
+        XCTAssertTrue(report.warnings.isEmpty, "\(report.warnings)")
+    }
+
+    /// L'échec d'un script de fin de traitement n'allait qu'au journal : l'utilisateur croyait
+    /// sa publication faite. Il arrive maintenant comme avertissement, par la progression et
+    /// avec le travail terminé, sans faire passer la transcription pour un échec.
+    func testAFailingScriptIsReportedAsAWarningOfTheFinishedProcessing() async throws {
+        let store = try makeStore()
+        let workspace = try makeWorkspace()
+        let id = try importSource(store)
+        let script = scratch.appendingPathComponent("publier.sh")
+        try "#!/bin/sh\necho 'serveur injoignable' >&2\nexit 3\n"
+            .write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        var options = quietOptions()
+        options.postProcessingScripts = [PostProcessingScript(name: "publier.sh", path: script.path)]
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace, transcriptionEngine: bonjourEngine(),
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 6)]))
+        let log = PipelineProgressLog()
+
+        let report = try await pipeline.process(recordingId: id, options: options) { log.record($0) }
+
+        let warnings = log.all.compactMap(\.warning)
+        XCTAssertEqual(warnings.count, 1, "\(warnings)")
+        let warning = try XCTUnwrap(warnings.first)
+        XCTAssertTrue(warning.contains("publier.sh"), warning)
+        XCTAssertTrue(warning.contains("serveur injoignable"), warning)
+        XCTAssertEqual(report.warnings.map(\.kind), [.postProcessingScript])
+        XCTAssertEqual(report.warnings.first?.message, warning)
+        XCTAssertEqual(try store.recording(id: id)?.status, .done)
     }
 }

@@ -36,7 +36,7 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertTrue(ModelHub.offlineMode)
         XCTAssertFalse(ModelCatalog.downloadsAllowed)
 
-        // Lot C3 : le verrou des moteurs reste armé même quand l'utilisateur permet les
+        // Le verrou des moteurs reste armé même quand l'utilisateur permet les
         // téléchargements. Seul le catalogue télécharge, à une révision figée et vérifiée ;
         // l'accord ne gouverne plus que ses téléchargements automatiques.
         ModelCatalog.setDownloadsAllowed(true)
@@ -565,6 +565,58 @@ final class AutomationRegressionTests: XCTestCase {
         let temporary = URL(fileURLWithPath: NSTemporaryDirectory()).standardizedFileURL.path
         XCTAssertTrue(root.hasPrefix(temporary), root)
         XCTAssertNotEqual(root, Workspace.default().root.standardizedFileURL.path)
+    }
+
+    /// La ligne de commande gardait en dur un tour de parole minimal de 0,2 s, quand le
+    /// traitement par défaut en retient 0,5 : à 0,2 s, la réunion IS1009a passe de 51 à 53 mots
+    /// mal attribués. Elle lit maintenant les valeurs par défaut de la diarisation.
+    func testCommandLineDiarizationDefaultsAreThoseOfTheProcessing() throws {
+        let (config, _) = try CommandLineConfiguration.resolve(
+            arguments: ["transcribe", "a.wav"], environment: try cliEnvironment([:]))
+        XCTAssertEqual(config.minDurationOn, 0.5)
+        XCTAssertEqual(config.processingOptions.diarization, DiarizationOptions.default)
+    }
+
+    /// Un modèle absent renvoyait l'utilisateur de la ligne de commande aux réglages de
+    /// l'application. Le message donne maintenant la commande d'installation avec l'identifiant
+    /// du modèle, et l'option `--allow-downloads` quand les téléchargements ne sont pas permis.
+    func testAMissingModelTellsTheCommandLineUserHowToInstallIt() {
+        let error = TranscriberError.modelNotInstalled(name: "Silero VAD", id: "silero-vad")
+
+        let refused = CommandLineOutput.describe(error, downloadsAllowed: false)
+        XCTAssertTrue(refused.contains("“Silero VAD”"), refused)
+        XCTAssertTrue(refused.contains("`transcriber models install silero-vad`"), refused)
+        XCTAssertTrue(refused.contains("--allow-downloads"), refused)
+        XCTAssertFalse(
+            refused.contains(error.localizedDescription), "renvoi aux réglages : \(refused)")
+
+        let allowed = CommandLineOutput.describe(error, downloadsAllowed: true)
+        XCTAssertTrue(allowed.contains("`transcriber models install silero-vad`"), allowed)
+        XCTAssertFalse(allowed.contains("--allow-downloads"), allowed)
+        XCTAssertFalse(
+            allowed.contains(error.localizedDescription), "renvoi aux réglages : \(allowed)")
+
+        let unavailable = CommandLineOutput.describe(
+            TranscriberError.modelUnavailable("pyannote"), downloadsAllowed: false)
+        XCTAssertTrue(unavailable.contains("--allow-downloads"), unavailable)
+    }
+
+    /// Pendant le téléchargement des modèles, la ligne restait sur « preparing 0 % » le temps
+    /// de plusieurs centaines de Mo : `overall` ne mesure que le traitement. Elle suit
+    /// maintenant l'avancement du téléchargement, et les étapes gardent le leur.
+    func testTheCommandLineProgressFollowsTheModelDownload() {
+        let download = PipelineProgress(
+            step: .preparing, stepFraction: 0, activity: .downloadingModels,
+            activityFraction: 0.42)
+        let line = CommandLineOutput.progressLine(for: download)
+        XCTAssertTrue(line.contains("downloading models"), line)
+        XCTAssertTrue(line.hasSuffix(" 42 %"), line)
+
+        let transcribing = PipelineProgress(step: .transcribing, stepFraction: 0.5)
+        let other = CommandLineOutput.progressLine(for: transcribing)
+        XCTAssertTrue(other.contains("transcribing"), other)
+        XCTAssertTrue(
+            other.hasSuffix(String(format: " %3.0f %%", transcribing.overall * 100)), other)
     }
 
     func testHelpSucceedsWhateverItsSpelling() throws {

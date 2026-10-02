@@ -108,6 +108,9 @@ public struct PipelineProgress: Sendable, Hashable {
         case detectingSpeech
         /// Reprise des passages qui ont dérivé dans une autre langue.
         case checkingLanguage
+        /// Téléchargement des modèles manquants, avant toute préparation des moteurs. Son
+        /// avancement, compté en octets, est dans `PipelineProgress.activityFraction`.
+        case downloadingModels
 
         /// Libellé à afficher à la place du nom de l'étape.
         public var label: String {
@@ -128,6 +131,10 @@ public struct PipelineProgress: Sendable, Hashable {
                 return NSLocalizedString(
                     "progress.activity.checkingLanguage", bundle: .module,
                     value: "Checking Language", comment: "")
+            case .downloadingModels:
+                return NSLocalizedString(
+                    "progress.activity.downloadingModels", bundle: .module,
+                    value: "Downloading Models", comment: "")
             }
         }
     }
@@ -145,6 +152,12 @@ public struct PipelineProgress: Sendable, Hashable {
     /// `JobItem.warnings`, rempli à la fin du travail, qui fait foi.
     public let warning: String?
     public let activity: Activity?
+    /// Avancement propre à l'activité, entre 0 et 1, quand il se mesure à part de l'étape.
+    ///
+    /// Sert au téléchargement des modèles : il précède le traitement, peut durer plus que lui,
+    /// et n'a pas de place dans `overall`, qui ne mesure que le traitement. La barre de
+    /// l'interface suit cette valeur quand elle est présente.
+    public let activityFraction: Double?
 
     /// Vrai quand l'avancement ne peut pas être mesuré : une barre indéterminée dit alors la
     /// vérité, là où une barre immobile fait croire à un blocage et pousse à annuler.
@@ -152,9 +165,21 @@ public struct PipelineProgress: Sendable, Hashable {
         activity == .preparingModels || activity == .groupingVoices
     }
 
+    /// Libellé de l'activité, suivi de son pourcentage quand il se mesure, par exemple
+    /// « Téléchargement des modèles (42 %) ». Nil sans activité.
+    public var activityLabel: String? {
+        guard let activity else { return nil }
+        guard let activityFraction else { return activity.label }
+        return String(
+            format: NSLocalizedString(
+                "progress.activity.withPercent", bundle: .module, value: "%1$@ (%2$lld%%)",
+                comment: "%1$@: activity, such as Downloading Models. %2$lld: percentage done."),
+            activity.label, Int64((activityFraction * 100).rounded(.down)))
+    }
+
     public init(
         step: Step, stepFraction: Double, estimatedRemaining: Double? = nil,
-        warning: String? = nil, activity: Activity? = nil
+        warning: String? = nil, activity: Activity? = nil, activityFraction: Double? = nil
     ) {
         self.step = step
         self.stepFraction = min(max(stepFraction, 0), 1)
@@ -162,6 +187,7 @@ public struct PipelineProgress: Sendable, Hashable {
         self.estimatedRemaining = estimatedRemaining
         self.warning = warning
         self.activity = activity
+        self.activityFraction = activityFraction.map { min(max($0, 0), 1) }
     }
 }
 
@@ -182,6 +208,8 @@ public actor TranscriptionPipeline {
     public nonisolated let transcriptionEngine: any TranscriptionEngine
     public nonisolated let diarizationEngine: any DiarizationEngine
     private let audioTools: AudioTools
+    /// Téléchargeur des modèles manquants. Les tests lui donnent un transport d'essai.
+    private let modelInstaller: ModelInstaller
 
     public init(
         store: LibraryStore,
@@ -199,13 +227,15 @@ public actor TranscriptionPipeline {
         workspace: Workspace,
         transcriptionEngine: any TranscriptionEngine,
         diarizationEngine: any DiarizationEngine,
-        audioTools: AudioTools
+        audioTools: AudioTools,
+        modelInstaller: ModelInstaller = ModelInstaller()
     ) {
         self.store = store
         self.workspace = workspace
         self.transcriptionEngine = transcriptionEngine
         self.diarizationEngine = diarizationEngine
         self.audioTools = audioTools
+        self.modelInstaller = modelInstaller
     }
 
     /// Traitements de l'audio que le pipeline délègue. Les tests les remplacent pour faire
@@ -219,6 +249,9 @@ public actor TranscriptionPipeline {
             @Sendable (
                 _ audio: URL, _ destination: URL, _ progress: @escaping @Sendable (Double) -> Void
             ) async throws -> SpeechTimeline?
+        /// Modèles du catalogue que `compactSpeech` chargera : le détecteur de parole pour
+        /// l'outil du système, rien pour un outil d'essai.
+        var speechModels: @Sendable () -> [ModelDescriptor] = { [] }
 
         static let system = AudioTools(
             enhance: { audio, destination, options in
@@ -228,7 +261,8 @@ public actor TranscriptionPipeline {
             compactSpeech: { audio, destination, progress in
                 try await SpeechCompactor.compact(
                     audioURL: audio, destination: destination, progress: progress)
-            })
+            },
+            speechModels: { ModelCatalog.voiceActivity.map { [$0] } ?? [] })
     }
 
     // MARK: - Modèles
@@ -241,6 +275,87 @@ public actor TranscriptionPipeline {
     public func prepareEngines() async throws {
         try await transcriptionEngine.prepare()
         try await diarizationEngine.prepare()
+    }
+
+    /// Modèles du catalogue que ce traitement chargera, chacun une fois.
+    ///
+    /// - Parameter reusesWords: relance de la diarisation qui réattribue les mots en place.
+    ///   Elle ne transcrit rien et ne demande que le diariseur ; si la piste a changé entre-temps
+    ///   et que le texte doit être refait, le moteur de transcription installe encore lui-même
+    ///   ce qui lui manque.
+    func requiredModels(options: ProcessingOptions, reusesWords: Bool) -> [ModelDescriptor] {
+        Self.deduplicated(
+            engineModels(reusesWords: reusesWords)
+                + speechModels(options: options, reusesWords: reusesWords))
+    }
+
+    /// Modèles des moteurs, sans lesquels le traitement ne peut pas aboutir.
+    private func engineModels(reusesWords: Bool) -> [ModelDescriptor] {
+        (reusesWords ? [] : transcriptionEngine.requiredModels) + diarizationEngine.requiredModels
+    }
+
+    /// Détecteur de parole de « Ignorer les silences », option qui sait s'en passer.
+    private func speechModels(options: ProcessingOptions, reusesWords: Bool) -> [ModelDescriptor] {
+        !reusesWords && options.removeSilences ? audioTools.speechModels() : []
+    }
+
+    private static func deduplicated(_ models: [ModelDescriptor]) -> [ModelDescriptor] {
+        var seen = Set<String>()
+        return models.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Installe les modèles manquants avant de préparer les moteurs, sous une activité à eux.
+    ///
+    /// Les moteurs installaient eux-mêmes un modèle manquant au moment de leur préparation :
+    /// 483 Mo se téléchargeaient sous « Préparation des modèles », libellé qui annonce une
+    /// trentaine de secondes de compilation, sans aucun avancement. Sans accord pour les
+    /// téléchargements, un modèle de moteur manquant fait échouer le traitement avant que
+    /// l'audio ne soit extrait pour rien, et l'erreur le nomme.
+    ///
+    /// Le détecteur de parole n'est jamais bloquant : « Ignorer les silences » sait s'en passer,
+    /// l'étape de transcription traite alors le fichier en entier et dit pourquoi les silences
+    /// sont restés. L'exiger ici faisait échouer tout le traitement, sans accord comme après un
+    /// téléchargement manqué, pour une option qui a son repli.
+    private func installMissingModels(
+        options: ProcessingOptions, reusesWords: Bool,
+        progress: @Sendable @escaping (PipelineProgress) -> Void
+    ) async throws {
+        let engines = ModelCatalog.missingModels(among: engineModels(reusesWords: reusesWords))
+        let engineIds = Set(engines.map(\.id))
+        let speech = ModelCatalog.missingModels(
+            among: speechModels(options: options, reusesWords: reusesWords)
+        ).filter {
+            !engineIds.contains($0.id)
+                && (ModelCatalog.downloadsAllowed || ModelCatalog.isInstalling($0))
+        }
+        let missing = engines + speech
+        guard !missing.isEmpty else { return }
+        // Sans accord, seul un téléchargement déjà lancé (bouton Télécharger) est attendu ;
+        // hors de ce cas, l'échec suit aussitôt et un téléchargement annoncé serait faux.
+        if ModelCatalog.downloadsAllowed || missing.contains(where: ModelCatalog.isInstalling) {
+            progress(
+                PipelineProgress(
+                    step: .preparing, stepFraction: 0, activity: .downloadingModels,
+                    activityFraction: 0))
+        }
+        let tally = DownloadTally(missing)
+        let report: @Sendable (ModelDescriptor, ModelInstallProgress) -> Void = {
+            descriptor, value in
+            progress(
+                PipelineProgress(
+                    step: .preparing, stepFraction: 0, activity: .downloadingModels,
+                    activityFraction: tally.record(value, for: descriptor)))
+        }
+        try await ModelCatalog.ensureInstalled(engines, installer: modelInstaller, progress: report)
+        guard !speech.isEmpty else { return }
+        do {
+            try await ModelCatalog.ensureInstalled(
+                speech, installer: modelInstaller, progress: report)
+        } catch let error where Self.isCancellation(error) {
+            throw error
+        } catch {
+            logger.warning("détecteur de parole non installé : \(error.localizedDescription)")
+        }
     }
 
     /// Libère les modèles. À n'appeler que hors traitement : la file s'en assure
@@ -354,6 +469,11 @@ public actor TranscriptionPipeline {
         var report = ProcessingReport()
         do {
             progress(PipelineProgress(step: .preparing, stepFraction: 0))
+
+            // --- 0 · Modèles manquants ----------------------------------------------------
+            try await installMissingModels(
+                options: options, reusesWords: reusesWords, progress: progress)
+            try checkStillWanted(recordingId)
 
             // --- 1 et 2 · Démultiplexage et normalisation ------------------------------
             let normalization = try await normalizeStep(
@@ -508,6 +628,11 @@ public actor TranscriptionPipeline {
             try? store.clearCheckpoint(recordingId: recordingId, stage: .diarized)
             try? store.clearCheckpoint(recordingId: recordingId, stage: .transcribed)
 
+            // La recherche par le sens trouve le fichier dès la fin du traitement, avant les
+            // scripts qui voudraient l'y chercher : seul l'écran de recherche de l'application
+            // tenait l'index à jour, et la ligne de commande ne le faisait jamais.
+            if finalStatus == .done { indexForSemanticSearch(recordingId) }
+
             // Export automatique vers le dossier de notes, avant les scripts pour qu'un
             // script puisse travailler sur le fichier produit. Un échec d'écriture est
             // rapporté à l'appelant, jamais écrit dans `errorMessage` : cette colonne dit que
@@ -538,6 +663,12 @@ public actor TranscriptionPipeline {
                 for outcome in outcomes where !outcome.succeeded {
                     logger.warning(
                         "script \(outcome.script.name) : \(outcome.errorOutput)")
+                    // Le journal seul ne se voyait pas : l'utilisateur croyait faite une
+                    // publication qui n'avait pas eu lieu.
+                    guard let summary = outcome.failureSummary else { continue }
+                    report.warnings.append(
+                        ProcessingWarning(kind: .postProcessingScript, message: summary))
+                    progress(PipelineProgress(step: .finishing, stepFraction: 0.95, warning: summary))
                 }
             }
 
@@ -558,6 +689,18 @@ public actor TranscriptionPipeline {
                     errorMessage: .some(error.localizedDescription))
             }
             throw error
+        }
+    }
+
+    /// Indexe l'enregistrement pour la recherche par le sens. Seuls les passages nouveaux ou
+    /// modifiés sont calculés, et un échec ne remet pas en cause la transcription : une langue
+    /// que la recherche ne couvre pas est attendue, tout autre échec va au journal.
+    private func indexForSemanticSearch(_ recordingId: Int64) {
+        do {
+            try SemanticIndex(store: store).index(recordingId: recordingId)
+        } catch is SemanticIndex.LanguageFailure {
+        } catch {
+            logger.warning("index de recherche par le sens : \(error.localizedDescription)")
         }
     }
 
@@ -673,10 +816,17 @@ public actor TranscriptionPipeline {
         let enhancedDestination = directory.appendingPathComponent("audio-16k-traite.wav")
 
         // Les réglages ont pu changer depuis le lancement, notamment la piste et les canaux
-        // choisis dans « Piste et canaux » juste avant de relancer.
-        let current = (try? store.recording(id: recordingId)) ?? recording
+        // choisis dans « Piste et canaux » juste avant de relancer. L'original, lui, a pu être
+        // rangé ou renommé depuis l'import : son signet le retrouve avant toute lecture de la
+        // source, pour l'extraction comme pour juger l'audio d'une version antérieure. Resté
+        // introuvable, il laisse l'inspection dire qu'il manque.
+        let current =
+            (try? MediaImporter(store: store, workspace: workspace).relocateSource(of: recordingId))
+            ?? (try? store.recording(id: recordingId)) ?? recording
         recording.channelMode = current.channelMode
         recording.audioTrackIndex = current.audioTrackIndex
+        recording.sourcePath = current.sourcePath
+        recording.sourceBookmark = current.sourceBookmark
 
         let previous = (try? store.checkpoint(recordingId: recordingId, stage: .normalized))
             .flatMap { $0 }
@@ -1272,6 +1422,36 @@ public actor TranscriptionPipeline {
                 try value.update(db)
             }
         }
+    }
+}
+
+/// Avancement cumulé du téléchargement de plusieurs modèles, en octets.
+///
+/// Les comptes rendus arrivent modèle par modèle, depuis la tâche de chaque installation. Le
+/// pourcentage ne recule jamais : un fichier repris de zéro après une coupure ne fait pas
+/// revenir la barre en arrière.
+final class DownloadTally: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completed: [String: Int64] = [:]
+    private var totals: [String: Int64]
+    private var reported: Double = 0
+
+    init(_ descriptors: [ModelDescriptor]) {
+        totals = Dictionary(
+            descriptors.map { ($0.id, $0.downloadSizeBytes) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Note l'avancement d'un modèle et rend la part faite de l'ensemble, entre 0 et 1.
+    func record(_ value: ModelInstallProgress, for descriptor: ModelDescriptor) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        if value.totalBytes > 0 { totals[descriptor.id] = value.totalBytes }
+        completed[descriptor.id] = max(completed[descriptor.id] ?? 0, value.completedBytes)
+        let total = totals.values.reduce(0, +)
+        guard total > 0 else { return reported }
+        let done = totals.keys.reduce(Int64(0)) { $0 + min(completed[$1] ?? 0, totals[$1] ?? 0) }
+        reported = max(reported, min(1, Double(done) / Double(total)))
+        return reported
     }
 }
 

@@ -133,6 +133,14 @@ public protocol TranscriptionEngine: Sendable {
         language: String?,
         progress: @Sendable @escaping (Double) -> Void
     ) async throws -> TranscriptionOutput
+    /// Modèles du catalogue que ce moteur chargera, à installer avant sa préparation.
+    ///
+    /// Le traitement les télécharge sous une activité visible, avec leur avancement, avant de
+    /// préparer le moteur. Vide pour un moteur qui ne lit pas le catalogue : dossier imposé,
+    /// moteur d'essai. Déduire ces modèles du seul identifiant ne marcherait pas : un
+    /// identifiant inconnu du catalogue désigne le modèle par défaut, qu'un tel moteur ne
+    /// chargera jamais.
+    var requiredModels: [ModelDescriptor] { get }
     /// Re-transcrit un extrait isolé, hors du contexte qui l'entoure.
     ///
     /// Sert à réparer un passage suspect : soumis seul, un fragment court échappe aux
@@ -148,6 +156,8 @@ public protocol DiarizationEngine: Sendable {
     var identifier: String { get }
     var displayName: String { get }
     var isPrepared: Bool { get async }
+    /// Modèles du catalogue que ce moteur chargera (voir `TranscriptionEngine.requiredModels`).
+    var requiredModels: [ModelDescriptor] { get }
     func prepare() async throws
     /// - Parameter audioURL: fichier WAV normalisé 16 kHz mono produit par le prétraitement.
     /// - Returns: les tours de parole, éventuellement superposés quand deux voix parlent en
@@ -173,12 +183,17 @@ extension TranscriptionEngine {
     public var isPrepared: Bool {
         get async { true }
     }
+
+    /// Un moteur qui ne déclare rien ne dépend pas du catalogue.
+    public var requiredModels: [ModelDescriptor] { [] }
 }
 
 extension DiarizationEngine {
     public var isPrepared: Bool {
         get async { true }
     }
+
+    public var requiredModels: [ModelDescriptor] { [] }
 
     public func diarize(
         audioURL: URL,

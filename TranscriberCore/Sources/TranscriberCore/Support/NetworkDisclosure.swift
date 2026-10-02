@@ -152,8 +152,8 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
                 "network.destination.analysis",
                 "api.anthropic.com, api.openai.com, a local Ollama server (127.0.0.1:11434), or the address you enter"
             ),
-            // Texte et traductions préparés par le lot C4 (C4-core.json) : la déduction des
-            // noms des locuteurs passe par le même service que le résumé.
+            // La déduction des noms des locuteurs passe par le même service que le résumé :
+            // le déclencheur la nomme avec les autres fonctions.
             trigger: Text(
                 "network.trigger.analysis.v2",
                 "You run a summary, meeting notes, a question or Name from Context (speaker names) while the external analysis service is turned on."
@@ -170,7 +170,6 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
                 "network.destination.subscription",
                 "The company behind the tool you chose: Anthropic for Claude Code, OpenAI for Codex CLI"
             ),
-            // Texte et traductions préparés par le lot C4 (C4-core.json).
             trigger: Text(
                 "network.trigger.subscription.v3",
                 "You run an analysis while Claude Code or Codex CLI is the chosen provider. The tool, installed on this Mac, sends the transcript to the company behind it, with the account signed in to it."

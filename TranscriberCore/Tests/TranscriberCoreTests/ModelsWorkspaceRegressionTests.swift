@@ -6,7 +6,7 @@ import XCTest
 
 @testable import TranscriberCore
 
-/// Non-régressions du lot « modèles, espace de travail, import et réseau » : lecture des
+/// Non-régressions des modèles, de l'espace de travail, de l'import et du réseau : lecture des
 /// fichiers importés, dossier surveillé, catalogue et installation des modèles, déplacement de
 /// l'espace de travail, ressources du cœur.
 final class ModelsWorkspaceRegressionTests: XCTestCase {
@@ -18,7 +18,7 @@ final class ModelsWorkspaceRegressionTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("c3-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("models-workspace-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     }
 
@@ -1514,6 +1514,237 @@ final class ModelsWorkspaceRegressionTests: XCTestCase {
 
         XCTAssertNil(try importer.relocateSource(of: try XCTUnwrap(recording.id)))
         XCTAssertNil(MediaImporter.currentSourceURL(of: recording))
+    }
+
+    // MARK: - Modèles installés par le traitement
+
+    /// Transcription d'essai qui dépend d'un modèle du catalogue, et note s'il était en place
+    /// au moment de sa préparation.
+    private actor CatalogBackedTranscriptionEngine: TranscriptionEngine {
+        nonisolated let identifier = "asr-catalogue"
+        nonisolated let displayName = "ASR d'essai (catalogue)"
+        nonisolated let requiredModels: [ModelDescriptor]
+        private(set) var modelInstalledAtPreparation: [Bool] = []
+        private var prepared = false
+
+        init(requiredModels: [ModelDescriptor]) {
+            self.requiredModels = requiredModels
+        }
+
+        var isPrepared: Bool { prepared }
+
+        func prepare() async throws {
+            modelInstalledAtPreparation.append(
+                requiredModels.allSatisfy { ModelCatalog.state(of: $0).isInstalled })
+            prepared = true
+        }
+
+        func release() async { prepared = false }
+
+        func transcribe(
+            audioURL: URL, language: String?, progress: @Sendable @escaping (Double) -> Void
+        ) async throws -> TranscriptionOutput {
+            progress(1)
+            return TranscriptionOutput(
+                text: "Bonjour.", words: [TranscribedWord(text: "Bonjour.", start: 0.2, end: 0.8)],
+                language: "fr")
+        }
+
+        func transcribeExcerpt(samples: [Float], language: String?) async throws
+            -> TranscriptionOutput
+        {
+            TranscriptionOutput(text: "", words: [], language: language)
+        }
+    }
+
+    /// Traitement d'un fichier d'une seconde par un moteur qui demande `requiredModels`, servis
+    /// par `server`.
+    private func catalogBackedProcessing(
+        requiredModels: [ModelDescriptor], server: FakeModelServer,
+        audioTools: TranscriptionPipeline.AudioTools = .system
+    ) throws -> (TranscriptionPipeline, CatalogBackedTranscriptionEngine, LibraryStore, Int64) {
+        let store = try makeStore()
+        let workspace = Workspace(root: scratch.appendingPathComponent("Workspace", isDirectory: true))
+        try workspace.prepare()
+        let source = try makeWave(at: scratch.appendingPathComponent("entretien.wav"))
+        let inserted = try store.insert(
+            Recording(sourcePath: source.path, title: "Entretien", fileFormat: "wav"))
+        let engine = CatalogBackedTranscriptionEngine(requiredModels: requiredModels)
+        let pipeline = TranscriptionPipeline(
+            store: store, workspace: workspace, transcriptionEngine: engine,
+            diarizationEngine: ScriptedDiarizationEngine(
+                segments: [DiarizedSegment(speakerLabel: "S1", start: 0, end: 1)]),
+            audioTools: audioTools, modelInstaller: ModelInstaller(transport: server.transport))
+        return (pipeline, engine, store, try XCTUnwrap(inserted.id))
+    }
+
+    private func quietOptions() -> ProcessingOptions {
+        var options = ProcessingOptions.default
+        options.identifySpeakers = false
+        options.languageRepair = LanguageRepair.Options(isEnabled: false)
+        return options
+    }
+
+    /// Un modèle manquant se téléchargeait pendant « Préparation des modèles », libellé qui
+    /// annonce une trentaine de secondes de compilation : 483 Mo sans un chiffre pour dire où
+    /// en était le transfert. Il se télécharge maintenant avant toute préparation, sous une
+    /// activité à lui, avec son pourcentage.
+    func testProcessingDownloadsAMissingModelUnderItsOwnActivityBeforePreparingTheEngines()
+        async throws
+    {
+        let (models, _) = isolateModelLocations()
+        ModelCatalog.setDownloadsAllowed(true)
+        let (manifest, contents) = makeFakeModel()
+        let server = FakeModelServer(contents: contents)
+        let descriptor = fakeDescriptor(manifest, in: models)
+        let (pipeline, engine, store, id) = try catalogBackedProcessing(
+            requiredModels: [descriptor], server: server)
+        let log = PipelineProgressLog()
+
+        try await pipeline.process(recordingId: id, options: quietOptions()) { log.record($0) }
+
+        let downloads = log.all.filter { $0.activity == .downloadingModels }
+        XCTAssertFalse(downloads.isEmpty, "le téléchargement passait sous « Préparation des modèles »")
+        let fractions = downloads.compactMap(\.activityFraction)
+        XCTAssertEqual(fractions.count, downloads.count, "chaque annonce porte son avancement")
+        XCTAssertEqual(fractions, fractions.sorted(), "le pourcentage ne recule jamais")
+        XCTAssertEqual(fractions.last, 1)
+        let label = try XCTUnwrap(downloads.last?.activityLabel)
+        XCTAssertTrue(label.contains("100"), label)
+        XCTAssertTrue(label.contains(PipelineProgress.Activity.downloadingModels.label), label)
+
+        let all = log.all
+        let firstDownload = try XCTUnwrap(all.firstIndex { $0.activity == .downloadingModels })
+        let firstPreparation = try XCTUnwrap(all.firstIndex { $0.activity == .preparingModels })
+        XCTAssertLessThan(firstDownload, firstPreparation)
+        let installedAtPreparation = await engine.modelInstalledAtPreparation
+        XCTAssertEqual(installedAtPreparation, [true])
+        XCTAssertTrue(ModelCatalog.state(of: descriptor).isInstalled)
+        XCTAssertEqual(try store.recording(id: id)?.status, .done)
+    }
+
+    /// Sans accord, le traitement s'arrête avant d'extraire l'audio, sur une erreur qui nomme le
+    /// modèle manquant, et n'annonce pas un téléchargement qui n'aura pas lieu.
+    func testProcessingWithoutConsentStopsOnTheMissingModelBeforeAnyWork() async throws {
+        let (models, _) = isolateModelLocations()
+        ModelCatalog.setDownloadsAllowed(false)
+        let (manifest, contents) = makeFakeModel()
+        let server = FakeModelServer(contents: contents)
+        let descriptor = fakeDescriptor(manifest, in: models)
+        let (pipeline, engine, store, id) = try catalogBackedProcessing(
+            requiredModels: [descriptor], server: server)
+        let log = PipelineProgressLog()
+
+        do {
+            try await pipeline.process(recordingId: id, options: quietOptions()) { log.record($0) }
+            XCTFail("le traitement a continué sans son modèle")
+        } catch {
+            guard case TranscriberError.modelNotInstalled(let name, let modelId) = error else {
+                return XCTFail("raison inattendue : \(error)")
+            }
+            XCTAssertEqual(modelId, "modele-essai")
+            XCTAssertEqual(name, "Modèle d'essai")
+        }
+
+        XCTAssertTrue(server.requests.isEmpty)
+        let preparations = await engine.modelInstalledAtPreparation
+        XCTAssertEqual(preparations, [], "le moteur s'est préparé sans son modèle")
+        XCTAssertFalse(log.all.contains { $0.activity == .downloadingModels })
+        XCTAssertFalse(log.all.contains { $0.step == .extracting }, "l'audio était extrait pour rien")
+        let row = try XCTUnwrap(store.recording(id: id))
+        XCTAssertEqual(row.status, .failed)
+        XCTAssertTrue(row.errorMessage?.contains("Modèle d'essai") == true, row.errorMessage ?? "")
+    }
+
+    /// « Ignorer les silences » sait se passer du détecteur de parole : sans lui, le fichier est
+    /// transcrit en entier et l'avertissement dit pourquoi. Sans accord pour les téléchargements,
+    /// l'installation préalable des modèles levait pourtant `modelNotInstalled` pour Silero VAD
+    /// et faisait échouer tout le traitement, alors que rien d'indispensable ne manquait.
+    func testWithoutConsentAMissingSpeechDetectorOnlySkipsTheSilenceRemoval() async throws {
+        _ = isolateModelLocations()
+        ModelCatalog.setDownloadsAllowed(false)
+        let (_, contents) = makeFakeModel()
+        let server = FakeModelServer(contents: contents)
+        let (pipeline, _, store, id) = try catalogBackedProcessing(
+            requiredModels: [], server: server)
+        var options = quietOptions()
+        options.removeSilences = true
+        let log = PipelineProgressLog()
+
+        let report = try await pipeline.process(recordingId: id, options: options) {
+            log.record($0)
+        }
+
+        XCTAssertEqual(try store.recording(id: id)?.status, .done)
+        let skipped = report.warnings.filter { $0.kind == .silenceSkipping }
+        XCTAssertEqual(skipped.count, 1, "le repli ne disait pas pourquoi l'option était sans effet")
+        XCTAssertTrue(skipped.first?.message.contains("Silero VAD") == true, skipped.first?.message ?? "")
+        XCTAssertTrue(server.requests.isEmpty)
+        XCTAssertFalse(log.all.contains { $0.activity == .downloadingModels })
+    }
+
+    /// Même repli quand le téléchargement du détecteur, permis, échoue (réseau coupé, empreinte
+    /// fausse) : l'option est sans effet et le dit, le fichier est transcrit en entier.
+    func testAFailedDownloadOfTheSpeechDetectorOnlySkipsTheSilenceRemoval() async throws {
+        let (models, _) = isolateModelLocations()
+        ModelCatalog.setDownloadsAllowed(true)
+        let (manifest, contents) = makeFakeModel()
+        let server = FakeModelServer(contents: contents)
+        server.corrupt = true
+        let detector = fakeDescriptor(manifest, in: models)
+        // Comme `SpeechCompactor`, l'outil d'essai refuse de travailler sans son modèle.
+        let tools = TranscriptionPipeline.AudioTools(
+            enhance: { _, _, _ in nil },
+            compactSpeech: { _, _, _ in
+                throw TranscriberError.modelNotInstalled(name: detector.name, id: detector.id)
+            },
+            speechModels: { [detector] })
+        let (pipeline, _, store, id) = try catalogBackedProcessing(
+            requiredModels: [], server: server, audioTools: tools)
+        var options = quietOptions()
+        options.removeSilences = true
+
+        let report = try await pipeline.process(recordingId: id, options: options) { _ in }
+
+        XCTAssertFalse(server.requests.isEmpty, "le téléchargement permis n'a pas été tenté")
+        XCTAssertFalse(ModelCatalog.state(of: detector).isInstalled)
+        XCTAssertEqual(try store.recording(id: id)?.status, .done)
+        XCTAssertEqual(report.warnings.filter { $0.kind == .silenceSkipping }.count, 1)
+    }
+
+    /// Les moteurs réels déclarent ce qu'ils chargeront du catalogue : le traitement installe
+    /// donc les mêmes modèles que ceux proposés au premier lancement. Un dossier imposé ne
+    /// demande rien au catalogue, et une relance de la diarisation qui garde les mots ne
+    /// demande pas le modèle de transcription.
+    func testTheProcessingRequiresWhatTheRealEnginesLoadFromTheCatalog() async throws {
+        _ = isolateModelLocations()
+        let store = try makeStore()
+        let workspace = Workspace(root: scratch.appendingPathComponent("Workspace", isDirectory: true))
+        var options = ProcessingOptions.default
+        options.removeSilences = true
+
+        let catalog = TranscriptionPipeline(
+            store: store, workspace: workspace,
+            transcriptionEngine: ParakeetEngine(modelId: "parakeet-tdt-0.6b-v3"),
+            diarizationEngine: FluidDiarizationEngine())
+        let full = await catalog.requiredModels(options: options, reusesWords: false)
+        XCTAssertEqual(
+            full.map(\.id),
+            ModelCatalog.requiredModels(transcriptionModelId: "parakeet-tdt-0.6b-v3", skipsSilences: true)
+                .map(\.id))
+        let rediarization = await catalog.requiredModels(options: options, reusesWords: true)
+        XCTAssertEqual(rediarization.map(\.id), ["pyannote-community-1"])
+
+        let explicit = TranscriptionPipeline(
+            store: store, workspace: workspace,
+            transcriptionEngine: ParakeetEngine(
+                modelId: "parakeet-tdt-0.6b-v3", modelsDirectory: scratch),
+            diarizationEngine: FluidDiarizationEngine(modelsDirectory: scratch),
+            audioTools: TranscriptionPipeline.AudioTools(
+                enhance: { _, _, _ in nil }, compactSpeech: { _, _, _ in nil }),
+            modelInstaller: ModelInstaller())
+        let none = await explicit.requiredModels(options: options, reusesWords: false)
+        XCTAssertEqual(none.map(\.id), [])
     }
 }
 

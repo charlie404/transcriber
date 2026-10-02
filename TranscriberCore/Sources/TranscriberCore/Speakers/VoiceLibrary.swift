@@ -33,7 +33,10 @@ public struct VoiceLibrary: Sendable {
 
     public func allPeople() throws -> [PersonSummary] {
         try store.database.read { db in
-            let people = try Person.order(Column("name")).fetchAll(db)
+            // Ordre du Finder, comme les dossiers et les étiquettes : « Émilie » avant « Zoé ».
+            let people = try Person.order(
+                Column("name").collating(.localizedStandardCompare), Column("id")
+            ).fetchAll(db)
             return try people.map { person in
                 let personId = person.id ?? 0
                 let embeddings = try VoiceEmbedding

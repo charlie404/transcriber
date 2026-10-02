@@ -220,7 +220,10 @@ extension LibraryStore {
     /// Arborescence complète, avec le nombre d'enregistrements par dossier.
     public func folderTree() throws -> [FolderNode] {
         try database.read { db in
-            let folders = try Folder.order(Column("name")).fetchAll(db)
+            // Même ordre que `allFolders()`, celui du Finder, à chaque niveau de l'arbre.
+            let folders = try Folder.order(
+                Column("name").collating(.localizedStandardCompare), Column("id")
+            ).fetchAll(db)
             let counts = try Row.fetchAll(
                 db, sql: "SELECT folderId, COUNT(*) AS n FROM recording WHERE folderId IS NOT NULL GROUP BY folderId"
             ).reduce(into: [Int64: Int]()) { result, row in
@@ -487,7 +490,7 @@ extension LibraryStore {
                     SELECT tag.* FROM tag
                       JOIN recordingTag ON recordingTag.tagId = tag.id
                      WHERE recordingTag.recordingId = ?
-                     ORDER BY tag.name
+                     ORDER BY tag.name COLLATE \(DatabaseCollation.localizedStandardCompare.name), tag.id
                     """,
                 arguments: [recordingId])
         }
@@ -499,7 +502,8 @@ extension LibraryStore {
                 db,
                 sql: """
                     SELECT tag.*, (SELECT COUNT(*) FROM recordingTag WHERE tagId = tag.id) AS usage
-                      FROM tag ORDER BY tag.name
+                      FROM tag
+                     ORDER BY tag.name COLLATE \(DatabaseCollation.localizedStandardCompare.name), tag.id
                     """)
             return try rows.map { (try Tag(row: $0), $0["usage"] ?? 0) }
         }

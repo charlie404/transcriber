@@ -674,8 +674,13 @@ public final class LibraryStore: Sendable {
 
     // MARK: - Dossiers et étiquettes
 
+    /// Dossiers rangés comme le Finder les range : sans accent ni casse, « 9 » avant « 10 ».
+    /// Le tri par octets mettait « Équipe produit » après « Rue commune ».
     public func allFolders() throws -> [Folder] {
-        try database.read { db in try Folder.order(Column("name")).fetchAll(db) }
+        try database.read { db in
+            try Folder.order(Column("name").collating(.localizedStandardCompare), Column("id"))
+                .fetchAll(db)
+        }
     }
 
     @discardableResult
@@ -687,8 +692,12 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    /// Étiquettes rangées comme les dossiers.
     public func allTags() throws -> [Tag] {
-        try database.read { db in try Tag.order(Column("name")).fetchAll(db) }
+        try database.read { db in
+            try Tag.order(Column("name").collating(.localizedStandardCompare), Column("id"))
+                .fetchAll(db)
+        }
     }
 
     // MARK: - Corrections manuelles

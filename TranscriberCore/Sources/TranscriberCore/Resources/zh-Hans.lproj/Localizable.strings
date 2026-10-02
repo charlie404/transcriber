@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "正在检查语言";
 "pipeline.enhancementFailed" = "无法进行响度标准化和降噪（%@）。已使用原始音频。";
 "pipeline.silenceSkippingFailed" = "无法跳过静音（%@）。已转写整个文件。";
+"progress.activity.downloadingModels" = "正在下载模型";
+"progress.activity.withPercent" = "%1$@（%2$lld%%）";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "音频引擎不可用";

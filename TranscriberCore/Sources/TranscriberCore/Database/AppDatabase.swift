@@ -343,7 +343,13 @@ public final class AppDatabase: Sendable {
                 columns: ["conversationId", "id"])
         }
 
-        // MARK: Lot C1 (données, édition, bibliothèque)
+        // MARK: Version 1.0
+
+        // Les identifiants des migrations qui suivent (`rel-c1-…`, `rel-c4-…`, `rel-c2-…`)
+        // sont figés, préfixes compris. GRDB tient une migration pour appliquée d'après son
+        // seul nom, et des bibliothèques portent déjà ces noms avec ce schéma : une migration
+        // renommée serait rejouée sur une base qui l'a déjà reçue, échouerait sur une table ou
+        // une colonne existante, et bloquerait toutes les suivantes.
 
         // Registre des corrections manuelles : un retraitement remplace la transcription, et
         // ce registre dit, avant de le lancer, ce qu'il emporterait. La cascade l'efface avec
@@ -402,7 +408,7 @@ public final class AppDatabase: Sendable {
                 columns: ["title", "notes"], watched: ["title", "notes"])
         }
 
-        // Lot C4 · Recherche par le sens fondée sur les termes de chaque passage.
+        // Recherche par le sens fondée sur les termes de chaque passage.
         //
         // Chaque ligne garde le texte qu'elle décrit et la langue de ses termes : une
         // correction, une scission, une fusion ou un retraitement se détectent alors par une
@@ -417,15 +423,14 @@ public final class AppDatabase: Sendable {
             }
         }
 
-        // MARK: Lot C2 (traitement) : file de traitement persistée
-        // La file ne vivait qu'en mémoire : ⌘Q ou un plantage au milieu d'un lot de vingt
-        // fichiers n'en laissait proposer qu'un à la reprise, et les dix-neuf autres gardaient
-        // l'horloge « en attente » sans plus jamais être traités. Une ligne par travail en
-        // file, emportée avec l'enregistrement qu'elle désigne.
-        // Nom et schéma à garder tels quels : des passes de tests de développement ont pu
-        // appliquer cette migration à une bibliothèque réelle. `ifNotExists` couvre le cas où
-        // elle serait renommée malgré tout : une base portant déjà la table échouerait sinon
-        // sur elle, et ne recevrait plus aucune migration suivante.
+        // File de traitement persistée. La file ne vivait qu'en mémoire : ⌘Q ou un plantage
+        // au milieu d'un lot de vingt fichiers n'en laissait proposer qu'un à la reprise, et
+        // les dix-neuf autres gardaient l'horloge « en attente » sans plus jamais être traités.
+        // Une ligne par travail en file, emportée avec l'enregistrement qu'elle désigne.
+        // Des passes de tests de développement ont pu appliquer cette migration à une
+        // bibliothèque réelle. `ifNotExists` couvre le cas où elle serait renommée malgré
+        // tout : une base portant déjà la table échouerait sinon sur elle, et ne recevrait
+        // plus aucune migration suivante.
         migrator.registerMigration("rel-c2-jobQueue") { db in
             try db.create(table: "queuedJob", options: .ifNotExists) { t in
                 t.primaryKey("recordingId", .integer)

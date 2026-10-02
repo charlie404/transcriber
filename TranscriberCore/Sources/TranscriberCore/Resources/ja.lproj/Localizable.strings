@@ -274,6 +274,8 @@
 "progress.activity.checkingLanguage" = "言語を確認中";
 "pipeline.enhancementFailed" = "音量の正規化とノイズ低減を適用できませんでした（%@）。元の音声を使用しました。";
 "pipeline.silenceSkippingFailed" = "無音をスキップできませんでした（%@）。ファイル全体を文字起こししました。";
+"progress.activity.downloadingModels" = "モデルをダウンロード中";
+"progress.activity.withPercent" = "%1$@（%2$lld%%）";
 
 /* Recording/AudioDevices.swift */
 "recording.audioEngineUnavailable" = "オーディオエンジンを利用できません";
