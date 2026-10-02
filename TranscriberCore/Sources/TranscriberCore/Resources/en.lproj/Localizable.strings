@@ -25,6 +25,17 @@
 /* Automation/PostProcessingScript.swift */
 "script.notExecutable" = "File is not executable: %@";
 "script.timedOut" = "The script ran longer than %lld seconds and was stopped.";
+"script.variable.recordingId" = "Identifier of the recording in the library";
+"script.variable.title" = "Title of the recording";
+"script.variable.source" = "Path of the original file";
+"script.variable.duration" = "Duration in seconds";
+"script.variable.language" = "Language of the transcript, as an ISO code";
+"script.variable.speakers" = "Names of the speakers, separated by commas";
+"script.variable.workspace" = "Folder of the Transcriber library";
+"script.failure.notRun" = "%1$@ could not run to completion: %2$@";
+"script.failure.code" = "%1$@ failed with code %2$lld.";
+"script.failure.codeWithDetail" = "%1$@ failed with code %2$lld: %3$@";
+"script.signal" = "The script was stopped by signal %lld (%@).";
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "Imported Media";
@@ -111,6 +122,28 @@
 "export.template.quotes.name" = "Article Quotes";
 "export.template.verbatim.content" = "{{title}}\nDuration: {{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
 "export.template.verbatim.name" = "Hearing Transcript";
+"export.template.variable.title" = "Title of the recording";
+"export.template.variable.date" = "Date of the recording, or of the import when it is unknown";
+"export.template.variable.importedDate" = "Date the file was added to the library";
+"export.template.variable.duration" = "Duration of the recording";
+"export.template.variable.language" = "Language of the transcript";
+"export.template.variable.model" = "Transcription model";
+"export.template.variable.speakerCount" = "Number of speakers";
+"export.template.variable.source" = "Path of the original file";
+"export.template.variable.summary" = "Summary of the recording, when there is one";
+"export.template.variable.notes" = "Notes attached to the recording";
+"export.template.variable.fullText" = "Whole transcript, one segment per line";
+"export.template.variable.segmentSpeaker" = "Speaker of the segment";
+"export.template.variable.segmentText" = "Text of the segment";
+"export.template.variable.segmentStart" = "Time at which the segment starts";
+"export.template.variable.segmentEnd" = "Time at which the segment ends";
+"export.template.variable.segmentConfidence" = "Recognition confidence of the segment";
+"export.template.variable.speakerName" = "Name of the speaker";
+"export.template.variable.speakingTime" = "Speaking time of the speaker";
+"export.template.variable.turnCount" = "Number of speaking turns";
+"export.template.notAFile" = "This template is not a file: %@";
+"export.template.tooLarge" = "This template is larger than 512 KB: %@";
+"export.template.notText" = "This template is not UTF-8 text: %@";
 
 /* Export/TranscriptExporter.swift */
 "export.format.csv" = "CSV (.csv)";
@@ -119,7 +152,7 @@
 "export.format.json" = "Full JSON (.json)";
 "export.format.markdown" = "Markdown (.md)";
 "export.format.pdf" = "PDF (.pdf)";
-"export.format.premiereMarkers" = "Premiere Markers (.txt)";
+"export.format.premiereMarkers" = "Premiere Pro Markers (.xml)";
 "export.format.rttm" = "RTTM (.rttm)";
 "export.format.srt" = "SRT Subtitles (.srt)";
 "export.format.tsv" = "TSV (.tsv)";
@@ -127,6 +160,7 @@
 "export.format.vtt" = "WebVTT Subtitles (.vtt)";
 "export.meta.importedOn" = "Imported on %@";
 "export.meta.model" = "Model: %@";
+"export.meta.recordedOn" = "Recorded on %@";
 
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ failed: %2$@";

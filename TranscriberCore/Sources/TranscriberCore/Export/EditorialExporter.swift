@@ -54,25 +54,123 @@ public enum EditorialExporter {
             """
     }
 
-    /// Marqueurs Adobe Premiere Pro, au format tabulé accepté à l'import.
-    public static func premiereMarkers(_ document: TranscriptDocument, frameRate: Double = 25)
+    /// Marqueurs pour Adobe Premiere Pro, dans un XML Final Cut Pro 7 (`xmeml`).
+    ///
+    /// Premiere Pro n'importe aucune liste de marqueurs : son export de marqueurs (CSV, HTML)
+    /// ne se relit pas, et l'import d'un fichier tabulé est une demande encore ouverte sur
+    /// le forum d'Adobe. Il importe en revanche un XML Final Cut Pro 7 par Fichier ▸
+    /// Importer, et Adobe documente qu'il en garde les marqueurs de séquence. Le fichier
+    /// produit est donc une séquence qui porte le média sur sa piste et un marqueur par
+    /// segment : le locuteur en nom, le texte en commentaire, la durée du segment en durée.
+    public static func premiereXML(_ document: TranscriptDocument, frameRate: Int = 25)
         -> String
     {
-        var lines = ["Marker Name\tDescription\tIn\tOut\tDuration\tMarker Type"]
-        for segment in document.segments {
-            let speaker = markerCell(document.speaker(id: segment.speakerId)?.resolvedName ?? "-")
-            let text = markerCell(segment.text)
-            lines.append(
-                [
-                    speaker,
-                    text,
-                    timecode(segment.start, frameRate: frameRate),
-                    timecode(segment.end, frameRate: frameRate),
-                    timecode(segment.duration, frameRate: frameRate),
-                    "Comment",
-                ].joined(separator: "\t"))
+        let total = max(1, frames(document.duration, frameRate: frameRate, rounding: .up))
+        let title = escape(document.recording.title)
+        let fileName = escape(document.recording.sourceURL.lastPathComponent)
+        let isVideo = document.recording.mediaKind == .video
+        // La bibliothèque ne retient pas le nombre de canaux du fichier : deux, celui d'un
+        // fichier stéréo, est écrit faute de mieux. L'effet d'une valeur fausse sur l'import
+        // n'a pas pu être vérifié, faute de Premiere sur la machine de développement.
+        let channels = 2
+        let rate = """
+            <rate><timebase>\(frameRate)</timebase><ntsc>FALSE</ntsc></rate>
+            """
+
+        // Le fichier n'est décrit qu'une fois ; la seconde piste y renvoie par son
+        // identifiant, la forme que prévoit le format xmeml pour un média réutilisé.
+        let fileDefinition = """
+            <file id="file-1">
+                              <name>\(fileName)</name>
+                              <pathurl>\(escape(pathURL(for: document.recording.sourcePath)))</pathurl>
+                              \(rate)
+                              <duration>\(total)</duration>
+                              <media>\(isVideo ? "<video></video>" : "")<audio><channelcount>\(channels)</channelcount></audio></media>
+                            </file>
+            """
+
+        func clip(id: String, mediaType: String, file: String) -> String {
+            """
+                      <track>
+                          <clipitem id="\(id)">
+                            <name>\(fileName)</name>
+                            <duration>\(total)</duration>
+                            \(rate)
+                            <start>0</start>
+                            <end>\(total)</end>
+                            <in>0</in>
+                            <out>\(total)</out>
+                            \(file)
+                            <sourcetrack><mediatype>\(mediaType)</mediatype><trackindex>1</trackindex></sourcetrack>
+                          </clipitem>
+                        </track>
+            """
         }
-        return lines.joined(separator: "\n")
+
+        let videoTrack =
+            isVideo ? clip(id: "clipitem-1", mediaType: "video", file: fileDefinition) : ""
+        let audioTrack = clip(
+            id: "clipitem-2", mediaType: "audio",
+            file: isVideo ? "<file id=\"file-1\"/>" : fileDefinition)
+
+        var markers = ""
+        for segment in document.segments {
+            let start = frames(segment.start, frameRate: frameRate, rounding: .toNearestOrAwayFromZero)
+            let end = max(
+                start + 1,
+                frames(segment.end, frameRate: frameRate, rounding: .toNearestOrAwayFromZero))
+            let speaker = document.speaker(id: segment.speakerId)?.resolvedName ?? ""
+            markers += """
+
+                    <marker>
+                      <comment>\(escape(markerCell(segment.text)))</comment>
+                      <name>\(escape(markerCell(speaker)))</name>
+                      <in>\(start)</in>
+                      <out>\(end)</out>
+                    </marker>
+                """
+        }
+
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE xmeml>
+            <xmeml version="4">
+              <sequence id="sequence-1">
+                <name>\(title)</name>
+                <duration>\(total)</duration>
+                \(rate)
+                <timecode>
+                  \(rate)
+                  <string>00:00:00:00</string>
+                  <frame>0</frame>
+                  <displayformat>NDF</displayformat>
+                </timecode>
+                <media>
+                  <video>
+                    <format>
+                      <samplecharacteristics>
+                        \(rate)
+                        <width>1920</width>
+                        <height>1080</height>
+                        <pixelaspectratio>square</pixelaspectratio>
+                      </samplecharacteristics>
+                    </format>
+            \(videoTrack)
+                  </video>
+                  <audio>
+                    <numOutputChannels>2</numOutputChannels>
+                    <format>
+                      <samplecharacteristics>
+                        <depth>16</depth>
+                        <samplerate>48000</samplerate>
+                      </samplecharacteristics>
+                    </format>
+            \(audioTrack)
+                  </audio>
+                </media>\(markers)
+              </sequence>
+            </xmeml>
+            """
     }
 
     // MARK: - Utilitaires
@@ -83,18 +181,25 @@ public enum EditorialExporter {
         return "\(frames * (600 / frameRate))/600s"
     }
 
-    static func timecode(_ seconds: Double, frameRate: Double) -> String {
-        let total = max(0, seconds)
-        let hours = Int(total) / 3600
-        let minutes = (Int(total) % 3600) / 60
-        let secs = Int(total) % 60
-        let frames = Int((total - floor(total)) * frameRate)
-        return String(format: "%02d:%02d:%02d:%02d", hours, minutes, secs, frames)
+    static func frames(
+        _ seconds: Double, frameRate: Int, rounding: FloatingPointRoundingRule
+    ) -> Int {
+        Int((max(0, seconds) * Double(frameRate)).rounded(rounding))
     }
 
-    /// Un marqueur Premiere tient sur une ligne tabulée : une tabulation ou une fin de
-    /// ligne venue d'un texte édité à la main casserait la structure du fichier. « \r\n »
-    /// passe en premier, sinon les passes suivantes produiraient deux espaces.
+    /// Adresse d'un fichier sous la forme des fichiers xmeml, `file://localhost/…`, chemin
+    /// encodé en pourcentage : un « # » ou une espace dans le nom du rush couperait sinon
+    /// l'adresse, et le média ne serait pas retrouvé.
+    static func pathURL(for path: String) -> String {
+        let absolute = URL(fileURLWithPath: path).absoluteString
+        guard absolute.hasPrefix("file://") else { return absolute }
+        return "file://localhost" + absolute.dropFirst("file://".count)
+    }
+
+    /// Un marqueur tient sur une ligne : une tabulation ou une fin de ligne venue d'un texte
+    /// édité à la main y serait gardée telle quelle par certains logiciels et pas par
+    /// d'autres. « \r\n » passe en premier, sinon les passes suivantes produiraient deux
+    /// espaces.
     static func markerCell(_ value: String) -> String {
         value.replacingOccurrences(of: "\r\n", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
@@ -105,10 +210,6 @@ public enum EditorialExporter {
     }
 
     static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "'", with: "&apos;")
+        TranscriptExporter.escapeXML(text)
     }
 }

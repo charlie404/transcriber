@@ -85,7 +85,7 @@ public enum PdfExporter {
             TranscriptExporter.timecode(document.duration, includeMilliseconds: false)
         ]
         if let language = document.recording.language {
-            meta.append(LanguageDetector.displayName(for: language))
+            meta.append(TranscriptExporter.languageName(for: language, locale: options.locale))
         }
         if let model = document.recording.asrModel { meta.append(model) }
         result.append(
@@ -96,16 +96,16 @@ public enum PdfExporter {
                     .paragraphStyle: paragraphStyle(spacingAfter: 14),
                 ]))
 
-        var lastSpeakerId: Int64??
-        for segment in document.segments {
-            let changed = lastSpeakerId == nil || lastSpeakerId! != segment.speakerId
-            if options.includeSpeakers, changed,
-                let speaker = document.speaker(id: segment.speakerId)
-            {
+        // Un paragraphe par tour de parole, ou par segment si l'utilisateur a décoché le
+        // regroupement : la bascule de la feuille d'export était ignorée ici.
+        for turn in TranscriptExporter.paragraphs(of: document, grouped: options.groupBySpeaker) {
+            guard let first = turn.first else { continue }
+            let speaker = options.includeSpeakers ? document.speaker(id: first.speakerId) : nil
+            if let speaker {
                 var heading = speaker.resolvedName
                 if options.includeTimecodes {
                     heading += "   " + TranscriptExporter.timecode(
-                        segment.start, includeMilliseconds: false)
+                        first.start, includeMilliseconds: false)
                 }
                 result.append(
                     NSAttributedString(
@@ -116,41 +116,39 @@ public enum PdfExporter {
                             .paragraphStyle: paragraphStyle(spacingBefore: 10, spacingAfter: 2),
                         ]))
             }
-            var line = segment.text
-            if options.includeTimecodes, !options.includeSpeakers {
-                line = "[" + TranscriptExporter.timecode(segment.start, includeMilliseconds: false)
+            var line = TranscriptExporter.text(of: turn)
+            if options.includeTimecodes, speaker == nil {
+                line = "[" + TranscriptExporter.timecode(first.start, includeMilliseconds: false)
                     + "] " + line
             }
             result.append(
                 NSAttributedString(
                     string: line + "\n",
                     attributes: [.font: bodyFont, .paragraphStyle: paragraphStyle(spacingAfter: 4)]))
-            lastSpeakerId = .some(segment.speakerId)
         }
         return result
     }
 
+    /// Les réglages ne portent qu'un pointeur vers leur valeur, lu par
+    /// `CTParagraphStyleCreate` et non à leur construction. Un `&valeur` passé à chaque
+    /// initialiseur ne vaut que le temps de cet appel : le style relisait ensuite une pile
+    /// que le compilateur était libre de réutiliser. Les trois valeurs vivent donc dans un
+    /// tampon qui reste valide jusqu'à la création du style.
     static func paragraphStyle(spacingBefore: CGFloat = 0, spacingAfter: CGFloat = 0)
         -> CTParagraphStyle
     {
-        var settings: [CTParagraphStyleSetting] = []
-        var before = spacingBefore
-        var after = spacingAfter
-        var lineSpacing: CGFloat = 2
-
-        withUnsafeBytes(of: &before) { _ in }
-        settings.append(
-            CTParagraphStyleSetting(
-                spec: .paragraphSpacingBefore, valueSize: MemoryLayout<CGFloat>.size,
-                value: &before))
-        settings.append(
-            CTParagraphStyleSetting(
-                spec: .paragraphSpacing, valueSize: MemoryLayout<CGFloat>.size, value: &after))
-        settings.append(
-            CTParagraphStyleSetting(
-                spec: .lineSpacingAdjustment, valueSize: MemoryLayout<CGFloat>.size,
-                value: &lineSpacing))
-        return CTParagraphStyleCreate(settings, settings.count)
+        let values: [CGFloat] = [spacingBefore, spacingAfter, 2]
+        let specifiers: [CTParagraphStyleSpecifier] = [
+            .paragraphSpacingBefore, .paragraphSpacing, .lineSpacingAdjustment,
+        ]
+        return values.withUnsafeBufferPointer { buffer in
+            let settings = specifiers.indices.map { index in
+                CTParagraphStyleSetting(
+                    spec: specifiers[index], valueSize: MemoryLayout<CGFloat>.size,
+                    value: buffer.baseAddress! + index)
+            }
+            return CTParagraphStyleCreate(settings, settings.count)
+        }
     }
 
     /// Palette alignée sur celle de l'interface, pour que le PDF reste lisible en couleur.
@@ -172,11 +170,14 @@ public enum PdfExporter {
             string: "\(title)  ·  \(page)",
             attributes: [.font: font, .foregroundColor: CGColor(gray: 0.55, alpha: 1)])
         let line = CTLineCreateWithAttributedString(text)
-        context.textPosition = CGPoint(x: margin, y: pageSize.height - margin / 2)
         context.saveGState()
+        // La page est retournée pour la composition du texte ; ce second retournement
+        // revient au repère PDF, origine en bas à gauche. La ligne se pose donc à mi-marge
+        // du bas : placée à `hauteur - marge / 2`, elle s'imprimait en haut de la page,
+        // collée au titre, comme un en-tête.
         context.translateBy(x: 0, y: pageSize.height)
         context.scaleBy(x: 1, y: -1)
-        context.textPosition = CGPoint(x: margin, y: pageSize.height - margin / 2)
+        context.textPosition = CGPoint(x: margin, y: margin / 2)
         CTLineDraw(line, context)
         context.restoreGState()
     }

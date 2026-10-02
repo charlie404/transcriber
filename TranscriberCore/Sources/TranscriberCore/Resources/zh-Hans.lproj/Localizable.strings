@@ -25,6 +25,17 @@
 /* Automation/PostProcessingScript.swift */
 "script.notExecutable" = "文件不可执行：%@";
 "script.timedOut" = "脚本运行超过 %lld 秒，已被停止。";
+"script.variable.recordingId" = "录音在资料库中的标识符";
+"script.variable.title" = "录音标题";
+"script.variable.source" = "原始文件的路径";
+"script.variable.duration" = "时长（秒）";
+"script.variable.language" = "文字稿的语言（ISO 代码）";
+"script.variable.speakers" = "说话人名称，以逗号分隔";
+"script.variable.workspace" = "Transcriber 资料库所在的文件夹";
+"script.failure.notRun" = "%1$@ 未能运行完成：%2$@";
+"script.failure.code" = "%1$@ 失败，代码 %2$lld。";
+"script.failure.codeWithDetail" = "%1$@ 失败，代码 %2$lld：%3$@";
+"script.signal" = "脚本被信号 %lld（%@）终止。";
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "导入的媒体";
@@ -111,6 +122,28 @@
 "export.template.quotes.name" = "文章引语";
 "export.template.verbatim.content" = "{{title}}\n时长：{{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
 "export.template.verbatim.name" = "庭审文字稿";
+"export.template.variable.title" = "录音标题";
+"export.template.variable.date" = "录制日期；未知时为导入日期";
+"export.template.variable.importedDate" = "文件添加到资料库的日期";
+"export.template.variable.duration" = "录音时长";
+"export.template.variable.language" = "文字稿的语言";
+"export.template.variable.model" = "转写模型";
+"export.template.variable.speakerCount" = "说话人数量";
+"export.template.variable.source" = "原始文件的路径";
+"export.template.variable.summary" = "录音的摘要（如有）";
+"export.template.variable.notes" = "录音的备注";
+"export.template.variable.fullText" = "完整文字稿，每行一个片段";
+"export.template.variable.segmentSpeaker" = "片段的说话人";
+"export.template.variable.segmentText" = "片段的文本";
+"export.template.variable.segmentStart" = "片段的开始时间";
+"export.template.variable.segmentEnd" = "片段的结束时间";
+"export.template.variable.segmentConfidence" = "片段的识别置信度";
+"export.template.variable.speakerName" = "说话人的名称";
+"export.template.variable.speakingTime" = "说话人的发言时长";
+"export.template.variable.turnCount" = "发言轮次数";
+"export.template.notAFile" = "此模板不是文件：%@";
+"export.template.tooLarge" = "此模板超过 512 KB：%@";
+"export.template.notText" = "此模板不是 UTF-8 文本：%@";
 
 /* Export/TranscriptExporter.swift */
 "export.format.csv" = "CSV (.csv)";
@@ -119,7 +152,7 @@
 "export.format.json" = "完整 JSON (.json)";
 "export.format.markdown" = "Markdown (.md)";
 "export.format.pdf" = "PDF (.pdf)";
-"export.format.premiereMarkers" = "Premiere 标记 (.txt)";
+"export.format.premiereMarkers" = "Premiere Pro 标记 (.xml)";
 "export.format.rttm" = "RTTM (.rttm)";
 "export.format.srt" = "SRT 字幕 (.srt)";
 "export.format.tsv" = "TSV (.tsv)";
@@ -127,6 +160,7 @@
 "export.format.vtt" = "WebVTT 字幕 (.vtt)";
 "export.meta.importedOn" = "导入时间：%@";
 "export.meta.model" = "模型：%@";
+"export.meta.recordedOn" = "录制时间：%@";
 
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ 失败：%2$@";

@@ -25,6 +25,17 @@
 /* Automation/PostProcessingScript.swift */
 "script.notExecutable" = "ファイルに実行権限がありません：%@";
 "script.timedOut" = "スクリプトが%lld秒を超えたため停止しました。";
+"script.variable.recordingId" = "ライブラリ内での録音のID";
+"script.variable.title" = "録音のタイトル";
+"script.variable.source" = "元のファイルのパス";
+"script.variable.duration" = "長さ（秒）";
+"script.variable.language" = "文字起こしの言語（ISOコード）";
+"script.variable.speakers" = "話者の名前（カンマ区切り）";
+"script.variable.workspace" = "Transcriberのライブラリのフォルダ";
+"script.failure.notRun" = "%1$@を最後まで実行できませんでした：%2$@";
+"script.failure.code" = "%1$@が失敗しました（コード%2$lld）。";
+"script.failure.codeWithDetail" = "%1$@が失敗しました（コード%2$lld）：%3$@";
+"script.signal" = "スクリプトはシグナル%lld（%@）により停止しました。";
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "読み込んだメディア";
@@ -111,6 +122,28 @@
 "export.template.quotes.name" = "記事用の引用";
 "export.template.verbatim.content" = "{{title}}\n長さ：{{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
 "export.template.verbatim.name" = "審理逐語録";
+"export.template.variable.title" = "録音のタイトル";
+"export.template.variable.date" = "録音日（不明な場合は読み込み日）";
+"export.template.variable.importedDate" = "ファイルをライブラリに追加した日";
+"export.template.variable.duration" = "録音の長さ";
+"export.template.variable.language" = "文字起こしの言語";
+"export.template.variable.model" = "文字起こしモデル";
+"export.template.variable.speakerCount" = "話者の数";
+"export.template.variable.source" = "元のファイルのパス";
+"export.template.variable.summary" = "録音の要約（ある場合）";
+"export.template.variable.notes" = "録音のメモ";
+"export.template.variable.fullText" = "文字起こし全文（1行に1セグメント）";
+"export.template.variable.segmentSpeaker" = "セグメントの話者";
+"export.template.variable.segmentText" = "セグメントのテキスト";
+"export.template.variable.segmentStart" = "セグメントの開始時刻";
+"export.template.variable.segmentEnd" = "セグメントの終了時刻";
+"export.template.variable.segmentConfidence" = "セグメントの認識の信頼度";
+"export.template.variable.speakerName" = "話者の名前";
+"export.template.variable.speakingTime" = "話者の発話時間";
+"export.template.variable.turnCount" = "発話ターンの数";
+"export.template.notAFile" = "このテンプレートはファイルではありません：%@";
+"export.template.tooLarge" = "このテンプレートは512 KBを超えています：%@";
+"export.template.notText" = "このテンプレートはUTF-8のテキストではありません：%@";
 
 /* Export/TranscriptExporter.swift */
 "export.format.csv" = "CSV (.csv)";
@@ -119,7 +152,7 @@
 "export.format.json" = "完全なJSON (.json)";
 "export.format.markdown" = "Markdown (.md)";
 "export.format.pdf" = "PDF (.pdf)";
-"export.format.premiereMarkers" = "Premiereマーカー (.txt)";
+"export.format.premiereMarkers" = "Premiere Proマーカー (.xml)";
 "export.format.rttm" = "RTTM (.rttm)";
 "export.format.srt" = "SRT字幕 (.srt)";
 "export.format.tsv" = "TSV (.tsv)";
@@ -127,6 +160,7 @@
 "export.format.vtt" = "WebVTT字幕 (.vtt)";
 "export.meta.importedOn" = "読み込み日時：%@";
 "export.meta.model" = "モデル：%@";
+"export.meta.recordedOn" = "録音日時：%@";
 
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@が失敗しました：%2$@";

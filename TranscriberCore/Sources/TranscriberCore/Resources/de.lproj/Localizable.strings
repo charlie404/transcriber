@@ -25,6 +25,17 @@
 /* Automation/PostProcessingScript.swift */
 "script.notExecutable" = "Datei ist nicht ausführbar: %@";
 "script.timedOut" = "Das Skript lief länger als %lld Sekunden und wurde gestoppt.";
+"script.variable.recordingId" = "Kennung der Aufnahme in der Mediathek";
+"script.variable.title" = "Titel der Aufnahme";
+"script.variable.source" = "Pfad der Originaldatei";
+"script.variable.duration" = "Dauer in Sekunden";
+"script.variable.language" = "Sprache des Transkripts als ISO-Code";
+"script.variable.speakers" = "Namen der Sprecher, durch Kommas getrennt";
+"script.variable.workspace" = "Ordner der Transcriber-Mediathek";
+"script.failure.notRun" = "%1$@ konnte nicht vollständig ausgeführt werden: %2$@";
+"script.failure.code" = "%1$@ ist mit Code %2$lld fehlgeschlagen.";
+"script.failure.codeWithDetail" = "%1$@ ist mit Code %2$lld fehlgeschlagen: %3$@";
+"script.signal" = "Das Skript wurde durch das Signal %lld (%@) beendet.";
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "Importiertes Medium";
@@ -111,6 +122,28 @@
 "export.template.quotes.name" = "Zitate für Artikel";
 "export.template.verbatim.content" = "{{title}}\nDauer: {{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
 "export.template.verbatim.name" = "Wortprotokoll";
+"export.template.variable.title" = "Titel der Aufnahme";
+"export.template.variable.date" = "Datum der Aufnahme oder, falls unbekannt, des Imports";
+"export.template.variable.importedDate" = "Datum, an dem die Datei zur Mediathek hinzugefügt wurde";
+"export.template.variable.duration" = "Dauer der Aufnahme";
+"export.template.variable.language" = "Sprache des Transkripts";
+"export.template.variable.model" = "Transkriptionsmodell";
+"export.template.variable.speakerCount" = "Anzahl der Sprecher";
+"export.template.variable.source" = "Pfad der Originaldatei";
+"export.template.variable.summary" = "Zusammenfassung der Aufnahme, falls vorhanden";
+"export.template.variable.notes" = "Notizen zur Aufnahme";
+"export.template.variable.fullText" = "Vollständiges Transkript, ein Segment pro Zeile";
+"export.template.variable.segmentSpeaker" = "Sprecher des Segments";
+"export.template.variable.segmentText" = "Text des Segments";
+"export.template.variable.segmentStart" = "Zeitpunkt, an dem das Segment beginnt";
+"export.template.variable.segmentEnd" = "Zeitpunkt, an dem das Segment endet";
+"export.template.variable.segmentConfidence" = "Erkennungskonfidenz des Segments";
+"export.template.variable.speakerName" = "Name des Sprechers";
+"export.template.variable.speakingTime" = "Sprechzeit des Sprechers";
+"export.template.variable.turnCount" = "Anzahl der Redebeiträge";
+"export.template.notAFile" = "Diese Vorlage ist keine Datei: %@";
+"export.template.tooLarge" = "Diese Vorlage ist größer als 512 KB: %@";
+"export.template.notText" = "Diese Vorlage ist kein UTF-8-Text: %@";
 
 /* Export/TranscriptExporter.swift */
 "export.format.csv" = "CSV (.csv)";
@@ -119,7 +152,7 @@
 "export.format.json" = "Vollständiges JSON (.json)";
 "export.format.markdown" = "Markdown (.md)";
 "export.format.pdf" = "PDF (.pdf)";
-"export.format.premiereMarkers" = "Premiere-Marken (.txt)";
+"export.format.premiereMarkers" = "Premiere-Pro-Marken (.xml)";
 "export.format.rttm" = "RTTM (.rttm)";
 "export.format.srt" = "SRT-Untertitel (.srt)";
 "export.format.tsv" = "TSV (.tsv)";
@@ -127,6 +160,7 @@
 "export.format.vtt" = "WebVTT-Untertitel (.vtt)";
 "export.meta.importedOn" = "Importiert am %@";
 "export.meta.model" = "Modell: %@";
+"export.meta.recordedOn" = "Aufgenommen am %@";
 
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ fehlgeschlagen: %2$@";

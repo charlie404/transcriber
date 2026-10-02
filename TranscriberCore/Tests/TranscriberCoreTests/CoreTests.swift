@@ -847,14 +847,13 @@ final class RichExportTests: XCTestCase {
             xml.contains("\(speakerPrefix("Marie"))Bonjour &lt;tout le monde&gt;"), xml)
     }
 
-    func testPremiereMarkersAreTabSeparated() throws {
-        let text = String(
-            decoding: try TranscriptExporter.render(makeDocument(), format: .premiereMarkers),
-            as: UTF8.self)
-        let lines = text.components(separatedBy: "\n")
-        XCTAssertEqual(lines.count, 3)
-        XCTAssertEqual(lines[1].components(separatedBy: "\t").count, 6)
-        XCTAssertTrue(lines[1].contains("00:00:00:00"))
+    func testPremiereMarkersAreSequenceMarkersOfAFinalCut7XML() throws {
+        let xml = try XMLDocument(
+            data: try TranscriptExporter.render(makeDocument(), format: .premiereMarkers))
+        XCTAssertEqual(try xml.nodes(forXPath: "/xmeml/sequence/marker").count, 2)
+        XCTAssertEqual(
+            try xml.nodes(forXPath: "/xmeml/sequence/marker/comment").first?.stringValue,
+            "Bonjour <tout le monde>")
     }
 
     func testTemplateRendersLoopsAndGlobals() {

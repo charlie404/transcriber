@@ -13,6 +13,8 @@ public enum ExportFormat: String, Codable, Sendable, CaseIterable, Identifiable 
     case docx
     case pdf
     case fcpxml
+    /// Marqueurs pour Premiere Pro. La valeur brute reste celle d'origine : elle est écrite
+    /// dans les réglages et passée à `transcriber --format` par des scripts.
     case premiereMarkers
 
     public var id: String { rawValue }
@@ -20,7 +22,9 @@ public enum ExportFormat: String, Codable, Sendable, CaseIterable, Identifiable 
     public var fileExtension: String {
         switch self {
         case .markdown: return "md"
-        case .premiereMarkers: return "txt"
+        // Premiere Pro n'importe aucune liste de marqueurs : il importe un XML Final Cut Pro 7,
+        // dont il garde les marqueurs de séquence.
+        case .premiereMarkers: return "xml"
         default: return rawValue
         }
     }
@@ -28,6 +32,20 @@ public enum ExportFormat: String, Codable, Sendable, CaseIterable, Identifiable 
     /// Vrai pour les formats qui ne sont pas du texte lisible tel quel.
     public var isBinary: Bool {
         self == .docx || self == .pdf
+    }
+
+    /// Réglages qui changent réellement le fichier produit dans ce format.
+    ///
+    /// Les formats de données (tableurs, JSON, RTTM, montage) ont des colonnes fixes : une
+    /// bascule restée active sur eux laissait croire que l'export ignorait les choix de
+    /// l'utilisateur, qui retrouvait le même fichier quoi qu'il coche. L'interface grise ce
+    /// qui n'est pas dans cet ensemble.
+    public var adjustableOptions: Set<ExportOption> {
+        switch self {
+        case .txt, .markdown, .docx, .pdf: return [.speakers, .timecodes, .paragraphPerTurn]
+        case .srt, .vtt: return [.speakers, .subtitleLayout]
+        case .json, .csv, .tsv, .rttm, .fcpxml, .premiereMarkers: return []
+        }
     }
 
     public var displayName: String {
@@ -68,17 +86,31 @@ public enum ExportFormat: String, Codable, Sendable, CaseIterable, Identifiable 
                 comment: "")
         case .premiereMarkers:
             return NSLocalizedString(
-                "export.format.premiereMarkers", bundle: .module, value: "Premiere Markers (.txt)",
-                comment: "")
+                "export.format.premiereMarkers", bundle: .module,
+                value: "Premiere Pro Markers (.xml)", comment: "")
         }
     }
+}
+
+/// Réglage de la feuille d'export, pour savoir lesquels un format honore.
+public enum ExportOption: String, Sendable, Hashable, CaseIterable {
+    /// Nom du locuteur devant son texte.
+    case speakers
+    /// Horodatage de chaque paragraphe.
+    case timecodes
+    /// Un paragraphe par tour de parole plutôt qu'un par segment.
+    case paragraphPerTurn
+    /// Longueur de ligne, nombre de lignes et durées des sous-titres.
+    case subtitleLayout
 }
 
 /// Réglages d'export, communs à tous les formats (EXP-01, EXP-13).
 public struct ExportOptions: Sendable, Hashable {
     public var includeSpeakers: Bool
     public var includeTimecodes: Bool
-    /// Un paragraphe par tour de parole plutôt qu'un texte continu.
+    /// Un paragraphe par tour de parole : les segments consécutifs d'un même locuteur sont
+    /// réunis sous un seul nom et un seul horodatage. Désactivé, chaque segment forme son
+    /// propre paragraphe, avec son locuteur et son horodatage.
     public var groupBySpeaker: Bool
 
     // Sous-titres
@@ -86,6 +118,14 @@ public struct ExportOptions: Sendable, Hashable {
     public var maxLines: Int
     public var minSubtitleDuration: Double
     public var maxSubtitleDuration: Double
+
+    /// Langue des dates et des noms de langue écrits dans le document.
+    ///
+    /// Les libellés viennent du paquet de ressources, qui reste en anglais pour la ligne de
+    /// commande, alors que la date suivait la langue du système : un en-tête « Imported on
+    /// 1 octobre 2026 » mêlait deux langues. La ligne de commande passe donc une locale
+    /// anglaise, l'application garde celle de l'utilisateur.
+    public var locale: Locale
 
     public static let `default` = ExportOptions()
 
@@ -96,7 +136,8 @@ public struct ExportOptions: Sendable, Hashable {
         maxLineLength: Int = 42,
         maxLines: Int = 2,
         minSubtitleDuration: Double = 1.0,
-        maxSubtitleDuration: Double = 6.0
+        maxSubtitleDuration: Double = 6.0,
+        locale: Locale = .current
     ) {
         self.includeSpeakers = includeSpeakers
         self.includeTimecodes = includeTimecodes
@@ -105,6 +146,45 @@ public struct ExportOptions: Sendable, Hashable {
         self.maxLines = maxLines
         self.minSubtitleDuration = minSubtitleDuration
         self.maxSubtitleDuration = maxSubtitleDuration
+        self.locale = locale
+    }
+}
+
+/// Sort réservé à un fichier déjà présent dans le dossier d'un export par lot.
+public enum ExistingFilePolicy: Sendable, Hashable {
+    /// Le fichier présent est gardé et le nouveau reçoit un numéro : c'est le défaut, un
+    /// homonyme étranger au lot (une note écrite à la main, une livraison précédente) ne
+    /// disparaît jamais sans qu'on l'ait demandé.
+    case keep
+    /// Le fichier présent est remplacé, ce qu'on attend en réexportant le même lot.
+    case replace
+}
+
+/// Attribue à chaque fichier d'un lot un nom libre au sens du volume de destination.
+///
+/// Deux enregistrements peuvent porter le même titre, et un dossier contenir déjà le nom
+/// visé. La base et l'extension sont données séparément : déduire l'extension du nom
+/// prendrait « 3 » pour celle d'un titre « Réunion v2.3 » exporté sans extension.
+public struct BatchFileNamer: Sendable {
+    private var usedKeys: Set<String>
+
+    /// - Parameter names: noms déjà pris, typiquement le contenu du dossier de destination.
+    public init(reserving names: [String] = []) {
+        usedKeys = Set(names.map(TranscriptExporter.volumeKey))
+    }
+
+    public mutating func uniqueName(base: String, fileExtension: String) -> String {
+        func compose(_ stem: String) -> String {
+            fileExtension.isEmpty ? stem : "\(stem).\(fileExtension)"
+        }
+        var name = compose(base)
+        var suffix = 2
+        while usedKeys.contains(TranscriptExporter.volumeKey(name)) {
+            name = compose("\(base) (\(suffix))")
+            suffix += 1
+        }
+        usedKeys.insert(TranscriptExporter.volumeKey(name))
+        return name
     }
 }
 
@@ -126,7 +206,7 @@ public enum TranscriptExporter {
         case .docx: return try DocxExporter.render(document, options: options)
         case .pdf: return try PdfExporter.render(document, options: options)
         case .fcpxml: text = EditorialExporter.finalCutXML(document)
-        case .premiereMarkers: text = EditorialExporter.premiereMarkers(document)
+        case .premiereMarkers: text = EditorialExporter.premiereXML(document)
         }
         return Data(text.utf8)
     }
@@ -140,45 +220,70 @@ public enum TranscriptExporter {
     }
 
     /// EXP-12 · Exporte une sélection entière dans un dossier, un fichier par transcription.
+    ///
+    /// - Parameter existingFiles: sort d'un fichier déjà présent sous le nom visé. Par
+    ///   défaut il est gardé : l'écriture atomique le remplaçait sans un mot, alors que le
+    ///   message final ne disait que le nombre de fichiers écrits.
     @discardableResult
     public static func exportBatch(
         _ documents: [TranscriptDocument],
         format: ExportFormat,
         options: ExportOptions = .default,
         to directory: URL,
-        template: TemplateExporter.Template? = nil
+        template: TemplateExporter.Template? = nil,
+        existingFiles: ExistingFilePolicy = .keep
     ) throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var namer = BatchFileNamer(
+            reserving: existingFiles == .keep ? existingNames(in: directory) : [])
         var written: [URL] = []
-        var usedKeys: Set<String> = []
 
         for document in documents {
-            let suggested =
-                template.map { "\(sanitize(document.recording.title)).\($0.fileExtension)" }
-                ?? suggestedFileName(for: document, format: format)
-            // Deux enregistrements peuvent porter le même titre : on ne les écrase pas.
-            // La base et l'extension sont figées avant la boucle, sinon trois homonymes
-            // donneraient « Bilan (2) (3).txt » au lieu de « Bilan (3).txt ».
-            let base = (suggested as NSString).deletingPathExtension
-            let ext = (suggested as NSString).pathExtension
-            var name = suggested
-            var suffix = 2
-            while usedKeys.contains(volumeKey(name)) {
-                name = ext.isEmpty ? "\(base) (\(suffix))" : "\(base) (\(suffix)).\(ext)"
-                suffix += 1
-            }
-            usedKeys.insert(volumeKey(name))
-
-            let url = directory.appendingPathComponent(name)
+            let (base, fileExtension) = suggestedNameParts(
+                for: document, format: format, template: template)
+            let url = directory.appendingPathComponent(
+                namer.uniqueName(base: base, fileExtension: fileExtension))
             if let template {
-                try Data(TemplateExporter.render(template, document: document).utf8)
-                    .write(to: url, options: .atomic)
+                try Data(
+                    TemplateExporter.render(template, document: document, locale: options.locale)
+                        .utf8
+                ).write(to: url, options: .atomic)
             } else {
                 try write(document, format: format, options: options, to: url)
             }
             written.append(url)
         }
         return written
+    }
+
+    /// Fichiers du dossier qu'un export par lot remplacerait avec `.replace`, pour que
+    /// l'appelant puisse demander avant d'écrire.
+    public static func existingFiles(
+        for documents: [TranscriptDocument], format: ExportFormat,
+        template: TemplateExporter.Template? = nil, in directory: URL
+    ) -> [URL] {
+        let present = Set(existingNames(in: directory).map(volumeKey))
+        guard !present.isEmpty else { return [] }
+        var namer = BatchFileNamer()
+        return documents.compactMap { document in
+            let (base, fileExtension) = suggestedNameParts(
+                for: document, format: format, template: template)
+            let name = namer.uniqueName(base: base, fileExtension: fileExtension)
+            return present.contains(volumeKey(name)) ? directory.appendingPathComponent(name) : nil
+        }
+    }
+
+    static func existingNames(in directory: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+    }
+
+    /// Base et extension du fichier d'un document. Un gabarit sans extension déclarée ne
+    /// doit pas produire « Bilan. », un nom que le Finder présente sans extension.
+    static func suggestedNameParts(
+        for document: TranscriptDocument, format: ExportFormat,
+        template: TemplateExporter.Template?
+    ) -> (base: String, fileExtension: String) {
+        (sanitize(document.recording.title), template?.fileExtension ?? format.fileExtension)
     }
 
     /// Un titre vide ou commençant par un point produirait un fichier caché, introuvable
@@ -208,48 +313,93 @@ public enum TranscriptExporter {
         "\(sanitize(document.recording.title)).\(format.fileExtension)"
     }
 
+    // MARK: - Paragraphes
+
+    /// Découpe le document en paragraphes : les segments consécutifs d'un même locuteur
+    /// quand le regroupement est demandé, chaque segment seul sinon.
+    static func paragraphs(of document: TranscriptDocument, grouped: Bool) -> [[Segment]] {
+        var result: [[Segment]] = []
+        for segment in document.segments {
+            if grouped, let previous = result.last?.last, previous.speakerId == segment.speakerId {
+                result[result.count - 1].append(segment)
+            } else {
+                result.append([segment])
+            }
+        }
+        return result
+    }
+
+    /// Texte d'un paragraphe : ses segments mis bout à bout.
+    static func text(of paragraph: [Segment]) -> String {
+        paragraph.map { $0.text.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    static func speakerLabel(_ name: String) -> String {
+        String(
+            format: NSLocalizedString(
+                "export.speakerPrefix", bundle: .module, value: "%@: ", comment: ""),
+            name)
+    }
+
+    /// Nom de la langue dans la locale de l'export, majuscule initiale seulement :
+    /// « Portugais du Brésil » et non « Portugais Du Brésil ».
+    static func languageName(for code: String, locale: Locale) -> String {
+        guard let name = locale.localizedString(forLanguageCode: code), let first = name.first
+        else { return code.uppercased() }
+        return String(first).uppercased(with: locale) + name.dropFirst()
+    }
+
+    static func dateFormatter(locale: Locale) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .long
+        formatter.timeStyle = .short
+        return formatter
+    }
+
     // MARK: - Texte
 
     static func renderText(_ document: TranscriptDocument, options: ExportOptions) -> String {
-        var lines: [String] = []
-        var lastSpeakerId: Int64??
-
-        for segment in document.segments {
+        paragraphs(of: document, grouped: options.groupBySpeaker).compactMap { paragraph in
+            guard let first = paragraph.first else { return nil }
             var prefix = ""
             if options.includeTimecodes {
-                prefix += "[\(timecode(segment.start, includeMilliseconds: false))] "
+                prefix += "[\(timecode(first.start, includeMilliseconds: false))] "
             }
-            if options.includeSpeakers, let speaker = document.speaker(id: segment.speakerId) {
-                if !options.groupBySpeaker || lastSpeakerId == nil
-                    || lastSpeakerId! != segment.speakerId
-                {
-                    prefix += String(
-                        format: NSLocalizedString(
-                            "export.speakerPrefix", bundle: .module, value: "%@: ", comment: ""),
-                        speaker.resolvedName)
-                } else if !prefix.isEmpty {
-                    prefix += ""
-                }
+            if options.includeSpeakers, let speaker = document.speaker(id: first.speakerId) {
+                prefix += speakerLabel(speaker.resolvedName)
             }
-            lines.append(prefix + segment.text)
-            lastSpeakerId = .some(segment.speakerId)
-        }
-        return lines.joined(separator: "\n")
+            return prefix + text(of: paragraph)
+        }.joined(separator: "\n")
     }
 
     // MARK: - Markdown
 
     static func renderMarkdown(_ document: TranscriptDocument, options: ExportOptions) -> String {
         var out = "# \(document.recording.title)\n\n"
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .short
-        out +=
-            "- "
-            + String(
-                format: NSLocalizedString(
-                    "export.meta.importedOn", bundle: .module, value: "Imported on %@", comment: ""),
-                formatter.string(from: document.recording.importedAt)) + "\n"
+        let formatter = dateFormatter(locale: options.locale)
+        // La date de la prise de son quand on la connaît : un entretien enregistré lundi et
+        // importé vendredi est un entretien de lundi. Faute de mieux, la date d'import, sous
+        // son propre libellé pour ne pas la faire passer pour l'autre.
+        if let recordedAt = document.recording.recordedAt {
+            out +=
+                "- "
+                + String(
+                    format: NSLocalizedString(
+                        "export.meta.recordedOn", bundle: .module, value: "Recorded on %@",
+                        comment: ""),
+                    formatter.string(from: recordedAt)) + "\n"
+        } else {
+            out +=
+                "- "
+                + String(
+                    format: NSLocalizedString(
+                        "export.meta.importedOn", bundle: .module, value: "Imported on %@",
+                        comment: ""),
+                    formatter.string(from: document.recording.importedAt)) + "\n"
+        }
         out +=
             "- "
             + String(
@@ -262,7 +412,7 @@ public enum TranscriptExporter {
                 + String(
                     format: NSLocalizedString(
                         "export.meta.language", bundle: .module, value: "Language: %@", comment: ""),
-                    LanguageDetector.displayName(for: language)) + "\n"
+                    languageName(for: language, locale: options.locale)) + "\n"
         }
         if let model = document.recording.asrModel {
             out +=
@@ -295,24 +445,25 @@ public enum TranscriptExporter {
                 + NSLocalizedString("export.meta.notes", bundle: .module, value: "Notes", comment: "")
                 + "\n\n" + notes + "\n"
         }
-        out += "\n---\n\n"
+        out += "\n---\n"
 
-        var lastSpeakerId: Int64??
-        for segment in document.segments {
-            let changed = lastSpeakerId == nil || lastSpeakerId! != segment.speakerId
-            if options.includeSpeakers, changed,
-                let speaker = document.speaker(id: segment.speakerId)
-            {
-                out += "\n**\(speaker.resolvedName)**"
-                if options.includeTimecodes {
-                    out += " · `\(timecode(segment.start, includeMilliseconds: false))`"
-                }
+        // Une ligne vide entre deux paragraphes : deux lignes qui se suivent forment un seul
+        // paragraphe une fois le Markdown rendu, et des passages sans locuteur se fondaient
+        // ainsi en un bloc.
+        for paragraph in paragraphs(of: document, grouped: options.groupBySpeaker) {
+            guard let first = paragraph.first else { continue }
+            out += "\n"
+            let stamp =
+                options.includeTimecodes
+                ? "`\(timecode(first.start, includeMilliseconds: false))`" : nil
+            if options.includeSpeakers, let speaker = document.speaker(id: first.speakerId) {
+                out += "**\(speaker.resolvedName)**"
+                if let stamp { out += " · \(stamp)" }
                 out += "\n\n"
-            } else if options.includeTimecodes, !options.includeSpeakers {
-                out += "`\(timecode(segment.start, includeMilliseconds: false))` "
+            } else if let stamp {
+                out += stamp + " "
             }
-            out += segment.text + "\n"
-            lastSpeakerId = .some(segment.speakerId)
+            out += text(of: paragraph) + "\n"
         }
         return out
     }
@@ -341,8 +492,12 @@ public enum TranscriptExporter {
             let text: String
             let confidence: Double
             let speakerQuality: Double
-            let words: [Word]
+            /// Absent quand l'appelant a demandé le document sans les mots.
+            let words: [Word]?
         }
+        /// Identifiant de l'enregistrement : c'est lui qu'un script passe ensuite à
+        /// `transcriber export`, `summarize` ou `notes`.
+        let id: Int64?
         let title: String
         let summary: String?
         let notes: String?
@@ -352,12 +507,24 @@ public enum TranscriptExporter {
         let asrModel: String?
         let diarizationModel: String?
         let importedAt: Date
+        /// Moment de la prise de son, quand on le connaît.
+        let recordedAt: Date?
         let speakers: [Speaker]
         let segments: [Segment]
     }
 
-    static func renderJSON(_ document: TranscriptDocument) throws -> Data {
+    /// - Parameters:
+    ///   - includeWords: les mots horodatés pèsent les neuf dixièmes du fichier ; un agent
+    ///     qui lit la transcription n'en a pas besoin.
+    ///   - range: tranche de segments à rendre, pour lire un long document par morceaux.
+    static func renderJSON(
+        _ document: TranscriptDocument, includeWords: Bool = true, segments range: Range<Int>? = nil
+    ) throws -> Data {
+        let selected =
+            range.map { Array(document.segments[$0.clamped(to: document.segments.indices)]) }
+            ?? document.segments
         let export = JSONExport(
+            id: document.recording.id,
             title: document.recording.title,
             summary: document.summary,
             notes: document.recording.notes,
@@ -367,12 +534,13 @@ public enum TranscriptExporter {
             asrModel: document.recording.asrModel,
             diarizationModel: document.recording.diarizationModel,
             importedAt: document.recording.importedAt,
+            recordedAt: document.recording.recordedAt,
             speakers: document.speakers.map {
                 JSONExport.Speaker(
                     id: $0.id ?? 0, name: $0.resolvedName, personId: $0.personId,
                     speakingTime: $0.speakingTime)
             },
-            segments: document.segments.map { segment in
+            segments: selected.map { segment in
                 JSONExport.Segment(
                     id: segment.id ?? 0,
                     speakerId: segment.speakerId,
@@ -382,10 +550,12 @@ public enum TranscriptExporter {
                     text: segment.text,
                     confidence: segment.averageConfidence,
                     speakerQuality: segment.speakerQuality,
-                    words: (document.words[segment.id ?? -1] ?? []).map {
-                        JSONExport.Word(
-                            text: $0.text, start: $0.start, end: $0.end, confidence: $0.confidence)
-                    })
+                    words: includeWords
+                        ? (document.words[segment.id ?? -1] ?? []).map {
+                            JSONExport.Word(
+                                text: $0.text, start: $0.start, end: $0.end,
+                                confidence: $0.confidence)
+                        } : nil)
             })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -403,24 +573,82 @@ public enum TranscriptExporter {
         public let speaker: String?
     }
 
+    /// Place offerte au texte d'un sous-titre, une fois retiré ce que le format écrit devant
+    /// la première ligne : le nom du locuteur en SRT.
+    struct SubtitleLayout {
+        let width: Int
+        /// Lignes disponibles pour le texte.
+        let textLines: Int
+        let firstLineWidth: Int
+        /// Le préfixe occupe seul la première ligne : un nom trop long ne laisserait à côté
+        /// de lui que quelques caractères, et le texte s'y émietterait.
+        let prefixOnOwnLine: Bool
+
+        init(width: Int, maxLines: Int, reserve: Int) {
+            let width = max(1, width)
+            let maxLines = max(1, maxLines)
+            self.width = width
+            if reserve <= 0 {
+                firstLineWidth = width
+                textLines = maxLines
+                prefixOnOwnLine = false
+            } else if width - reserve >= min(12, width / 2) || maxLines == 1 {
+                firstLineWidth = max(1, width - reserve)
+                textLines = maxLines
+                prefixOnOwnLine = false
+            } else {
+                firstLineWidth = width
+                textLines = maxLines - 1
+                prefixOnOwnLine = true
+            }
+        }
+
+        /// Nombre de caractères qu'un sous-titre peut porter.
+        var budget: Int { max(10, firstLineWidth + width * (textLines - 1)) }
+
+        func wrap(_ text: String) -> [String] {
+            TranscriptExporter.wrap(
+                text, width: width, maxLines: textLines, firstLineWidth: firstLineWidth)
+        }
+
+        /// Vrai quand le texte demande plus de lignes que le sous-titre n'en offre.
+        func overflows(_ text: String) -> Bool {
+            TranscriptExporter.lines(text, width: width, firstLineWidth: firstLineWidth).count
+                > textLines
+        }
+    }
+
     public static func cues(_ document: TranscriptDocument, options: ExportOptions) -> [Cue] {
+        cues(document, options: options, firstLineReserve: { _ in 0 })
+    }
+
+    /// - Parameter firstLineReserve: caractères pris sur la première ligne par ce que le
+    ///   format écrit devant le texte. Sans cette réserve, « - Locuteur 1: » s'ajoutait à une
+    ///   ligne déjà pleine, et la moitié des lignes d'un SRT dépassait la longueur réglée.
+    static func cues(
+        _ document: TranscriptDocument, options: ExportOptions,
+        firstLineReserve: (String?) -> Int
+    ) -> [Cue] {
         var cues: [Cue] = []
-        let budget = max(10, options.maxLineLength * options.maxLines)
 
         for segment in document.segments {
             let speaker = document.speaker(id: segment.speakerId)?.resolvedName
+            let layout = SubtitleLayout(
+                width: options.maxLineLength, maxLines: options.maxLines,
+                reserve: firstLineReserve(speaker))
             let words = document.words[segment.id ?? -1] ?? []
 
             if words.isEmpty {
                 // Pas de mots horodatés : on découpe le texte proportionnellement.
-                let chunks = splitText(segment.text, limit: budget)
+                let chunks = splitText(segment.text, limit: layout.budget)
+                    .flatMap { fittedText($0, layout: layout) }
                 let step = segment.duration / Double(max(1, chunks.count))
                 for (index, chunk) in chunks.enumerated() {
                     cues.append(
                         Cue(
                             start: segment.start + step * Double(index),
                             end: segment.start + step * Double(index + 1),
-                            lines: wrap(chunk, width: options.maxLineLength, maxLines: options.maxLines),
+                            lines: layout.wrap(chunk),
                             speaker: speaker))
                 }
                 continue
@@ -445,25 +673,21 @@ public enum TranscriptExporter {
 
             // 2. Subdiviser en parts équilibrées plutôt que de remplir au maximum : un bloc
             //    trop long ne doit pas laisser un mot orphelin dans le dernier sous-titre.
+            //    Une part dont les mots ne tiennent pas dans les lignes offertes, la coupure
+            //    se faisant entre les mots, est recoupée.
             for block in blocks {
-                for part in balancedSplit(block, budget: budget, maxDuration: options.maxSubtitleDuration) {
+                let parts = balancedSplit(
+                    block, budget: layout.budget, maxDuration: options.maxSubtitleDuration)
+                for part in parts.flatMap({ fittedWords($0, layout: layout) }) {
                     guard let first = part.first, let last = part.last else { continue }
-                    let text = TranscriptMerger.joinWords(
-                        part.map {
-                            TranscribedWord(
-                                text: $0.text, start: $0.start, end: $0.end,
-                                confidence: $0.confidence)
-                        })
+                    let text = joinedText(of: part)
                     guard !text.isEmpty else { continue }
                     var end = last.end
                     if end - first.start < options.minSubtitleDuration {
                         end = first.start + options.minSubtitleDuration
                     }
                     cues.append(
-                        Cue(
-                            start: first.start, end: end,
-                            lines: wrap(text, width: options.maxLineLength, maxLines: options.maxLines),
-                            speaker: speaker))
+                        Cue(start: first.start, end: end, lines: layout.wrap(text), speaker: speaker))
                 }
             }
         }
@@ -476,6 +700,42 @@ public enum TranscriptExporter {
                 lines: cues[index].lines, speaker: cues[index].speaker)
         }
         return cues
+    }
+
+    static func joinedText(of words: [Word]) -> String {
+        TranscriptMerger.joinWords(
+            words.map {
+                TranscribedWord(
+                    text: $0.text, start: $0.start, end: $0.end, confidence: $0.confidence)
+            })
+    }
+
+    /// Recoupe en deux moitiés de longueurs comparables une part qui déborde.
+    static func fittedWords(_ part: [Word], layout: SubtitleLayout) -> [[Word]] {
+        guard part.count > 1, layout.overflows(joinedText(of: part)) else { return [part] }
+        let middle = balancedMiddle(part.map { $0.text.count })
+        return fittedWords(Array(part[..<middle]), layout: layout)
+            + fittedWords(Array(part[middle...]), layout: layout)
+    }
+
+    static func fittedText(_ text: String, layout: SubtitleLayout) -> [String] {
+        let words = text.split(whereSeparator: { $0 == " " || $0.isNewline }).map(String.init)
+        guard words.count > 1, layout.overflows(text) else { return [text] }
+        let middle = balancedMiddle(words.map(\.count))
+        return fittedText(words[..<middle].joined(separator: " "), layout: layout)
+            + fittedText(words[middle...].joined(separator: " "), layout: layout)
+    }
+
+    /// Indice de coupure qui partage des longueurs en deux moitiés proches, sans jamais
+    /// laisser une moitié vide.
+    static func balancedMiddle(_ lengths: [Int]) -> Int {
+        let total = lengths.reduce(0, +)
+        var running = 0
+        for (index, length) in lengths.enumerated() {
+            running += length
+            if running * 2 >= total { return min(max(1, index + 1), lengths.count - 1) }
+        }
+        return max(1, lengths.count / 2)
     }
 
     /// Répartit des mots en autant de sous-titres que nécessaire, de longueurs comparables.
@@ -513,17 +773,26 @@ public enum TranscriptExporter {
     }
 
     static func renderSRT(_ document: TranscriptDocument, options: ExportOptions) -> String {
+        func prefix(for speaker: String?) -> String? {
+            guard options.includeSpeakers, let speaker else { return nil }
+            return "- " + speakerLabel(speaker)
+        }
         var out = ""
-        for (index, cue) in cues(document, options: options).enumerated() {
+        let list = cues(
+            document, options: options, firstLineReserve: { prefix(for: $0)?.count ?? 0 })
+        for (index, cue) in list.enumerated() {
             out += "\(index + 1)\n"
             out += "\(srtTimecode(cue.start)) --> \(srtTimecode(cue.end))\n"
-            if options.includeSpeakers, let speaker = cue.speaker {
-                out +=
-                    "- "
-                    + String(
-                        format: NSLocalizedString(
-                            "export.speakerPrefix", bundle: .module, value: "%@: ", comment: ""),
-                        speaker) + cue.lines.joined(separator: "\n") + "\n\n"
+            if let prefix = prefix(for: cue.speaker) {
+                let layout = SubtitleLayout(
+                    width: options.maxLineLength, maxLines: options.maxLines,
+                    reserve: prefix.count)
+                if layout.prefixOnOwnLine {
+                    out += prefix.trimmingCharacters(in: .whitespaces) + "\n"
+                        + cue.lines.joined(separator: "\n") + "\n\n"
+                } else {
+                    out += prefix + cue.lines.joined(separator: "\n") + "\n\n"
+                }
             } else {
                 out += cue.lines.joined(separator: "\n") + "\n\n"
             }
@@ -642,18 +911,20 @@ public enum TranscriptExporter {
             .replacingOccurrences(of: ">", with: "&gt;")
     }
 
-    /// Découpe un texte en lignes sans couper les mots. Un texte édité à la main peut
-    /// porter un saut de ligne : le traiter comme une séparation de mots évite qu'il coupe
-    /// le bloc de sous-titre en deux. Ne pas découper sur `isWhitespace`, qui avalerait
-    /// l'espace fine insécable posée avant « ;:?!» » par `TranscriptMerger.joinWords`.
-    static func wrap(_ text: String, width: Int, maxLines: Int) -> [String] {
+    /// Lignes d'un texte coupé entre les mots, sans limite de nombre. Un texte édité à la
+    /// main peut porter un saut de ligne : le traiter comme une séparation de mots évite
+    /// qu'il coupe le bloc de sous-titre en deux. Ne pas découper sur `isWhitespace`, qui
+    /// avalerait l'espace fine insécable posée avant « ;:?!» » par
+    /// `TranscriptMerger.joinWords`.
+    static func lines(_ text: String, width: Int, firstLineWidth: Int? = nil) -> [String] {
         let words = text.split(whereSeparator: { $0 == " " || $0.isNewline })
         var lines: [String] = []
         var current = ""
         for word in words {
+            let limit = lines.isEmpty ? (firstLineWidth ?? width) : width
             if current.isEmpty {
                 current = String(word)
-            } else if current.count + word.count + 1 <= width {
+            } else if current.count + word.count + 1 <= limit {
                 current += " " + word
             } else {
                 lines.append(current)
@@ -661,8 +932,17 @@ public enum TranscriptExporter {
             }
         }
         if !current.isEmpty { lines.append(current) }
+        return lines
+    }
+
+    /// Découpe un texte en lignes sans couper les mots ; au-delà de `maxLines`, le surplus
+    /// est rassemblé dans la dernière ligne.
+    static func wrap(_ text: String, width: Int, maxLines: Int, firstLineWidth: Int? = nil)
+        -> [String]
+    {
+        let lines = lines(text, width: width, firstLineWidth: firstLineWidth)
+        let maxLines = max(1, maxLines)
         guard lines.count > maxLines else { return lines }
-        // Trop de lignes : on rassemble le surplus dans la dernière.
         var trimmed = Array(lines.prefix(maxLines - 1))
         trimmed.append(lines.dropFirst(maxLines - 1).joined(separator: " "))
         return trimmed
@@ -682,5 +962,27 @@ public enum TranscriptExporter {
         }
         if !current.isEmpty { chunks.append(current) }
         return chunks
+    }
+
+    /// Texte prêt à entrer dans un document XML : échappement des cinq entités, et retrait
+    /// des caractères de contrôle que XML 1.0 interdit. Un seul de ces caractères, venu
+    /// d'un texte collé dans un segment, rend tout le fichier illisible pour Word, Final Cut
+    /// ou Premiere.
+    static func escapeXML(_ text: String) -> String {
+        var cleaned = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x9, 0xA, 0xD, 0x20...0xD7FF, 0xE000...0xFFFD, 0x10000...0x10FFFF:
+                cleaned.append(scalar)
+            default:
+                continue
+            }
+        }
+        return String(cleaned)
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
     }
 }

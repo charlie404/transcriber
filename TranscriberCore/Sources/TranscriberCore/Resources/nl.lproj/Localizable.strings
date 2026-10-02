@@ -25,6 +25,17 @@
 /* Automation/PostProcessingScript.swift */
 "script.notExecutable" = "Bestand is niet uitvoerbaar: %@";
 "script.timedOut" = "Het script duurde langer dan %lld seconden en is gestopt.";
+"script.variable.recordingId" = "Id van de opname in de bibliotheek";
+"script.variable.title" = "Titel van de opname";
+"script.variable.source" = "Pad van het oorspronkelijke bestand";
+"script.variable.duration" = "Duur in seconden";
+"script.variable.language" = "Taal van het transcript, als ISO-code";
+"script.variable.speakers" = "Namen van de sprekers, gescheiden door komma's";
+"script.variable.workspace" = "Map van de Transcriber-bibliotheek";
+"script.failure.notRun" = "%1$@ kon niet volledig worden uitgevoerd: %2$@";
+"script.failure.code" = "%1$@ is mislukt met code %2$lld.";
+"script.failure.codeWithDetail" = "%1$@ is mislukt met code %2$lld: %3$@";
+"script.signal" = "Het script is gestopt door signaal %lld (%@).";
 
 /* Automation/StreamImporter.swift */
 "import.stream.defaultTitle" = "Geïmporteerde media";
@@ -111,6 +122,28 @@
 "export.template.quotes.name" = "Citaten voor artikel";
 "export.template.verbatim.content" = "{{title}}\nDuur: {{duration}}\n\n{{#segments}}\n[{{start}} – {{end}}] {{speaker}}\n{{text}}\n\n{{/segments}}";
 "export.template.verbatim.name" = "Zittingsverslag";
+"export.template.variable.title" = "Titel van de opname";
+"export.template.variable.date" = "Datum van de opname, of van het importeren als die onbekend is";
+"export.template.variable.importedDate" = "Datum waarop het bestand aan de bibliotheek is toegevoegd";
+"export.template.variable.duration" = "Duur van de opname";
+"export.template.variable.language" = "Taal van het transcript";
+"export.template.variable.model" = "Transcriptiemodel";
+"export.template.variable.speakerCount" = "Aantal sprekers";
+"export.template.variable.source" = "Pad van het oorspronkelijke bestand";
+"export.template.variable.summary" = "Samenvatting van de opname, als die er is";
+"export.template.variable.notes" = "Notities bij de opname";
+"export.template.variable.fullText" = "Volledig transcript, één segment per regel";
+"export.template.variable.segmentSpeaker" = "Spreker van het segment";
+"export.template.variable.segmentText" = "Tekst van het segment";
+"export.template.variable.segmentStart" = "Tijdstip waarop het segment begint";
+"export.template.variable.segmentEnd" = "Tijdstip waarop het segment eindigt";
+"export.template.variable.segmentConfidence" = "Betrouwbaarheid van de herkenning van het segment";
+"export.template.variable.speakerName" = "Naam van de spreker";
+"export.template.variable.speakingTime" = "Spreektijd van de spreker";
+"export.template.variable.turnCount" = "Aantal spreekbeurten";
+"export.template.notAFile" = "Dit sjabloon is geen bestand: %@";
+"export.template.tooLarge" = "Dit sjabloon is groter dan 512 KB: %@";
+"export.template.notText" = "Dit sjabloon is geen UTF-8-tekst: %@";
 
 /* Export/TranscriptExporter.swift */
 "export.format.csv" = "CSV (.csv)";
@@ -119,7 +152,7 @@
 "export.format.json" = "Volledige JSON (.json)";
 "export.format.markdown" = "Markdown (.md)";
 "export.format.pdf" = "PDF (.pdf)";
-"export.format.premiereMarkers" = "Premiere-markeerpunten (.txt)";
+"export.format.premiereMarkers" = "Premiere Pro-markeerpunten (.xml)";
 "export.format.rttm" = "RTTM (.rttm)";
 "export.format.srt" = "SRT-ondertitels (.srt)";
 "export.format.tsv" = "TSV (.tsv)";
@@ -127,6 +160,7 @@
 "export.format.vtt" = "WebVTT-ondertitels (.vtt)";
 "export.meta.importedOn" = "Geïmporteerd op %@";
 "export.meta.model" = "Model: %@";
+"export.meta.recordedOn" = "Opgenomen op %@";
 
 /* Intelligence/ExternalIntelligence.swift */
 "intelligence.error.commandFailed" = "%1$@ is mislukt: %2$@";

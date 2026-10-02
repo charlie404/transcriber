@@ -31,7 +31,7 @@ public enum DocxExporter {
                 String(
                     format: NSLocalizedString(
                         "export.meta.language", bundle: .module, value: "Language: %@", comment: ""),
-                    LanguageDetector.displayName(for: language)))
+                    TranscriptExporter.languageName(for: language, locale: options.locale)))
         }
         if !document.speakers.isEmpty {
             meta.append(
@@ -42,26 +42,28 @@ public enum DocxExporter {
         }
         paragraphs += paragraph(text: meta.joined(separator: "  ·  "), style: "Subtitle")
 
-        var lastSpeakerId: Int64??
-        for segment in document.segments {
-            let changed = lastSpeakerId == nil || lastSpeakerId! != segment.speakerId
-            if options.includeSpeakers, changed,
-                let speaker = document.speaker(id: segment.speakerId)
-            {
+        // Un paragraphe par tour de parole, ou par segment si l'utilisateur a décoché le
+        // regroupement : la bascule de la feuille d'export était ignorée ici, le document
+        // regroupait toujours.
+        for turn in TranscriptExporter.paragraphs(
+            of: document, grouped: options.groupBySpeaker)
+        {
+            guard let first = turn.first else { continue }
+            let speaker = options.includeSpeakers ? document.speaker(id: first.speakerId) : nil
+            if let speaker {
                 var heading = speaker.resolvedName
                 if options.includeTimecodes {
                     heading += "  (" + TranscriptExporter.timecode(
-                        segment.start, includeMilliseconds: false) + ")"
+                        first.start, includeMilliseconds: false) + ")"
                 }
                 paragraphs += paragraph(text: heading, style: "Heading2")
             }
-            var line = segment.text
-            if options.includeTimecodes, !options.includeSpeakers {
-                line = "[" + TranscriptExporter.timecode(segment.start, includeMilliseconds: false)
+            var line = TranscriptExporter.text(of: turn)
+            if options.includeTimecodes, speaker == nil {
+                line = "[" + TranscriptExporter.timecode(first.start, includeMilliseconds: false)
                     + "] " + line
             }
             paragraphs += paragraph(text: line, style: nil)
-            lastSpeakerId = .some(segment.speakerId)
         }
 
         return """
@@ -79,10 +81,7 @@ public enum DocxExporter {
     }
 
     static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
+        TranscriptExporter.escapeXML(text)
     }
 
     private static let contentTypes = """
