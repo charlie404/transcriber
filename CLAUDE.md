@@ -21,6 +21,10 @@ cd TranscriberCore
 swift build --disable-keychain --disable-netrc
 swift test  --disable-keychain --disable-netrc
 swift test  --disable-keychain --disable-netrc --filter testRemovesFillers
+
+# Publication : essai complet signé avec le certificat de développement, sans notarisation
+# (procédure entière et prérequis dans RELEASING.md)
+Scripts/release.sh --dry-run
 ```
 
 `--disable-keychain --disable-netrc` n'est pas décoratif : sans ces options, SwiftPM
@@ -34,9 +38,14 @@ Transcriber/            Application SwiftUI : Views/, ViewModels/, App/, Help/
 TranscriberCore/        Cœur métier, testable, partagé avec la CLI et le serveur MCP
   Model/ Database/ Audio/ Engines/ Pipeline/ Recording/ Speakers/ Intelligence/
   Automation/ Export/ Support/
-  Sources/transcriber-cli/   Binaire `transcriber` (analyse d'arguments à la main)
+  Sources/transcriber-cli/   Binaire `transcriber-cli`, installé comme commande `transcriber`
+                             (analyse d'arguments à la main)
 Vendor/FluidAudio/      Dépendance embarquée (transcription + diarisation CoreML)
-Scripts/                Post-traitement du projet généré
+Vendor/FFmpeg/          ffmpeg et ffprobe LGPL, copiés dans Contents/Resources/bin
+Vendor/Sparkle/         Cadriciel de mise à jour et ses outils de publication
+Scripts/                Post-traitement du projet généré, installation, publication, FFmpeg
+Design/                 Icône, fond du DMG, images du site, bibliothèque de démonstration
+Site/                   Pages de téléchargement servies par le dépôt public des versions
 ```
 
 Règle de placement : toute logique testable va dans `TranscriberCore`, l'application
@@ -369,15 +378,60 @@ qu'aucun réglage n'ait changé et sans que rien ne le signale. Les tours rappel
 récents, pris entiers : c'est le tour précédent qui donne son sens à « et lui ? », et une réponse
 coupée au milieu d'une phrase se lit comme une affirmation que personne n'a faite.
 
+**La commande embarquée ne s'appelle pas `transcriber`.** Le volume de démarrage de macOS
+est insensible à la casse : `Contents/MacOS/transcriber` et `Contents/MacOS/Transcriber`, exécutable
+de l'interface, sont le même fichier. La commande vit donc sous `Contents/MacOS/transcriber-cli`
+(`CoreResources.commandLineExecutableName`), et la relance d'une copie isolée vise toujours ce nom :
+déduite du nom de la copie, une copie nommée `transcriber` relançait l'interface. La commande
+installée dans `/usr/local/bin` est un script de deux lignes qui fait `exec` vers ce binaire. Un
+lien symbolique répond aussi (essayé avec `transcriber network`), mais lancé par un lien, un
+exécutable voit `Bundle.main` dans le dossier du lien (mesuré pendant la préparation de la
+distribution) : le script ne dépend pas de la façon dont chaque accès aux ressources résout ce
+chemin.
+
+**Un test sans espace de travail explicite ouvre la bibliothèque de l'utilisateur.** La CLI lit
+`~/.config/transcriber/config.json` puis l'espace par défaut : des tests qui la lançaient sans
+rien fixer ont appliqué des migrations en cours d'écriture à la vraie `library.sqlite` du poste de
+développement. Tout test qui lance la CLI passe par `cliEnvironment` (`AutomationRegressionTests`),
+qui retire les variables `TRANSCRIBER_*` héritées, pointe `TRANSCRIBER_CONFIG` sur un fichier vide
+et `TRANSCRIBER_WORKSPACE` sur un dossier temporaire. Même règle pour un essai à la main : toujours
+`--workspace` vers un dossier jetable.
+
+**Un identifiant de migration est définitif.** GRDB tient une migration pour appliquée d'après son
+seul nom. Les migrations de la version 1.0 (`rel-c1-manualEdits`, `rel-c2-jobQueue`…) gardent
+donc leurs préfixes de chantier : des bibliothèques les portent déjà, et une migration renommée y
+serait rejouée, échouerait sur une colonne existante et bloquerait toutes les suivantes. Une
+migration nouvelle prend un nom nouveau, jamais celui d'une migration modifiée.
+
+**Le moniteur d'appel se voyait lui-même.** `kAudioDevicePropertyDeviceIsRunningSomewhere` compte
+tous les processus, Transcriber compris : une fois la capture automatique lancée, la propriété
+restait vraie et l'enregistrement ne s'arrêtait jamais, et n'importe quel processus qui ouvrait le
+micro (dictée, page web) en démarrait un. Les objets « processus » du HAL
+(`kAudioHardwarePropertyProcessObjectList`, puis `kAudioProcessPropertyIsRunningInput`, son PID et
+son identifiant de bundle) disent qui tient une entrée : `CoreAudioInputActivity` écarte ainsi ses
+propres processus et les services d'Apple qui ne sont pas des appels. Lire chaque processus coûte
+un aller-retour avec le service audio (45 processus, deux propriétés chacun : 14 ms) : la liste
+n'est lue que quand un périphérique d'entrée tourne.
+
+**FFmpeg et Sparkle sont embarqués comme FluidAudio, pour la même raison.** Le paquet SwiftPM de
+Sparkle n'est qu'un `binaryTarget` téléchargé, et ce téléchargement se bloque sur ce poste :
+`Vendor/Sparkle` en garde une copie intacte de la 2.10.0. FFmpeg vient de `Scripts/build_ffmpeg.sh`
+(LGPL, décodage seul) ; publier ses sources avec chaque version est une condition de sa licence
+(RELEASING.md). Dans le bundle, `Contents/Resources/bin` ne fait pas partie des dossiers où
+`codesign` cherche du code imbriqué : FFmpeg y serait scellé comme une simple ressource, d'où sa
+signature à part dans `Scripts/release.sh`. Sparkle, signé par la même équipe, se charge sous
+runtime durci sans `disable-library-validation`, que l'application ne demande plus.
+
 **Swift 6, concurrence stricte `complete`.** Les types traversant les frontières
 d'acteur doivent être `Sendable` ; l'application est `@MainActor`, le cœur ne l'est pas.
 
 ## Invariants du produit
 
-**Rien ne sort de la machine.** Le réseau ne sert qu'à quatre choses, toutes demandées :
+**Rien ne sort de la machine.** Le réseau ne sert qu'à cinq choses, toutes demandées :
 le téléchargement explicite des modèles, celui du téléchargeur yt-dlp, celui du média que
-l'utilisateur désigne par son adresse, et un service d'analyse externe désactivé par
-défaut, qui doit toujours prévenir avant d'envoyer quoi que ce soit. Cette liste vit dans
+l'utilisateur désigne par son adresse, un service d'analyse externe désactivé par
+défaut, qui doit toujours prévenir avant d'envoyer quoi que ce soit, et la recherche de mises à
+jour de Sparkle, faite seulement à la demande ou si l'utilisateur l'a acceptée. Cette liste vit dans
 `Support/NetworkDisclosure.swift`, elle alimente les réglages, l'aide et `transcriber
 network`, et `NetworkDisclosureTests` recense les adresses écrites dans le cœur pour
 qu'elle ne puisse pas se démoder en silence : un appel réseau nouveau doit y être déclaré,
@@ -386,7 +440,11 @@ aucun compte, aucun identifiant transmis. Une fonction nouvelle qui appellerait 
 consentement explicite est un défaut, pas une amélioration.
 
 **Rien n'est écrit hors de l'espace de travail** (`Workspace`, par défaut
-`~/Library/Application Support/com.boldhouse.transcriber/`).
+`~/Library/Application Support/com.boldhouse.transcriber/`), sauf ce que le système ou un geste
+de l'utilisateur place ailleurs : les préférences, les caches que macOS tient pour CoreML et
+Sparkle sous `~/Library/Caches/`, la commande `transcriber` posée dans `/usr/local/bin` quand on
+l'installe, et les fichiers exportés là où l'utilisateur les envoie. Un fichier nouveau qui
+n'entre dans aucun de ces cas va dans l'espace de travail.
 
 **Un outil externe se met à jour, il ne se fige pas.** yt-dlp n'est pas embarqué : les sites
 qu'il interroge changent leur distribution des flux, et une version de quelques mois se fait
@@ -440,7 +498,10 @@ retombe dans un fichier de deux mille lignes. Les noms décrivent un comportemen
 |---|---|---|
 | FluidAudio | 0.15.6 | embarquée dans `Vendor/FluidAudio` (binaires compris) |
 | GRDB.swift | 7.9+ | SwiftPM, dépôt distant |
+| Sparkle | 2.10.0 | embarquée dans `Vendor/Sparkle` (cadriciel et outils) |
+| FFmpeg | 9.0.2 | `ffmpeg` et `ffprobe` LGPL dans `Vendor/FFmpeg/bin`, copiés dans `Contents/Resources/bin/` |
 
-FFmpeg est facultatif et externe : binaire système en développement, `ffmpeg` et
-`ffprobe` dans `Contents/Resources/bin/` pour la distribution. AVFoundation couvre les
-conteneurs courants, FFmpeg prend le relais pour MKV, WebM, AVI, WMV, FLV, OGG/Opus, WMA.
+AVFoundation couvre les conteneurs courants, FFmpeg prend le relais pour MKV, WebM, AVI, WMV,
+FLV, OGG/Opus, WMA. Le code cherche d'abord la copie du bundle, puis `/opt/homebrew/bin`,
+`/usr/local/bin` et `/opt/local/bin`. Les licences de tout ce qui est embarqué sont listées dans
+`THIRD-PARTY-NOTICES.md` et copiées dans `Contents/Resources/Licenses`.
