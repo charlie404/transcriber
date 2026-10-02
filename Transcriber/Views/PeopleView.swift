@@ -27,9 +27,13 @@ struct PeopleView: View {
     var body: some View {
         // Sans hauteur imposée, le HSplitView se règle sur la hauteur de son contenu et se
         // retrouve centré au milieu du volet : la liste des personnes flottait à mi-écran.
+        //
+        // Mêmes bornes de liste que la bibliothèque, pour que le diviseur tombe au même endroit
+        // d'un écran à l'autre ; le plancher de la fiche fait reculer la liste quand la fenêtre
+        // rétrécit, au lieu de laisser la liste garder sa largeur et la fiche déborder.
         HSplitView {
             list
-                .frame(minWidth: 220, idealWidth: 290, maxWidth: 400, maxHeight: .infinity)
+                .frame(minWidth: 240, idealWidth: 300, maxWidth: 420, maxHeight: .infinity)
             detail
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -116,11 +120,23 @@ struct PeopleView: View {
             let token = try operations.renamePerson(personId: id, to: name)
             undoTarget.register(
                 token, name: String(localized: "Rename Profile"), operations: operations,
-                undoManager: undoManager, onChange: reload)
+                undoManager: undoManager
+            ) { touched in
+                reload()
+                refreshExportedNotes(of: touched)
+            }
+            refreshExportedNotes(of: token.recordingIds)
         } catch {
             failure = error.localizedDescription
         }
         reload()
+    }
+
+    /// Le nouveau nom passe dans les transcriptions de chaque fichier où la personne parle :
+    /// les notes de l'export automatique de ces fichiers sont réécrites, comme après un
+    /// nommage dans le volet de détail.
+    private func refreshExportedNotes(of recordingIds: Set<Int64>) {
+        for id in recordingIds.sorted() { model.refreshExportedNote(recordingId: id) }
     }
 
     private var list: some View {
@@ -275,9 +291,12 @@ struct PeopleView: View {
 final class ProfileUndoTarget {
 
     /// Inscrit le jeton ; son annulation inscrit le jeton inverse, qui donne ⇧⌘Z.
+    ///
+    /// - Parameter onChange: reçoit les enregistrements que l'annulation ou le rétablissement
+    ///   vient de toucher.
     func register(
         _ token: SpeakerOperations.UndoToken, name: String, operations: SpeakerOperations,
-        undoManager: UndoManager?, onChange: @escaping @MainActor () -> Void
+        undoManager: UndoManager?, onChange: @escaping @MainActor (Set<Int64>) -> Void
     ) {
         guard !token.isEmpty, let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { target in
@@ -286,7 +305,7 @@ final class ProfileUndoTarget {
                 target.register(
                     inverse, name: name, operations: operations, undoManager: undoManager,
                     onChange: onChange)
-                onChange()
+                onChange(inverse.recordingIds)
             }
         }
         undoManager.setActionName(name)

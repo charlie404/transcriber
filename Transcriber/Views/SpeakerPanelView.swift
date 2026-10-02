@@ -104,7 +104,7 @@ struct SpeakerPanelView: View {
     @ViewBuilder
     private var actions: some View {
         let locked = document.isLocked
-        let route = model.detailAnalysisRoute
+        let route = model.analysisRoute
         VStack(spacing: 8) {
             if let offer = enrollOffer {
                 enrollOfferBanner(offer)
@@ -489,7 +489,7 @@ struct NameFromContextSheet: View {
     @State private var failure: String?
 
     var body: some View {
-        let route = model.detailAnalysisRoute
+        let route = model.analysisRoute
         VStack(alignment: .leading, spacing: 14) {
             Text("Name Speakers from Context").font(.headline)
             // La phrase vient du cœur, calculée par le même choix que l'appel : quand le
@@ -590,7 +590,7 @@ struct NameFromContextSheet: View {
     private func run() {
         guard let value = document.document else { return }
         failure = nil
-        let runner = model.detailAnalysisRunner
+        let runner = model.analysisRunner
         let candidates = participants
             .components(separatedBy: CharacterSet(charactersIn: ",;"))
             .map { $0.trimmingCharacters(in: .whitespaces) }

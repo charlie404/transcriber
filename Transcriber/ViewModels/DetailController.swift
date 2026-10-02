@@ -154,6 +154,53 @@ final class DetailController {
     }
 }
 
+/// Appelle une action juste avant qu'un déplacement de l'espace de travail ne commence.
+///
+/// Le voile du déplacement retire le clavier aux fenêtres, ce qui valide le titre ou le passage
+/// en cours de saisie : écrite après le début de la copie, dans l'ancienne base, la saisie
+/// partait à la Corbeille avec elle. Un `onChange` de SwiftUI arrive trop tard, à la mise à
+/// jour suivante de la vue, quand la copie tourne déjà hors du fil principal. L'observation
+/// d'`isMovingWorkspace` prévient, elle, avant l'affectation et dans la même pile d'appels :
+/// l'action écrit donc avant que `moveWorkspace` ne lance la copie, sans que celui-ci ait à
+/// prévenir personne.
+@MainActor
+final class WorkspaceMoveWatch {
+
+    private weak var model: AppModel?
+    private let action: @MainActor () -> Void
+    private var isActive = true
+
+    init(model: AppModel, action: @escaping @MainActor () -> Void) {
+        self.model = model
+        self.action = action
+        track()
+    }
+
+    /// À appeler quand le volet quitte l'écran : l'observation en cours ne se retire pas,
+    /// elle ne fait simplement plus rien.
+    func cancel() {
+        isActive = false
+    }
+
+    private func track() {
+        guard isActive, let model else { return }
+        withObservationTracking {
+            _ = model.isMovingWorkspace
+        } onChange: { [weak self] in
+            // Appelé avant l'affectation, sur le fil qui la fait : celui d'`AppModel`.
+            MainActor.assumeIsolated {
+                guard let self, self.isActive, let model = self.model else { return }
+                // La valeur lue est encore l'ancienne : fausse, c'est le déplacement qui
+                // commence.
+                if !model.isMovingWorkspace { self.action() }
+                // L'observation ne sert qu'une fois ; elle se réinscrit une fois la valeur
+                // posée, pour le déplacement suivant.
+                Task { @MainActor [weak self] in self?.track() }
+            }
+        }
+    }
+}
+
 /// Clé du contrôleur publié par le volet de détail de la fenêtre au premier plan.
 struct DetailControllerKey: FocusedValueKey {
     typealias Value = DetailController

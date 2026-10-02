@@ -21,6 +21,33 @@ struct RecordingDetailView: View {
     @State private var confirmDiscardAudio = false
     /// Vrai entre le clic et la fin du montage du document, le temps de poser le voile.
     @State private var isPreparing = false
+    /// Titre en cours de saisie, avec l'enregistrement qu'il renomme.
+    ///
+    /// Le champ renommait à chaque frappe : chaque lettre réécrivait la ligne en base et,
+    /// l'export automatique actif, la note du coffre sous un nom à moitié tapé. Le titre part
+    /// désormais à la validation, Retour ou sortie du champ, comme un renommage dans le Finder.
+    @State private var titleDraft: TitleDraft?
+    @FocusState private var titleFocused: Bool
+    /// Écrit la saisie en cours avant qu'un déplacement de l'espace de travail ne commence.
+    @State private var moveWatch: WorkspaceMoveWatch?
+
+    private struct TitleDraft: Equatable {
+        let recordingId: Int64
+        var text: String
+        /// Écrit en base. Le brouillon reste affiché jusqu'à ce que la liste observée de la
+        /// bibliothèque rende ce titre : vidé tout de suite, il laissait le champ relire
+        /// l'ancien titre, qui réapparaissait le temps d'une livraison.
+        var isWritten = false
+    }
+
+    /// Ce qui oblige à remonter le document : un autre enregistrement, ou une autre base.
+    ///
+    /// Après un déplacement de l'espace de travail, la bibliothèque rouvre une nouvelle base ;
+    /// un document resté monté écrivait encore dans l'ancienne, partie à la Corbeille.
+    private struct DocumentKey: Equatable {
+        let recordingId: Int64
+        let store: ObjectIdentifier?
+    }
 
     var body: some View {
         Group {
@@ -36,7 +63,9 @@ struct RecordingDetailView: View {
         // sous-arbre par un état intermédiaire oblige AppKit à démonter puis remonter tout
         // le volet, ce qui coûte davantage que la construction qu'on croyait éviter.
         .overlay { if isPreparing { preparingVeil } }
-        .task(id: recordingId) { await prepare() }
+        .task(
+            id: DocumentKey(recordingId: recordingId, store: model.store.map(ObjectIdentifier.init))
+        ) { await prepare() }
         .onDisappear(perform: tearDown)
         .onChange(of: model.playbackCommand) { _, command in handlePedal(command) }
         .onChange(of: model.pendingSeek?.time) { _, _ in
@@ -47,11 +76,60 @@ struct RecordingDetailView: View {
         .onChange(of: controlActiveState) { _, state in
             if state == .key, let controller { PedalTarget.shared.activate(controller) }
         }
+        // Le brouillon écrit s'efface quand la bibliothèque observée rend le nouveau titre.
+        .onChange(of: model.recording(id: recordingId)?.title) { _, title in
+            if let draft = titleDraft, draft.isWritten, draft.text == title { titleDraft = nil }
+        }
         // Quitter ne passe pas par `onDisappear` : sans ce relais, une correction en cours de
         // saisie disparaissait avec l'application.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            controller?.document?.commitPendingEdit(undoManager: nil)
-            controller?.document?.flushNotes()
+            writeBeforeExit()
+        }
+    }
+
+    /// Écrit ce que l'utilisateur a saisi sans l'avoir encore validé : titre, passage en
+    /// cours d'édition, notes, et la note de l'export automatique qui en dépend.
+    private func writePendingInput() {
+        commitTitle()
+        controller?.document?.commitPendingEdit(undoManager: nil)
+        controller?.document?.flushNotes()
+        controller?.document?.flushExportRefresh()
+    }
+
+    /// Même écriture à la fin de l'application, note du coffre comprise, sur le fil principal.
+    ///
+    /// `rename` et le regroupement des corrections réécrivent la note hors du fil principal,
+    /// et le processus se terminait avant la tâche : un nom de locuteur corrigé moins de deux
+    /// secondes avant ⌘Q n'arrivait jamais dans le coffre, et rien ne le réécrivait avant la
+    /// modification suivante de ce fichier. Une seule réécriture par fichier : deux réécritures
+    /// concurrentes sous un nouveau titre en laisseraient deux exemplaires.
+    private func writeBeforeExit() {
+        var notes = Set<Int64>()
+        if let draft = titleDraft, !draft.isWritten {
+            titleDraft = nil
+            if model.writeTitle(draft.text, of: draft.recordingId) { notes.insert(draft.recordingId) }
+        }
+        if let document = controller?.document {
+            document.commitPendingEdit(undoManager: nil)
+            document.flushNotes()
+            if document.takePendingExportRefresh() { notes.insert(document.recordingId) }
+        }
+        for id in notes { model.refreshExportedNoteBeforeExit(recordingId: id) }
+    }
+
+    /// Renomme l'enregistrement avec le titre saisi. Un titre vide est refusé par le modèle
+    /// d'application, et le champ revient alors au titre en place.
+    private func commitTitle() {
+        guard let draft = titleDraft, !draft.isWritten else { return }
+        model.rename(recordingId: draft.recordingId, title: draft.text)
+        let trimmed = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let written = (try? model.store?.recording(id: draft.recordingId))?.title
+        // Titre refusé, inchangé ou déjà livré par l'observation : rien n'est à attendre, le
+        // champ relit le titre en place.
+        if written == trimmed, model.recording(id: draft.recordingId)?.title != trimmed {
+            titleDraft = TitleDraft(recordingId: draft.recordingId, text: trimmed, isWritten: true)
+        } else {
+            titleDraft = nil
         }
     }
 
@@ -81,6 +159,14 @@ struct RecordingDetailView: View {
 
     private func setUp() {
         guard let store = model.store else { return }
+        // Un titre tapé puis laissé en changeant de sélection vise l'enregistrement précédent ;
+        // écrit, son brouillon n'a plus rien à afficher ici.
+        commitTitle()
+        if let draft = titleDraft, draft.recordingId != recordingId { titleDraft = nil }
+        if moveWatch == nil {
+            let view = self
+            moveWatch = WorkspaceMoveWatch(model: model) { view.writePendingInput() }
+        }
         let controller: DetailController
         if let existing = self.controller {
             controller = existing
@@ -109,6 +195,10 @@ struct RecordingDetailView: View {
             recordingId: recordingId, store: store,
             similarityThreshold: Float(model.settings.similarityThreshold))
         if let carriedError { document.lastError = carriedError }
+        document.onExportedContentChange = { [weak model] id in
+            model?.refreshExportedNote(recordingId: id)
+        }
+        document.isWorkspaceMoving = { [weak model] in model?.isMovingWorkspace ?? false }
         controller.attach(document, recordingId: recordingId)
         document.isLocked = controller.syncProcessingState()
         if let recording = model.recording(id: recordingId) {
@@ -126,6 +216,9 @@ struct RecordingDetailView: View {
     /// Le volet quitte l'écran : la saisie en cours et les notes sont écrites, les analyses
     /// arrêtées, l'observation de la base aussi. Si la vue revient, `prepare` remonte tout.
     private func tearDown() {
+        commitTitle()
+        moveWatch?.cancel()
+        moveWatch = nil
         guard let controller else { return }
         controller.document?.stopObserving()
         controller.playback.unload()
@@ -190,21 +283,23 @@ struct RecordingDetailView: View {
             }
         }
         .reprocessConfirmation($controller.pendingReprocess) { controller.confirm($0) }
+        // Même confirmation et même chemin que la bibliothèque : la provenance de l'audio
+        // (importé, ou enregistré et téléchargé par Transcriber) décide de ce qui est proposé.
         .confirmationDialog(
             Text("Delete the audio of “\(recording.title)”?"),
             isPresented: $confirmDiscardAudio, titleVisibility: .visible
         ) {
-            Button("Delete Working Copies", role: .destructive) {
-                discardAudio(includingOriginal: false, document: document)
+            Button("Delete Audio Copies", role: .destructive) {
+                deleteAudio(includingCapturedOriginal: false, document: document)
             }
-            if model.isCapturedHere(recording) {
-                Button("Delete Working Copies and Original", role: .destructive) {
-                    discardAudio(includingOriginal: true, document: document)
+            if !model.audioOwnership(of: [recordingId]).captured.isEmpty {
+                Button("Also Delete Recorded or Downloaded Files", role: .destructive) {
+                    deleteAudio(includingCapturedOriginal: true, document: document)
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(discardAudioMessage(for: recording))
+            Text(deleteAudioMessage(for: recording))
         }
         .alert(
             "The action could not be completed",
@@ -252,33 +347,25 @@ struct RecordingDetailView: View {
         }
     }
 
-    /// Ce que la suppression garde et ce qu'elle emporte.
-    ///
-    /// Pour un format que seul FFmpeg décode (MKV, WebM, OGG…), la copie de travail est la
-    /// seule source que le lecteur sache ouvrir : la confirmation ne disait pas que la lecture
-    /// et le clic sur les mots cesseraient de marcher.
-    private func discardAudioMessage(for recording: Recording) -> String {
-        if model.isCapturedHere(recording) {
-            return String(
-                localized:
-                    "The transcript, the speakers, the notes and the summary are kept. The working copies of the audio are deleted. This recording was made with Transcriber and its original exists nowhere else: it is kept unless you choose to delete it too, in which case playback stops working for good.")
-        }
-        let kept = String(
-            localized:
-                "The transcript, the speakers, the notes and the summary are kept. Only the working copies of the audio made by Transcriber are deleted: your original file is not touched.")
-        guard MediaFormats.requiresFFmpeg.contains(recording.sourceURL.pathExtension.lowercased())
-        else { return kept }
-        let playback = String(
-            localized:
-                "Transcriber cannot play this file format directly: after the deletion, playback and clicking on words stop working until the file is processed again.")
-        return kept + "\n\n" + playback
+    /// Ce que la suppression garde et ce qu'elle emporte, dans les mots de la bibliothèque,
+    /// lecture d'un format que seul FFmpeg décode comprise.
+    private func deleteAudioMessage(for recording: Recording) -> String {
+        LibraryConfirmations.audioMessage(
+            ownership: model.audioOwnership(of: [recordingId]), single: true,
+            needingWorkingCopy: PlaybackSource.needingWorkingCopy([recording]).count)
     }
 
-    private func discardAudio(includingOriginal: Bool, document: DocumentModel) {
-        do {
-            try model.discardWorkingAudio(of: recordingId, includingOriginal: includingOriginal)
-        } catch {
-            document.lastError = error.localizedDescription
+    /// Le modèle d'application rapporte un échec par son alerte, que seule la fenêtre de la
+    /// bibliothèque présente : depuis la fenêtre d'un enregistrement, l'échec s'affichait
+    /// ailleurs, ou à la réouverture de la bibliothèque. Il est repris ici, dans la fenêtre où
+    /// le geste a été fait.
+    private func deleteAudio(includingCapturedOriginal: Bool, document: DocumentModel) {
+        let previousAlert = model.alert?.id
+        model.deleteAudioKeepingText(
+            recordingIds: [recordingId], includingCapturedOriginals: includingCapturedOriginal)
+        if let alert = model.alert, alert.id != previousAlert {
+            model.alert = nil
+            document.lastError = alert.message
         }
     }
 
@@ -401,12 +488,25 @@ struct RecordingDetailView: View {
                 TextField(
                     "Title",
                     text: Binding(
-                        get: { recording.title },
-                        set: { model.rename(recordingId: recordingId, title: $0) })
+                        get: {
+                            titleDraft.flatMap { $0.recordingId == recordingId ? $0.text : nil }
+                                ?? recording.title
+                        },
+                        set: { titleDraft = TitleDraft(recordingId: recordingId, text: $0) })
                 )
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
                 .lineLimit(1)
+                .focused($titleFocused)
+                .onSubmit(commitTitle)
+                .onChange(of: titleFocused) { _, focused in
+                    if !focused { commitTitle() }
+                }
+                // Échap rend le titre en place sans rien écrire.
+                .onExitCommand {
+                    titleDraft = nil
+                    titleFocused = false
+                }
 
                 // Sans cette contrainte, une colonne étroite comprime les libellés jusqu'à
                 // les casser à un caractère par ligne au lieu de les tronquer : le bandeau
@@ -439,12 +539,12 @@ struct RecordingDetailView: View {
             // Pendant le premier traitement, l'état vide montre déjà l'avancement et son
             // bouton Annuler : les doubler dans l'en-tête faisait deux commandes identiques à
             // quelques centimètres l'une de l'autre.
-            if let progress = runningProgress, !document.segments.isEmpty {
+            if let shown = runningPresentation, !document.segments.isEmpty {
                 // Même repli que les boutons : la barre de 160 points, l'étape et « Abbrechen »
                 // réclamaient 386 points, plus que le volet le plus étroit.
                 ViewThatFits(in: .horizontal) {
-                    processingStatus(progress, compact: false)
-                    processingStatus(progress, compact: true)
+                    processingStatus(shown, compact: false)
+                    processingStatus(shown, compact: true)
                 }
             } else if isWaiting, !document.segments.isEmpty {
                 ViewThatFits(in: .horizontal) {
@@ -487,7 +587,7 @@ struct RecordingDetailView: View {
 
     /// Avancement d'un retraitement, en deux tailles.
     @ViewBuilder
-    private func processingStatus(_ progress: PipelineProgress, compact: Bool) -> some View {
+    private func processingStatus(_ shown: ProgressPresentation, compact: Bool) -> some View {
         if compact {
             // L'étape passe dans l'infobulle, Annuler devient une icône : seuls la barre et le
             // cadenas restent, ce qui tient à côté du titre dans le volet le plus étroit.
@@ -495,23 +595,23 @@ struct RecordingDetailView: View {
                 Image(systemName: "lock")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Read-only during processing")
-                progressBar(progress)
+                PipelineProgressBar(presentation: shown)
                     .frame(minWidth: 40, idealWidth: 80, maxWidth: 80)
-                    .help(progressLabel(progress))
-                    .accessibilityLabel(progressLabel(progress))
+                    .help(ProgressText.caption(shown))
+                    .accessibilityLabel(ProgressText.caption(shown))
                 cancelIconButton
             }
             .help("The transcript is read-only until processing is over.")
         } else {
             HStack(spacing: 12) {
                 VStack(alignment: .trailing, spacing: 2) {
-                    progressBar(progress).frame(width: 160)
+                    PipelineProgressBar(presentation: shown).frame(width: 160)
                     HStack(spacing: 6) {
                         Image(systemName: "lock")
                             .accessibilityLabel("Read-only during processing")
-                        Text(progressLabel(progress))
-                        if let remaining = progress.estimatedRemaining, remaining > 1 {
-                            Text("· \(remainingLabel(remaining))")
+                        Text(ProgressText.caption(shown))
+                        if let remaining = ProgressText.remaining(shown.remaining) {
+                            Text(verbatim: "· \(remaining)")
                         }
                     }
                     .font(.caption2)
@@ -655,23 +755,32 @@ struct RecordingDetailView: View {
                 } actions: {
                     Button("Cancel") { model.cancel(recordingId) }
                 }
-            } else if let progress = runningProgress {
+            } else if let shown = runningPresentation {
                 // Proposer « Transcrire maintenant » pendant que le traitement tourne serait
                 // incoherent : on montre l'etape en cours.
                 ContentUnavailableView {
                     Label("Processing", systemImage: "waveform.badge.magnifyingglass")
                 } description: {
-                    Text(progressLabel(progress))
+                    Text(ProgressText.caption(shown))
                 } actions: {
-                    progressBar(progress)
-                        .frame(width: 220)
+                    VStack(spacing: 4) {
+                        PipelineProgressBar(presentation: shown)
+                            .frame(width: 220)
+                        if let remaining = ProgressText.remaining(shown.remaining) {
+                            Text(remaining)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Button("Cancel") { model.cancel(recordingId) }
                 }
             } else if let message = recording.errorMessage, recording.status == .failed {
                 ContentUnavailableView {
                     Label("Processing failed", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(message)
+                    // Seul endroit où le message se sélectionne : dans une rangée de liste, un
+                    // texte sélectionnable prend le clic qui devait sélectionner la rangée.
+                    FailureLine(message: message, selectable: true)
                 } actions: {
                     Button("Try Again") { controller.requestTranscription() }
                 }
@@ -708,45 +817,14 @@ struct RecordingDetailView: View {
         model.job(for: recordingId)?.state == .waiting
     }
 
-    private var runningProgress: PipelineProgress? {
+    /// Avancement du travail de ce fichier, dans la présentation que partagent la file, la
+    /// bibliothèque et la barre des menus : libellé d'activité (« Téléchargement des modèles
+    /// (42 %) ») à la place de l'étape quand il existe, barre indéterminée quand rien ne se
+    /// mesure, temps restant arrondi pareil partout.
+    private var runningPresentation: ProgressPresentation? {
         guard let job = model.job(for: recordingId), case .running(let progress) = job.state
         else { return nil }
-        return progress
-    }
-
-    /// Barre qui suit l'activité quand elle se mesure à part (téléchargement des modèles,
-    /// pendant lequel l'avancement global reste à zéro), et qui tourne sans fin quand rien ne
-    /// se mesure : une barre immobile fait croire à un blocage et pousse à annuler.
-    @ViewBuilder
-    private func progressBar(_ progress: PipelineProgress) -> some View {
-        if progress.isIndeterminate {
-            ProgressView().progressViewStyle(.linear)
-        } else {
-            ProgressView(value: progress.activityFraction ?? progress.overall)
-                .progressViewStyle(.linear)
-        }
-    }
-
-    /// L'activité, quand il y en a une, dit mieux que l'étape ce qui se passe.
-    private func progressLabel(_ progress: PipelineProgress) -> String {
-        progress.activityLabel ?? stepLabel(progress.step)
-    }
-
-    private func stepLabel(_ step: PipelineProgress.Step) -> String {
-        switch step {
-        case .preparing: return String(localized: "Preparing")
-        case .extracting: return String(localized: "Extracting Audio")
-        case .diarizing: return String(localized: "Diarizing")
-        case .transcribing: return String(localized: "Transcribing")
-        case .merging: return String(localized: "Merging")
-        case .finishing: return String(localized: "Finishing")
-        }
-    }
-
-    private func remainingLabel(_ seconds: Double) -> String {
-        let minutes = Int(seconds) / 60
-        if minutes >= 1 { return String(localized: "≈ \(minutes) min remaining") }
-        return String(localized: "≈ \(Int(seconds)) s remaining")
+        return ProgressPresentation(progress)
     }
 }
 
@@ -820,8 +898,12 @@ struct PlaybackBar: View {
 
             Picker("Speed", selection: $playback.rate) {
                 ForEach(PlaybackController.availableRates, id: \.self) { rate in
-                    Text(rate == 1 ? "1×" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×")
-                        .tag(rate)
+                    // Un nombre formaté par la langue et le signe ×, rien à traduire.
+                    Text(
+                        verbatim: rate == 1
+                            ? "1×" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+                    )
+                    .tag(rate)
                 }
             }
             .labelsHidden()

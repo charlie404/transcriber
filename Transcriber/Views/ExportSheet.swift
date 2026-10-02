@@ -84,7 +84,8 @@ struct ExportSheet: View {
                             // langue : « 0,5 s » en francais, « 0.5秒 » en japonais, sans
                             // qu'aucune de ces deux formes ait a vivre dans le catalogue.
                             Text(
-                                "\(Self.seconds(options.minSubtitleDuration)) – \(Self.seconds(options.maxSubtitleDuration))"
+                                verbatim:
+                                    "\(Self.seconds(options.minSubtitleDuration)) – \(Self.seconds(options.maxSubtitleDuration))"
                             )
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -418,6 +419,12 @@ struct DiarizationSettingsSheet: View {
     /// sur le même fichier. Les valeurs choisies ici sont retenues pour ce fichier.
     private func start() {
         refusal = nil
+        // Le refus pendant un déplacement de l'espace se dit pour ce qu'il est : « déjà en
+        // traitement » ferait chercher un travail qui n'existe pas.
+        guard !model.isMovingWorkspace else {
+            refusal = AppModel.workspaceMoveInProgressMessage
+            return
+        }
         let choice = options
         Task {
             if await model.queueRediarization(of: controller.recordingId, choice: choice) {

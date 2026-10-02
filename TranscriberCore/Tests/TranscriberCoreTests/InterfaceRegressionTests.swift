@@ -269,6 +269,152 @@ final class InterfaceRegressionTests: XCTestCase {
         XCTAssertFalse(targets.contains { $0.code == "pt" }, "pt-BR et pt sont la même langue")
     }
 
+    // MARK: - Modèles proposés par la comparaison
+
+    /// La comparaison proposait d'office la v3 contre le 110M, qui ne transcrit que l'anglais :
+    /// sur un fichier français, le second rendait des mots anglais et l'accord ne voulait rien
+    /// dire.
+    func testComparisonNeverOffersAModelThatCannotTranscribeTheFileLanguage() throws {
+        let pair = ComparisonDefaults.pair(language: "fr", current: "parakeet-tdt-0.6b-v3")
+
+        XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v3")
+        XCTAssertNil(pair.second, "aucun autre modèle ne transcrit le français")
+        for id in [pair.first] + [pair.second].compactMap({ $0 }) {
+            let coverage = try XCTUnwrap(ModelCatalog.descriptor(id: id)?.languages)
+            XCTAssertTrue(coverage.supports("fr"), "\(id) ne transcrit pas le français")
+        }
+    }
+
+    func testComparisonOfAnEnglishFileOffersTwoModelsThatTranscribeEnglish() throws {
+        let pair = ComparisonDefaults.pair(language: "en", current: "parakeet-tdt-0.6b-v3")
+
+        XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v3")
+        let second = try XCTUnwrap(pair.second)
+        XCTAssertNotEqual(second, pair.first)
+        XCTAssertTrue(try XCTUnwrap(ModelCatalog.descriptor(id: second)?.languages).supports("en"))
+    }
+
+    /// Le modèle qui a produit la transcription sert de point de départ : c'est lui qu'on
+    /// veut mettre en regard d'un autre.
+    func testComparisonStartsFromTheModelThatMadeTheTranscript() {
+        let pair = ComparisonDefaults.pair(language: "en", current: "parakeet-tdt-0.6b-v2")
+
+        XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v2")
+        XCTAssertNotNil(pair.second)
+        XCTAssertNotEqual(pair.second, pair.first)
+    }
+
+    /// Un modèle qui ne couvre pas la langue du fichier n'est pas un point de départ, même s'il
+    /// a produit la transcription : on part d'un modèle qui la couvre.
+    func testComparisonDoesNotStartFromAModelThatMisreadTheLanguage() {
+        let pair = ComparisonDefaults.pair(language: "de", current: "parakeet-tdt-ctc-110m")
+
+        XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v3")
+        XCTAssertNil(pair.second)
+    }
+
+    func testComparisonMatchesARegionalLanguageCodeOnItsLanguage() {
+        let pair = ComparisonDefaults.pair(language: "en-US", current: nil)
+
+        XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v3")
+        XCTAssertNotNil(pair.second)
+    }
+
+    /// Langue inconnue : rien ne garantit l'anglais, un modèle anglais seul n'est donc pas
+    /// proposé d'office.
+    func testComparisonOfAFileInAnUnknownLanguageLeavesOutSingleLanguageModels() {
+        for language in [nil, "", "auto"] as [String?] {
+            let pair = ComparisonDefaults.pair(language: language, current: nil)
+            XCTAssertEqual(pair.first, "parakeet-tdt-0.6b-v3", "langue \(language ?? "nil")")
+            XCTAssertNil(pair.second, "langue \(language ?? "nil")")
+        }
+    }
+
+    // MARK: - Avertissements de la comparaison
+
+    private let v3 = "parakeet-tdt-0.6b-v3"
+    private let v2 = "parakeet-tdt-0.6b-v2"
+    private let ctc110m = "parakeet-tdt-ctc-110m"
+
+    /// Le français n'a qu'un modèle : le second reste à choisir, et la feuille dit pourquoi.
+    func testComparisonSaysNoOtherModelWhenOnlyTheFirstCoversTheLanguage() {
+        XCTAssertEqual(
+            ComparisonDefaults.warnings(language: "fr", left: v3, right: nil), [.noOtherModel])
+    }
+
+    func testComparisonNamesTheChosenModelThatCannotTranscribeTheLanguage() {
+        XCTAssertEqual(
+            ComparisonDefaults.warnings(language: "fr", left: v3, right: ctc110m),
+            [.noOtherModel, .notCovered(ctc110m)])
+    }
+
+    /// « Aucun autre » sous-entend que le modèle A couvre la langue : la feuille le disait
+    /// aussi quand A était le modèle anglais seul et que la v3, elle, couvrait le français.
+    func testComparisonDoesNotSayNoOtherModelWhenTheFirstOneCannotTranscribeTheLanguage() {
+        XCTAssertEqual(
+            ComparisonDefaults.warnings(language: "fr", left: ctc110m, right: v3),
+            [.notCovered(ctc110m)])
+    }
+
+    /// Une langue qu'aucun modèle ne couvre : la feuille disait « aucun autre modèle », puis
+    /// que le modèle A ne la transcrivait pas, deux phrases qui se contredisaient.
+    func testComparisonOfALanguageNoModelCoversSaysSoOnce() {
+        XCTAssertEqual(
+            ComparisonDefaults.warnings(language: "ja", left: v3, right: nil), [.noModel])
+        XCTAssertEqual(
+            ComparisonDefaults.warnings(language: "ja", left: v3, right: ctc110m), [.noModel])
+    }
+
+    func testComparisonOfTwoModelsThatTranscribeTheLanguageWarnsOfNothing() {
+        XCTAssertEqual(ComparisonDefaults.warnings(language: "en", left: v3, right: v2), [])
+        XCTAssertEqual(ComparisonDefaults.warnings(language: "en-US", left: v2, right: ctc110m), [])
+    }
+
+    /// Langue inconnue : le second modèle reste à choisir, Comparer est grisé, et rien ne
+    /// disait pourquoi.
+    func testComparisonOfAFileInAnUnknownLanguageSaysTheLanguageIsUnknown() {
+        for language in [nil, "", "auto"] as [String?] {
+            XCTAssertEqual(
+                ComparisonDefaults.warnings(language: language, left: v3, right: nil),
+                [.unknownLanguage], "langue \(language ?? "nil")")
+            XCTAssertEqual(
+                ComparisonDefaults.warnings(language: language, left: v3, right: ctc110m),
+                [.unknownLanguage], "langue \(language ?? "nil")")
+        }
+    }
+
+    /// Les avertissements suivent la règle qui choisit les modèles proposés : pour chaque
+    /// langue, la paire proposée d'office ne déclenche jamais « ne transcrit pas ».
+    func testTheProposedPairNeverTriggersANotCoveredWarning() {
+        for language in ["fr", "en", "de", "en-US", "ja", "auto"] {
+            let pair = ComparisonDefaults.pair(language: language, current: nil)
+            let warnings = ComparisonDefaults.warnings(
+                language: language, left: pair.first, right: pair.second)
+            XCTAssertFalse(
+                warnings.contains { if case .notCovered = $0 { true } else { false } },
+                "langue \(language) : \(warnings)")
+        }
+    }
+
+    // MARK: - Lecture sans copie de travail
+
+    /// Le lecteur ne confie pas à AVPlayer un format que seul FFmpeg décode : sans copie de
+    /// travail, un MKV importé ne se lit plus, original en place. La confirmation de
+    /// suppression de l'audio doit le dire dans le volet comme dans la bibliothèque.
+    func testAFormatOnlyFFmpegDecodesPlaysOnlyFromItsWorkingCopy() {
+        let recordings = [
+            Recording(id: 1, sourcePath: "/tmp/a.mkv", title: "A", duration: 10),
+            Recording(id: 2, sourcePath: "/tmp/b.m4a", title: "B", duration: 10),
+            Recording(id: 3, sourcePath: "/tmp/c.WEBM", title: "C", duration: 10),
+            Recording(id: 4, sourcePath: "/tmp/d.wav", title: "D", duration: 10),
+            Recording(id: 5, sourcePath: "/tmp/e.ogg", title: "E", duration: 10),
+        ]
+
+        XCTAssertEqual(PlaybackSource.needingWorkingCopy(recordings), [1, 3, 5])
+        XCTAssertTrue(PlaybackSource.readsOriginal(recordings[1]))
+        XCTAssertFalse(PlaybackSource.readsOriginal(recordings[2]), "l'extension se compare sans la casse")
+    }
+
     // MARK: - Compte rendu gardé
 
     func testMeetingNotesSurviveAReloadOfTheLibrary() throws {

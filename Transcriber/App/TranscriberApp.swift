@@ -134,11 +134,15 @@ struct TranscriberCommands: Commands {
                 .keyboardShortcut("?", modifiers: .command)
         }
 
+        // L'importateur unique vit dans la fenêtre principale : fenêtre fermée, la commande
+        // posait la cible sans que rien ne s'ouvre, et le panneau surgissait à la réouverture.
         CommandGroup(replacing: .newItem) {
-            Button("Import Files…") { model.importTarget = .files }
+            Button("Import Files…") { importFromMenu(.files) }
                 .keyboardShortcut("o", modifiers: .command)
-            Button("Import Folder…") { model.importTarget = .folders }
+                .disabled(!model.isLibraryAvailable)
+            Button("Import Folder…") { importFromMenu(.folders) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(!model.isLibraryAvailable)
             Divider()
             Menu("Export Selection") {
                 ForEach(ExportFormat.allCases.filter { !$0.isBinary }) { format in
@@ -176,13 +180,27 @@ struct TranscriberCommands: Commands {
                 .disabled(detail?.hasTranscript != true)
         }
 
+        // Le voile du déplacement de l'espace de travail bloque la souris et le clavier dans
+        // les fenêtres, pas la barre des menus : une commande qui écrit dans la bibliothèque
+        // pendant la copie viserait l'ancienne base et serait perdue avec elle.
         CommandGroup(after: .textEditing) {
             Button("Find and Replace…") { detail?.showFindReplace = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(detail?.hasTranscript != true || detail?.isProcessing == true)
+                .disabled(
+                    detail?.hasTranscript != true || detail?.isProcessing == true
+                        || model.isMovingWorkspace)
             Button("Add Bookmark") { detail?.addBookmark() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
-                .disabled(detail?.hasTranscript != true)
+                .disabled(detail?.hasTranscript != true || model.isMovingWorkspace)
+        }
+
+        // Seule entrée qui rouvre la bibliothèque une fois sa fenêtre fermée : « Nouvelle
+        // fenêtre » est remplacé par les imports, et le Dock ne suffit pas quand une fenêtre
+        // de transcription reste ouverte.
+        CommandGroup(before: .windowList) {
+            Button("Library") { showLibraryWindow() }
+                .keyboardShortcut("0", modifiers: .command)
+            Divider()
         }
 
         // Clé distincte du filtre d'état « Processing » de la bibliothèque : ici le mot
@@ -201,21 +219,53 @@ struct TranscriberCommands: Commands {
                 detail?.requestTranscription()
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(detail == nil || detail?.isProcessing == true)
+            .disabled(detail == nil || detail?.isProcessing == true || model.isMovingWorkspace)
 
             Button("Re-run Diarization Only") { detail?.requestRediarization() }
-                .disabled(detail?.hasTranscript != true || detail?.isProcessing == true)
+                .disabled(
+                    detail?.hasTranscript != true || detail?.isProcessing == true
+                        || model.isMovingWorkspace)
 
             Button("Compare Two Models…") { detail?.showComparison = true }
                 .disabled(detail == nil)
             Divider()
-            Button("Record from Microphone") { model.sidebarSelection = .recorder }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-            Button("Import from a URL…") { model.presentStreamImport = true }
-                .disabled(!model.settings.allowStreamImport)
+            // L'écran Enregistrer est dans la fenêtre principale : fermée, la commande changeait
+            // l'écran d'une fenêtre absente.
+            Button("Record from Microphone") {
+                showLibraryWindow()
+                model.sidebarSelection = .recorder
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            // L'import par adresse est dans le menu Fichier (`ShellCommands`).
             Divider()
+            // La file efface ses travaux annulés de la base.
             Button("Cancel All") { model.cancelAll() }
+                .disabled(model.isMovingWorkspace)
         }
+    }
+
+    /// Ramène la fenêtre principale, ou la rouvre quand elle a été fermée.
+    ///
+    /// Une seule règle pour « la fenêtre est là », celle d'`IntentBridge.showMainWindow()`. Son
+    /// relais de réouverture n'existe qu'une fois la fenêtre montrée : les commandes, qui ont
+    /// toujours `openWindow`, le posent quand il manque, comme « Ouvrir Transcriber » dans le
+    /// menu de l'icône de la barre des menus.
+    @MainActor
+    private func showLibraryWindow() {
+        let bridge = IntentBridge.shared
+        if bridge.openMainWindow == nil {
+            let openWindow = openWindow
+            bridge.openMainWindow = { openWindow(id: MainWindow.id) }
+        }
+        bridge.showMainWindow()
+    }
+
+    /// Ouvre la fenêtre principale avant de poser la cible de l'import, pour que son
+    /// importateur, le seul de l'application, se présente.
+    @MainActor
+    private func importFromMenu(_ target: AppModel.ImportTarget) {
+        showLibraryWindow()
+        model.importTarget = target
     }
 }
 

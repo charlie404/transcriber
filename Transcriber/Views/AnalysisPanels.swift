@@ -38,6 +38,7 @@ struct AnalysisEngineLine: View {
 struct AnalysisUnavailableNotice: View {
 
     let reason: String
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -70,8 +71,12 @@ struct AnalysisUnavailableNotice: View {
                 }
             }
         }
-        SettingsLink {
-            Text("Open Settings…")
+        // Un bouton plutôt que `SettingsLink`, qui ne laisse rien faire avant d'ouvrir : les
+        // réglages s'ouvraient sur le dernier onglet consulté, et l'utilisateur devait
+        // chercher Analyse parmi huit.
+        Button("Open Settings…") {
+            SettingsPane.select(.analysis)
+            openSettings()
         }
     }
 }
@@ -107,7 +112,7 @@ struct IntelligencePanel: View {
     @State private var translationChoices: [TranslationChoice] = []
 
     var body: some View {
-        let route = model.detailAnalysisRoute
+        let route = model.analysisRoute
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 AnalysisEngineLine(privacy: route.privacy)
@@ -193,7 +198,7 @@ struct IntelligencePanel: View {
             "Replace the summary you edited?", isPresented: $confirmRegenerate,
             titleVisibility: .visible
         ) {
-            Button("Replace", role: .destructive) { document.summarize(with: model.detailAnalysisRunner) }
+            Button("Replace", role: .destructive) { document.summarize(with: model.analysisRunner) }
             Button("Keep Mine", role: .cancel) {}
         } message: {
             Text("The text you wrote will be lost.")
@@ -214,14 +219,14 @@ struct IntelligencePanel: View {
                     if document.summary?.isEdited == true {
                         confirmRegenerate = true
                     } else {
-                        document.summarize(with: model.detailAnalysisRunner)
+                        document.summarize(with: model.analysisRunner)
                     }
                 }
-                Button("Meeting Notes") { document.makeMeetingNotes(with: model.detailAnalysisRunner) }
+                Button("Meeting Notes") { document.makeMeetingNotes(with: model.analysisRunner) }
             }
             HStack(spacing: 8) {
                 Button("Suggest a Title") {
-                    document.suggestTitleAndKeywords(with: model.detailAnalysisRunner)
+                    document.suggestTitleAndKeywords(with: model.analysisRunner)
                 }
                 .help("Suggest a title and keywords from the transcript")
                 Menu("Translate") {
@@ -262,7 +267,7 @@ struct IntelligencePanel: View {
 
     private func translationButton(_ target: TranslationChoice) -> some View {
         Button(target.name) {
-            document.translate(to: target.code, with: model.detailAnalysisRunner)
+            document.translate(to: target.code, with: model.analysisRunner)
         }
     }
 
@@ -596,7 +601,7 @@ struct ChatPanel: View {
     @State private var deleting: Conversation?
 
     var body: some View {
-        let route = model.detailAnalysisRoute
+        let route = model.analysisRoute
         VStack(spacing: 0) {
             header
             Divider()
@@ -759,10 +764,10 @@ struct ChatPanel: View {
                     // sans la réécrire ni la doubler dans l'historique.
                     if document.unansweredQuestion != nil, !document.isAnswering {
                         Button("Ask Again") {
-                            document.retryUnansweredQuestion(with: model.detailAnalysisRunner)
+                            document.retryUnansweredQuestion(with: model.analysisRunner)
                         }
                         .controlSize(.small)
-                        .disabled(!model.detailAnalysisRoute.engine.canRun)
+                        .disabled(!model.analysisRoute.engine.canRun)
                     }
                 }
                 .padding(12)
@@ -821,7 +826,7 @@ struct ChatPanel: View {
     private func send() {
         let asked = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !asked.isEmpty, !document.isAnswering else { return }
-        let route = model.detailAnalysisRoute
+        let route = model.analysisRoute
         guard route.engine.canRun else { return }
         draft = ""
         document.ask(asked, with: AnalysisRunner(route: route))

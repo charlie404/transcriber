@@ -33,6 +33,15 @@ final class DocumentModel {
         didSet { if isLocked { commitPendingEdit(undoManager: nil) } }
     }
 
+    /// Vrai pendant un déplacement de l'espace de travail. Posé par le volet, qui connaît le
+    /// modèle d'application.
+    ///
+    /// Le voile du déplacement fait de la fenêtre le premier répondeur, et Édition ▸ Annuler
+    /// reste actif dans la barre des menus : ⌘Z ou ⇧⌘Z pendant la copie défaisait une
+    /// correction dans l'ancienne base, perdue avec elle, alors que l'historique la croyait
+    /// défaite.
+    @ObservationIgnored var isWorkspaceMoving: @MainActor () -> Bool = { false }
+
     /// Segment en cours d'édition et texte saisi.
     ///
     /// Tenus ici et non dans l'éditeur : la saisie vivait dans l'état de la vue et n'était
@@ -94,6 +103,18 @@ final class DocumentModel {
     private var observationTask: Task<Void, Never>?
     private var notesFlushTask: Task<Void, Never>?
 
+    /// Appelé quand ce que contient un export a changé (texte, locuteurs, notes, résumé), pour
+    /// que l'export automatique réécrive la note. Posé par le volet, qui connaît le modèle
+    /// d'application.
+    ///
+    /// La note n'était écrite qu'en fin de traitement : nommer les locuteurs ou corriger le
+    /// texte ne changeait pas le fichier déjà versé dans le coffre de notes. L'appel suit une
+    /// modification validée, jamais une frappe, et se regroupe : dix corrections d'affilée
+    /// réécrivent la note une fois.
+    @ObservationIgnored var onExportedContentChange: (@MainActor (Int64) -> Void)?
+    @ObservationIgnored private var exportRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var exportRefreshPending = false
+
     init(recordingId: Int64, store: LibraryStore, similarityThreshold: Float) {
         self.recordingId = recordingId
         self.store = store
@@ -133,6 +154,7 @@ final class DocumentModel {
         // Le brouillon en attente part maintenant : la vue disparaît, et l'anti-rebond
         // n'aurait plus personne pour le déclencher.
         flushNotes()
+        flushExportRefresh()
         // Une analyse lancée sur ce fichier n'a plus personne pour la lire, et un service
         // externe continuerait de recevoir la transcription.
         stopAnalysis()
@@ -469,6 +491,7 @@ final class DocumentModel {
     func storeSummary(_ text: String) {
         do {
             summary = try store.saveSummary(recordingId: recordingId, text: text)
+            exportedContentDidChange()
         } catch {
             lastError = error.localizedDescription
         }
@@ -479,6 +502,7 @@ final class DocumentModel {
     func storeEditedSummary(_ text: String) {
         do {
             summary = try store.saveSummary(recordingId: recordingId, text: text, isEdited: true)
+            exportedContentDidChange()
         } catch {
             lastError = error.localizedDescription
         }
@@ -488,6 +512,7 @@ final class DocumentModel {
         do {
             try store.deleteSummary(recordingId: recordingId)
             summary = nil
+            exportedContentDidChange()
         } catch {
             lastError = error.localizedDescription
         }
@@ -521,9 +546,41 @@ final class DocumentModel {
         do {
             try store.updateNotes(recordingId: recordingId, notes: text)
             storedNotes = text
+            exportedContentDidChange()
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    // MARK: - Note de l'export automatique
+
+    /// Programme la réécriture de la note, regroupée avec les modifications qui suivent.
+    private func exportedContentDidChange() {
+        guard onExportedContentChange != nil else { return }
+        exportRefreshPending = true
+        exportRefreshTask?.cancel()
+        exportRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.flushExportRefresh()
+        }
+    }
+
+    /// Réécrit la note tout de suite si une modification l'attend : le document quitte
+    /// l'écran, et le délai de regroupement n'aurait plus personne pour la déclencher.
+    func flushExportRefresh() {
+        if takePendingExportRefresh() { onExportedContentChange?(recordingId) }
+    }
+
+    /// Retire la réécriture en attente et dit s'il y en avait une, pour l'appelant qui la fait
+    /// lui-même : à la fin de l'application, la réécriture passe sur le fil principal, la
+    /// tâche détachée de `onExportedContentChange` n'ayant pas le temps de s'exécuter.
+    func takePendingExportRefresh() -> Bool {
+        exportRefreshTask?.cancel()
+        exportRefreshTask = nil
+        guard exportRefreshPending else { return false }
+        exportRefreshPending = false
+        return true
     }
 
     // MARK: - Corrections de diarisation
@@ -549,11 +606,17 @@ final class DocumentModel {
             lastError = Self.lockedMessage
             return
         }
+        guard !isWorkspaceMoving() else {
+            lastError = AppModel.workspaceMoveInProgressMessage
+            return
+        }
         do {
             let token = try action()
             register(
                 token, name: name, undoManager: undoManager,
                 checksLock: scope != .annotations)
+            // Repères et chapitres ne figurent pas dans la note exportée.
+            if scope != .annotations, !token.isEmpty { exportedContentDidChange() }
         } catch {
             lastError = error.localizedDescription
         }
@@ -601,9 +664,17 @@ final class DocumentModel {
             keepInHistory(token, name: name, undoManager: undoManager, checksLock: checksLock)
             return
         }
+        // Repères et chapitres compris : tout s'écrirait dans l'ancienne base.
+        guard !isWorkspaceMoving() else {
+            lastError = AppModel.workspaceMoveInProgressMessage
+            keepInHistory(token, name: name, undoManager: undoManager, checksLock: checksLock)
+            return
+        }
         do {
             let inverse = try operations.revert(token)
             register(inverse, name: name, undoManager: undoManager, checksLock: checksLock)
+            // ⌘Z sur une correction du texte ou des locuteurs change la note autant qu'elle.
+            if checksLock { exportedContentDidChange() }
         } catch {
             lastError = error.localizedDescription
         }
@@ -725,8 +796,12 @@ final class DocumentModel {
                     localized:
                         "This recording is being processed. Corrections are possible again once processing is over."))
         }
+        guard !isWorkspaceMoving() else {
+            throw TranscriberError.invalidOperation(AppModel.workspaceMoveInProgressMessage)
+        }
         let result = try search.replaceAll(pattern, with: replacement, in: value, options: options)
         register(result.token, name: String(localized: "Replace All"), undoManager: undoManager)
+        if result.count > 0 { exportedContentDidChange() }
         return result.count
     }
 

@@ -186,3 +186,112 @@ public enum ReprocessRules {
         ManualEdit.summary(of: try store.manualEditCounts(recordingId: recordingId))
     }
 }
+
+// MARK: - Comparaison de deux modèles
+
+/// Modèles que la comparaison propose d'office pour un fichier.
+///
+/// Elle proposait la v3 contre le 110M, qui ne transcrit que l'anglais : sur un fichier
+/// français, le second rendait des mots anglais et l'accord mesuré ne voulait rien dire. Seuls
+/// des modèles qui couvrent la langue du fichier sont proposés ; l'utilisateur reste libre d'en
+/// choisir un autre.
+public enum ComparisonDefaults {
+
+    public struct Pair: Sendable, Equatable {
+        public let first: String
+        /// nil quand aucun autre modèle ne couvre la langue : le second reste à choisir.
+        public let second: String?
+    }
+
+    /// - Parameters:
+    ///   - language: langue du fichier ; inconnue (nil, vide ou « auto »), seuls les modèles
+    ///     qui ne se limitent pas à une langue sont proposés.
+    ///   - current: modèle qui a produit la transcription, point de départ s'il couvre la
+    ///     langue.
+    public static func pair(
+        language: String?, current: String?,
+        among descriptors: [ModelDescriptor] = ModelCatalog.descriptors
+    ) -> Pair {
+        let transcription = descriptors.filter { $0.role == .transcription }
+        let candidates = transcription.filter { covers($0, language: language) }
+        let first =
+            candidates.first { $0.id == current }?.id
+            ?? candidates.first?.id
+            ?? ModelCatalog.defaultTranscriptionModelId
+        return Pair(first: first, second: candidates.first { $0.id != first }?.id)
+    }
+
+    /// Ce que la feuille dit du choix, dans l'ordre d'affichage.
+    public enum Warning: Sendable, Equatable {
+        /// Langue du fichier inconnue : aucun second modèle n'est proposé d'office, et un
+        /// modèle limité à une langue ne vaut que si l'enregistrement est dans celle-là.
+        case unknownLanguage
+        /// Aucun modèle ne transcrit la langue du fichier.
+        case noModel
+        /// Le modèle A transcrit la langue et aucun autre : le second reste à choisir.
+        case noOtherModel
+        /// Ce modèle choisi ne transcrit pas la langue du fichier.
+        case notCovered(String)
+    }
+
+    /// Avertissements pour une paire choisie.
+    ///
+    /// La feuille les calculait elle-même : « aucun autre modèle » apparaissait aussi quand le
+    /// modèle A ne couvrait pas la langue, ce qui sous-entendait le contraire, et une langue
+    /// inconnue laissait Comparer grisé sans un mot.
+    public static func warnings(
+        language: String?, left: String, right: String?,
+        among descriptors: [ModelDescriptor] = ModelCatalog.descriptors
+    ) -> [Warning] {
+        guard baseCode(language) != nil else { return [.unknownLanguage] }
+        let covering = descriptors
+            .filter { $0.role == .transcription && covers($0, language: language) }
+            .map(\.id)
+        // Une seule phrase quand rien ne couvre la langue : dire « aucun autre », puis que
+        // le modèle A ne la transcrit pas, se contredisait.
+        guard !covering.isEmpty else { return [.noModel] }
+        var warnings: [Warning] = []
+        if covering == [left] { warnings.append(.noOtherModel) }
+        var chosen = [left]
+        if let right, right != left { chosen.append(right) }
+        for id in chosen where !covering.contains(id) {
+            warnings.append(.notCovered(id))
+        }
+        return warnings
+    }
+
+    /// Vrai si le modèle transcrit la langue ; sans langue connue, s'il ne se limite pas à une.
+    public static func covers(_ descriptor: ModelDescriptor, language: String?) -> Bool {
+        guard let coverage = descriptor.languages else { return true }
+        guard let code = baseCode(language) else { return !coverage.isSingleLanguage }
+        return coverage.supports(code)
+    }
+
+    /// « en-US » et « pt_BR » se comparent sur leur langue.
+    private static func baseCode(_ language: String?) -> String? {
+        guard let language, !language.isEmpty, language.lowercased() != "auto" else { return nil }
+        return language.lowercased()
+            .split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init)
+    }
+}
+
+// MARK: - Source de lecture
+
+/// Ce que le lecteur sait ouvrir d'un enregistrement.
+///
+/// Un original dans un format que seul FFmpeg décode (MKV, WebM, OGG…) n'est pas confié au
+/// lecteur : la copie de travail est sa seule source lisible. Supprimer l'audio en gardant le
+/// texte y arrête donc la lecture et le clic sur les mots, original en place, et la
+/// confirmation doit le dire dans le volet comme dans la bibliothèque.
+public enum PlaybackSource {
+
+    /// Vrai si le lecteur ouvre l'original tel quel, sans passer par la copie de travail.
+    public static func readsOriginal(_ recording: Recording) -> Bool {
+        !MediaFormats.requiresFFmpeg.contains(recording.sourceURL.pathExtension.lowercased())
+    }
+
+    /// Enregistrements que seule leur copie de travail rend lisibles.
+    public static func needingWorkingCopy(_ recordings: [Recording]) -> [Int64] {
+        recordings.filter { !readsOriginal($0) }.compactMap(\.id)
+    }
+}

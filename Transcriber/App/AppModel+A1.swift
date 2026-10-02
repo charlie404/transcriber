@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import os
 import TranscriberCore
 
 /// Ce que le volet de détail, l'inspecteur et leurs feuilles demandent au modèle
@@ -9,23 +10,13 @@ extension AppModel {
 
     // MARK: - Analyse
 
-    /// Moteur qui répondra aux analyses et ce que devient le contenu, tirés du même choix que
-    /// le routage.
-    ///
-    /// La feuille « Nommer par le contexte » recopiait une condition à part (« modèle du
-    /// système absent et service activé ») : quand le service activé l'a emporté sur le modèle
-    /// du système, elle a continué d'écrire « Rien n'est envoyé nulle part » pendant que la
-    /// transcription partait chez Anthropic ou OpenAI.
-    var detailAnalysisRoute: AnalysisEngine.Route {
-        AnalysisEngine.resolve(
-            configuration: settings.externalIntelligence,
-            systemAvailability: LocalIntelligence.availability)
-    }
-
     /// Exécuteur des analyses pour le moteur effectif : budget de lecture, tranches, garde
     /// contre la recopie et annulation y sont communs à toutes les fonctions.
-    var detailAnalysisRunner: AnalysisRunner {
-        AnalysisRunner(route: detailAnalysisRoute)
+    ///
+    /// Il part de `analysisRoute`, comme la ligne « Répond : » et la feuille des noms : la
+    /// phrase affichée et l'appel ne peuvent pas désigner deux moteurs différents.
+    var analysisRunner: AnalysisRunner {
+        AnalysisRunner(route: analysisRoute)
     }
 
     // MARK: - Retraitement et versions
@@ -47,48 +38,69 @@ extension AppModel {
         store?.hasSnapshot(recordingId: recordingId) ?? false
     }
 
-    /// Remet une version précédente de la transcription, puis réindexe l'enregistrement pour la
-    /// recherche par le sens : ses empreintes sémantiques ne font pas partie de l'instantané.
-    func restorePreviousTranscript(of recordingId: Int64, snapshotId: String?) throws {
-        guard let store else { return }
-        try store.restoreSnapshot(recordingId: recordingId, snapshotId: snapshotId)
-        // Le calcul des vecteurs est long : il part hors du fil principal, et un échec (langue
-        // que l'index ne couvre pas) n'a rien à empêcher.
-        Task.detached(priority: .utility) {
-            _ = try? SemanticIndex(store: store).index(recordingId: recordingId)
-        }
-    }
-
     /// Met en file une nouvelle diarisation seule. Rend faux quand un travail vise déjà ce
     /// fichier.
     ///
     /// Elle tournait hors de la file : ni progression, ni annulation, rien n'empêchait un
     /// second lancement, et la diarisation par voie des sources séparées était ignorée.
+    /// Refusée pendant un déplacement de l'espace de travail, comme les autres mises en file :
+    /// son résultat irait dans l'ancienne base.
     @discardableResult
     func queueRediarization(of recordingId: Int64, choice: DiarizationOptions?) async -> Bool {
-        guard let jobQueue, let recording = recording(id: recordingId) else { return false }
+        guard let jobQueue, !isMovingWorkspace, let recording = recording(id: recordingId)
+        else { return false }
         return await jobQueue.enqueueRediarization(
             recordingId: recordingId, title: recording.title,
             options: settings.processingOptions, choice: choice)
     }
 
-    // MARK: - Audio
+    // MARK: - Fin de l'application
 
-    /// Vrai pour un enregistrement fait avec l'application : son original n'existe nulle part
-    /// ailleurs.
-    func isCapturedHere(_ recording: Recording) -> Bool {
-        workspace.ownsCapture(at: recording.sourcePath)
+    /// Écrit un titre sans réécrire la note de l'export automatique, que l'appelant réécrit
+    /// lui-même ensuite. Rend vrai si le titre a changé.
+    ///
+    /// Mêmes règles que `rename`, qui part, lui, réécrire la note hors du fil principal : à la
+    /// fin de l'application, cette tâche croiserait la réécriture synchrone de
+    /// `refreshExportedNoteBeforeExit`, et deux réécritures concurrentes sous un nouveau titre
+    /// laissent deux notes, la seconde départagée par l'identifiant de l'enregistrement.
+    func writeTitle(_ title: String, of recordingId: Int64) -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let store, var recording = try? store.recording(id: recordingId),
+            recording.title != trimmed
+        else { return false }
+        recording.title = trimmed
+        do {
+            try store.update(recording)
+            return true
+        } catch {
+            Self.exitLog.error(
+                "Title not saved on quit: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
     }
 
-    /// Supprime les copies de travail de l'audio, et l'original d'une capture faite ici sur
-    /// demande explicite. L'erreur remonte : un `try?` faisait passer un échec pour une
-    /// suppression réussie.
-    func discardWorkingAudio(of recordingId: Int64, includingOriginal: Bool) throws {
-        guard let store else { return }
-        try store.discardAudio(
-            recordingId: recordingId, workspace: workspace,
-            includingCapturedOriginal: includingOriginal)
+    /// Réécrit la note de l'export automatique sur le fil appelant, pour la fin de
+    /// l'application.
+    ///
+    /// `refreshExportedNote` la réécrit dans une tâche détachée, et le processus se termine
+    /// sans l'attendre : une correction faite moins de deux secondes avant ⌘Q n'arrivait
+    /// jamais dans le coffre de notes. Un échec va au journal, joint aux signalements : il n'y
+    /// a plus de fenêtre pour une alerte.
+    func refreshExportedNoteBeforeExit(recordingId: Int64) {
+        let settings = self.settings.noteExport
+        guard settings.isEnabled, let pipeline,
+            (try? store?.recording(id: recordingId))?.exportedNotePath != nil
+        else { return }
+        do {
+            _ = try pipeline.reexportNote(recordingId: recordingId, settings: settings)
+        } catch {
+            Self.exitLog.error(
+                "Exported note not rewritten on quit: \(error.localizedDescription, privacy: .public)"
+            )
+        }
     }
+
+    private static let exitLog = Logger(subsystem: AppLog.subsystem, category: "export")
 
     // MARK: - Gabarits d'export
 

@@ -46,10 +46,12 @@ final class PlaybackController {
     /// sinon la version normalisée 16 kHz déjà présente dans l'espace de travail.
     func load(recording: Recording) {
         let candidates: [URL] = {
-            let sourceExtension = recording.sourceURL.pathExtension.lowercased()
-            let sourceIsNative = !MediaFormats.requiresFFmpeg.contains(sourceExtension)
+            // Même règle que la confirmation de suppression de l'audio, qui annonce la fin de
+            // la lecture quand seule la copie de travail est lisible.
             var list: [URL] = []
-            if sourceIsNative, FileManager.default.fileExists(atPath: recording.sourcePath) {
+            if PlaybackSource.readsOriginal(recording),
+                FileManager.default.fileExists(atPath: recording.sourcePath)
+            {
                 list.append(recording.sourceURL)
             }
             if let normalized = recording.normalizedAudioURL,

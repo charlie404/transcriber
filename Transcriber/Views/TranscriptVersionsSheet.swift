@@ -82,7 +82,10 @@ struct TranscriptVersionsSheet: View {
     private func restore() {
         guard let chosen else { return }
         do {
-            try model.restorePreviousTranscript(of: recordingId, snapshotId: chosen)
+            // Le chemin du modèle d'application, pas une restauration propre au volet : il
+            // réindexe aussi la recherche par le sens et réécrit la note de l'export
+            // automatique, qui ne font pas partie de l'instantané.
+            try model.restoreTranscriptSnapshot(recordingId: recordingId, snapshotId: chosen)
             onRestored()
             dismiss()
         } catch {

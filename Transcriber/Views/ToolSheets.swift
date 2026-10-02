@@ -152,8 +152,12 @@ struct ModelComparisonSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @State private var leftModel = "parakeet-tdt-0.6b-v3"
-    @State private var rightModel = "parakeet-tdt-ctc-110m"
+    /// Posés à l'ouverture par `ComparisonDefaults` : un modèle anglais seul proposé d'office
+    /// sur un fichier français rendait des mots anglais, et l'accord ne voulait rien dire.
+    @State private var leftModel = ModelCatalog.defaultTranscriptionModelId
+    /// nil tant qu'aucun second modèle ne couvre la langue du fichier : il reste à choisir.
+    @State private var rightModel: String?
+    @State private var didChooseDefaults = false
     @State private var result: ModelComparison.Result?
     @State private var progress: Double = 0
     @State private var isWorking = false
@@ -161,6 +165,43 @@ struct ModelComparisonSheet: View {
 
     private var models: [ModelDescriptor] {
         ModelCatalog.descriptors.filter { $0.role == .transcription }
+    }
+
+    private var language: String? { model.recording(id: recordingId)?.language }
+
+    /// Nom de la langue au milieu d'une phrase, avec la casse de l'interface. Lu seulement
+    /// pour une langue connue : la règle ne nomme la langue que dans ce cas.
+    private var languageName: String {
+        guard let language else { return "" }
+        return Locale.current.localizedString(forLanguageCode: language) ?? language
+    }
+
+    /// Phrases des avertissements que la règle du cœur (`ComparisonDefaults.warnings`) retient
+    /// pour la paire choisie.
+    private var languageWarnings: [String] {
+        ComparisonDefaults.warnings(language: language, left: leftModel, right: rightModel)
+            .map { warning in
+                switch warning {
+                case .unknownLanguage:
+                    return String(
+                        localized:
+                            "The language of this file is not known, so no second model is chosen for you. A model limited to one language only gives a meaningful comparison on a recording in that language."
+                    )
+                case .noModel:
+                    return String(
+                        localized:
+                            "No model transcribes \(languageName): both texts would come out in another language, and the agreement would mean nothing."
+                    )
+                case .noOtherModel:
+                    return String(localized: "No other model transcribes \(languageName).")
+                case .notCovered(let id):
+                    let name = ModelCatalog.descriptor(id: id)?.name ?? id
+                    return String(
+                        localized:
+                            "“\(name)” does not transcribe \(languageName): its text would come out in another language, and the agreement would mean nothing."
+                    )
+                }
+            }
     }
 
     var body: some View {
@@ -178,8 +219,18 @@ struct ModelComparisonSheet: View {
                     ForEach(models) { Text($0.name).tag($0.id) }
                 }
                 Picker("Model B", selection: $rightModel) {
-                    ForEach(models) { Text($0.name).tag($0.id) }
+                    if rightModel == nil {
+                        Text("Choose…").tag(String?.none)
+                    }
+                    ForEach(models) { Text($0.name).tag(Optional($0.id)) }
                 }
+            }
+
+            ForEach(languageWarnings, id: \.self) { warning in
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if isWorking {
@@ -213,11 +264,19 @@ struct ModelComparisonSheet: View {
                 Spacer()
                 Button("Compare") { compare() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(isWorking || leftModel == rightModel)
+                    .disabled(isWorking || rightModel == nil || leftModel == rightModel)
             }
         }
         .padding(20)
         .frame(width: 720)
+        .onAppear {
+            guard !didChooseDefaults else { return }
+            didChooseDefaults = true
+            let pair = ComparisonDefaults.pair(
+                language: language, current: model.recording(id: recordingId)?.asrModel)
+            leftModel = pair.first
+            rightModel = pair.second
+        }
     }
 
     private func side(_ side: ModelComparison.Side) -> some View {
@@ -241,7 +300,8 @@ struct ModelComparisonSheet: View {
     }
 
     private func compare() {
-        guard let store = model.store else { return }
+        guard let store = model.store, let rightModel else { return }
+        let leftModel = leftModel
         isWorking = true
         message = nil
         Task {
