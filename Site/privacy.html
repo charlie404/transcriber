@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Confidentialité, Transcriber</title>
+  <meta name="description" content="Politique de confidentialité de Transcriber : aucune donnée collectée, aucun compte, aucune télémétrie. Liste des accès réseau, des fichiers écrits et des autorisations demandées.">
+  <link rel="canonical" href="https://charlie404.github.io/transcriber-releases/privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://charlie404.github.io/transcriber-releases/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://charlie404.github.io/transcriber-releases/en/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://charlie404.github.io/transcriber-releases/en/privacy.html">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07182c" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="style.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Transcriber">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://charlie404.github.io/transcriber-releases/privacy.html">
+  <meta property="og:title" content="Confidentialité, Transcriber">
+  <meta property="og:description" content="Aucune donnée collectée, aucun compte, aucune télémétrie. Ce qui passe par le réseau, et quand.">
+  <meta property="og:image" content="https://charlie404.github.io/transcriber-releases/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Icône de Transcriber à côté du texte : Transcrit l’audio et la vidéo, et reconnaît qui parle. Mac avec puce Apple, macOS 14 ou ultérieur.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Confidentialité, Transcriber">
+  <meta name="twitter:description" content="Aucune donnée collectée, aucun compte, aucune télémétrie. Ce qui passe par le réseau, et quand.">
+  <meta name="twitter:image" content="https://charlie404.github.io/transcriber-releases/og-image.png">
+  <meta name="twitter:image:alt" content="Icône de Transcriber à côté du texte : Transcrit l’audio et la vidéo, et reconnaît qui parle. Mac avec puce Apple, macOS 14 ou ultérieur.">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Transcriber, accueil">
+        <img src="favicon-32.png" width="32" height="32" alt="">
+        <span>Transcriber</span>
+      </a>
+      <a class="lang-switch" href="en/privacy.html" hreflang="en" lang="en">English</a>
+    </div>
+  </header>
+
+  <main id="contenu" class="wrap">
+    <article class="doc">
+      <h1>Politique de confidentialité</h1>
+      <p class="effective">En vigueur le 2 octobre 2026.</p>
+
+      <p class="intro">Noobgang, éditeur de Transcriber, ne collecte aucune donnée. L’application n’a pas de compte, n’envoie ni télémétrie ni statistique d’usage, et ne transmet aucun identifiant. La transcription, la reconnaissance des locuteurs et la recherche se font sur votre Mac. L’application ne se connecte au réseau que dans les cas listés plus bas, chacun déclenché par un geste ou un accord de votre part.</p>
+      <p>Cette politique couvre l’application Transcriber pour macOS et ce site.</p>
+
+      <h2>Ce site</h2>
+      <p>Ce site est fait de pages statiques servies par GitHub Pages. Il n’utilise ni cookie, ni script, ni outil de mesure d’audience, et ne charge aucune police ni ressource depuis un autre domaine. GitHub, qui l’héberge ainsi que les fichiers à télécharger, reçoit l’adresse IP de chaque visiteur, comme tout serveur web.</p>
+      <p>Les signalements arrivent sur le dépôt public <code>charlie404/transcriber-releases</code>, sur GitHub. Un signalement y est public&nbsp;: n’y joignez ni enregistrement ni transcription que vous ne publieriez pas.</p>
+
+      <h2>Accès réseau de l’application</h2>
+      <p>Dans l’application, Réglages ▸ Confidentialité ▸ Connexions sortantes affiche la même liste, et la commande <code>transcriber network</code> l’imprime. Une fois les modèles téléchargés, la transcription fonctionne en mode avion.</p>
+
+      <h3>Modèles de transcription et de diarisation</h3>
+      <dl class="access">
+        <dt>Destination</dt>
+        <dd><code>huggingface.co</code> et ses serveurs de téléchargement (<code>*.hf.co</code>).</dd>
+        <dt>Déclencheur</dt>
+        <dd>Vous téléchargez un modèle&nbsp;: dans Réglages ▸ Modèles, quand Transcriber propose les modèles dont il a besoin, ou avec <code>transcriber models install</code>. Quand Autoriser le téléchargement des modèles est activé, ce qui est le cas par défaut, un modèle manquant est aussi téléchargé dès qu’une transcription en a besoin.</dd>
+        <dt>Ce qui est transmis</dt>
+        <dd>La demande de chaque fichier, à une révision fixée par l’application. Hugging Face voit votre adresse IP. Chaque fichier reçu est vérifié par son empreinte SHA-256 avant d’être installé.</dd>
+        <dt>Pour le couper</dt>
+        <dd>Réglages ▸ Confidentialité ▸ Autoriser le téléchargement des modèles coupe les téléchargements qu’une transcription lance d’elle-même. Un téléchargement que vous lancez vous-même reste toujours possible.</dd>
+      </dl>
+
+      <h3>Téléchargeur yt-dlp</h3>
+      <dl class="access">
+        <dt>Destination</dt>
+        <dd><code>github.com</code> et ses serveurs de téléchargement (<code>release-assets.githubusercontent.com</code>, <code>objects.githubusercontent.com</code>).</dd>
+        <dt>Déclencheur</dt>
+        <dd>Vous installez ou mettez à jour yt-dlp depuis Transcriber (Réglages ▸ Automatisation ou fenêtre Importer depuis une adresse), ou avec <code>transcriber downloader install</code>.</dd>
+        <dt>Pour le couper</dt>
+        <dd>Jamais automatique&nbsp;: yt-dlp n’est téléchargé que si vous le demandez.</dd>
+      </dl>
+
+      <h3>Média désigné par son adresse</h3>
+      <dl class="access">
+        <dt>Destination</dt>
+        <dd>Le site de l’adresse que vous collez, contacté par yt-dlp.</dd>
+        <dt>Déclencheur</dt>
+        <dd>Vous importez un média par son adresse web.</dd>
+        <dt>Pour le couper</dt>
+        <dd>Réglages ▸ Automatisation ▸ Autoriser l’import depuis une adresse.</dd>
+      </dl>
+
+      <h3>Service d’analyse externe</h3>
+      <dl class="access">
+        <dt>État par défaut</dt>
+        <dd>Désactivé. Le résumé, le compte rendu, les questions et Nommer par le contexte passent alors par le modèle de langue de macOS, sur le Mac, ou ne sont pas disponibles.</dd>
+        <dt>Destination</dt>
+        <dd>Selon le fournisseur choisi&nbsp;: <code>api.anthropic.com</code> (clé d’API Anthropic), <code>api.openai.com</code> (clé d’API OpenAI), un serveur Ollama (<code>127.0.0.1:11434</code> par défaut, sur ce Mac) ou l’adresse que vous indiquez. Avec Claude Code ou Codex CLI, Transcriber lance l’outil installé sur ce Mac, et c’est lui qui envoie la transcription à son éditeur, Anthropic ou OpenAI, avec le compte qui y est connecté.</dd>
+        <dt>Déclencheur</dt>
+        <dd>Vous lancez un résumé, un compte rendu, une question ou Nommer par le contexte (noms des locuteurs) alors que le service d’analyse externe est activé.</dd>
+        <dt>Ce qui est transmis</dt>
+        <dd>Le texte de la transcription et, pour une question, votre question et les derniers échanges de la discussion. Le fournisseur les traite selon ses propres conditions. Tant qu’Ollama tourne à une adresse locale, rien ne quitte le Mac.</dd>
+        <dt>Avant tout envoi</dt>
+        <dd>Dès que vous activez le service, avant toute analyse, les réglages affichent où partira la transcription et si elle quitte le Mac. La clé d’API est rangée dans le trousseau de macOS, jamais dans les préférences.</dd>
+        <dt>Pour le couper</dt>
+        <dd>Réglages ▸ Analyse ▸ Service externe&nbsp;: décocher Utiliser un service externe.</dd>
+      </dl>
+
+      <h3>Mises à jour</h3>
+      <dl class="access">
+        <dt>Destination</dt>
+        <dd><code>charlie404.github.io</code> (liste des versions), puis <code>github.com</code> et ses serveurs de téléchargement (la mise à jour elle-même).</dd>
+        <dt>Déclencheur</dt>
+        <dd>Au deuxième lancement, Transcriber demande s’il peut chercher les nouvelles versions automatiquement. Si vous acceptez, il vérifie une fois par jour&nbsp;; sinon, seulement quand vous lancez la recherche. Une nouvelle version n’est téléchargée que lorsque vous choisissez de l’installer, ou automatiquement si vous l’avez permis dans la fenêtre de mise à jour.</dd>
+        <dt>Ce qui est transmis</dt>
+        <dd>Une requête vers <code>https://charlie404.github.io/transcriber-releases/appcast.xml</code>, dont l’en-tête <code>User-Agent</code> vaut <code>Transcriber/&lt;version&gt; Sparkle/2.10.0</code>. Le profil système que Sparkle, le module de mise à jour, sait joindre (modèle du Mac, version de macOS, processeur, mémoire, langue) est désactivé. GitHub voit votre adresse IP.</dd>
+      </dl>
+
+      <h2>Ce qui est écrit sur votre Mac</h2>
+      <ul>
+        <li>L’espace de travail, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, ou le dossier choisi dans Réglages ▸ Confidentialité ▸ Espace de travail. Il contient la bibliothèque (<code>library.sqlite</code>&nbsp;: transcriptions, locuteurs, empreintes vocales, notes, résumés, discussions), l’audio normalisé de chaque fichier (<code>Media/</code>), vos enregistrements (<code>Recordings/</code>), les modèles (<code>Models/</code>) et yt-dlp quand Transcriber l’installe (<code>Tools/</code>). Vos fichiers d’origine restent où ils sont.</li>
+        <li>Les préférences de l’application, sous l’identifiant <code>com.boldhouse.transcriber</code>, avec l’état des mises à jour (date de la dernière vérification, choix de la vérification automatique).</li>
+        <li>La clé d’API d’un service externe, si vous en saisissez une, dans le trousseau, sous le nom <code>com.boldhouse.transcriber</code>.</li>
+        <li>Le dossier <code>~/Library/Caches/com.boldhouse.transcriber/</code>&nbsp;: macOS y tient le cache de compilation des modèles CoreML, et Sparkle y prépare les mises à jour téléchargées, effacées au bout de dix jours.</li>
+        <li>Les fichiers que vous exportez, là où vous les enregistrez, et ceux de l’export automatique, désactivé par défaut, dans le dossier que vous lui donnez.</li>
+      </ul>
+      <p>Dans Réglages ▸ Confidentialité, Supprimer les audios après efface l’audio normalisé des anciens fichiers en gardant leur transcription. Dans la vue Personnes, Tout effacer supprime toutes les empreintes vocales mémorisées.</p>
+
+      <h2>Autorisations demandées</h2>
+      <ul>
+        <li>Micro, au premier enregistrement. macOS affiche&nbsp;: «&nbsp;Transcriber enregistre votre microphone pour transcrire vos entretiens. L’audio reste sur votre Mac.&nbsp;»</li>
+        <li>Enregistrement de l’écran, quand vous enregistrez le son du système, que macOS ne fournit que par ScreenCaptureKit. L’autorisation prend effet au lancement suivant. Transcriber n’utilise que le son&nbsp;: l’image est demandée à la taille minimale, 2&nbsp;×&nbsp;2&nbsp;pixels, et n’est pas exploitée.</li>
+        <li>Notifications, à la première fin de traitement, le réglage Notifier en fin de traitement étant activé par défaut.</li>
+        <li>Automatisation, seulement si un script de fin de traitement que vous avez ajouté pilote une autre application. macOS demande alors l’accord pour cette application et affiche&nbsp;: «&nbsp;Transcriber exécute les scripts de fin de traitement que vous avez ajoutés.&nbsp;»</li>
+      </ul>
+      <p>Distribuée hors de l’App Store, l’application n’est pas placée dans un bac à sable&nbsp;: elle lit les fichiers que vous lui confiez là où ils se trouvent, et lance FFmpeg, yt-dlp et vos scripts de fin de traitement.</p>
+
+      <h2>Tout effacer</h2>
+      <ol>
+        <li>Quittez Transcriber et mettez-la à la Corbeille depuis le dossier Applications.</li>
+        <li>Supprimez l’espace de travail, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, ou le dossier où vous l’avez déplacé. Les modèles et yt-dlp partent avec lui.</li>
+        <li>Supprimez le dossier <code>~/Library/Caches/com.boldhouse.transcriber/</code>.</li>
+        <li>Effacez les préférences avec la commande <code>defaults delete com.boldhouse.transcriber</code> dans le Terminal.</li>
+        <li>Si vous avez saisi une clé d’API, supprimez l’élément <code>com.boldhouse.transcriber</code> dans Trousseaux d’accès.</li>
+        <li>Retirez les autorisations dans Réglages Système ▸ Confidentialité et sécurité, ou avec <code>tccutil reset Microphone com.boldhouse.transcriber</code> et <code>tccutil reset ScreenCapture com.boldhouse.transcriber</code>.</li>
+        <li>Supprimez à la main les exports, qui restent dans les dossiers où vous les avez enregistrés.</li>
+      </ol>
+      <p>Ce que vous avez envoyé à un service d’analyse externe relève de ce fournisseur et de ses conditions.</p>
+
+      <h2>Questions et modifications</h2>
+      <p>Pour une question sur cette politique, ouvrez un signalement sur <a href="https://github.com/charlie404/transcriber-releases/issues/new">github.com/charlie404/transcriber-releases</a>. Une nouvelle version de cette politique remplace celle-ci sur cette page, avec sa date d’effet.</p>
+
+      <p class="back"><a href="index.html">Retour à l’accueil</a></p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© 2026 Noobgang</p>
+      <nav aria-label="Pied de page">
+        <ul>
+          <li><a href="index.html">Accueil</a></li>
+          <li><a href="https://github.com/charlie404/transcriber-releases/issues/new">Signaler un problème</a></li>
+          <li><a href="en/privacy.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Transcriber, transcription audio et vidéo sur Mac</title>
+  <meta name="description" content="Application macOS gratuite qui transcrit l’audio et la vidéo et reconnaît qui parle. Le traitement se fait sur le Mac, sans compte.">
+  <link rel="canonical" href="https://charlie404.github.io/transcriber-releases/">
+  <link rel="alternate" hreflang="fr" href="https://charlie404.github.io/transcriber-releases/">
+  <link rel="alternate" hreflang="en" href="https://charlie404.github.io/transcriber-releases/en/">
+  <link rel="alternate" hreflang="x-default" href="https://charlie404.github.io/transcriber-releases/en/">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07182c" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="style.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Transcriber">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://charlie404.github.io/transcriber-releases/">
+  <meta property="og:title" content="Transcriber, transcription audio et vidéo sur Mac">
+  <meta property="og:description" content="Transcrit l’audio et la vidéo, et reconnaît qui parle. Sur votre Mac, sans compte.">
+  <meta property="og:image" content="https://charlie404.github.io/transcriber-releases/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Icône de Transcriber à côté du texte : Transcrit l’audio et la vidéo, et reconnaît qui parle. Mac avec puce Apple, macOS 14 ou ultérieur.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Transcriber, transcription audio et vidéo sur Mac">
+  <meta name="twitter:description" content="Transcrit l’audio et la vidéo, et reconnaît qui parle. Sur votre Mac, sans compte.">
+  <meta name="twitter:image" content="https://charlie404.github.io/transcriber-releases/og-image.png">
+  <meta name="twitter:image:alt" content="Icône de Transcriber à côté du texte : Transcrit l’audio et la vidéo, et reconnaît qui parle. Mac avec puce Apple, macOS 14 ou ultérieur.">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Transcriber, accueil">
+        <img src="favicon-32.png" width="32" height="32" alt="">
+        <span>Transcriber</span>
+      </a>
+      <a class="lang-switch" href="en/index.html" hreflang="en" lang="en">English</a>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section class="hero wrap" aria-labelledby="titre">
+      <h1 id="titre">Transcriber</h1>
+      <p class="lede">Transcrit l’audio et la vidéo,<br> et reconnaît qui parle.</p>
+      <p class="promise">Sur votre Mac, sans compte. L’audio ne quitte pas la machine.</p>
+      <div class="download">
+        <a class="button" href="https://github.com/charlie404/transcriber-releases/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Télécharger pour Mac
+        </a>
+        <p class="download-meta">Gratuit · Mac à puce Apple · macOS&nbsp;14 ou ultérieur</p>
+        <p class="download-note">Le fichier DMG est joint à la dernière version publiée sur GitHub. L’application est signée par Noobgang et notarisée par Apple.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <figure class="shot shot--placeholder">
+        <!-- screenshot-fr.png, largeur conseillée 2000 px -->
+        <img src="icon-512.png" width="512" height="512" alt="Icône de Transcriber">
+      </figure>
+    </div>
+
+    <section class="section wrap" id="fonctions" aria-labelledby="fonctions-titre">
+      <div class="section-head">
+        <h2 id="fonctions-titre">Ce que fait Transcriber</h2>
+        <p>Transcription, reconnaissance des locuteurs et recherche tournent sur le Neural Engine et le processeur du Mac.</p>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <h3>Importer</h3>
+          <p>Glisser-déposer, dossier entier, dossier surveillé, service Finder «&nbsp;Transcrire avec Transcriber&nbsp;» et actions Raccourcis. Une adresse web passe par yt-dlp, que l’application installe et met à jour à votre demande.</p>
+          <p class="note">Lus par macOS&nbsp;: MP3, WAV, M4A, AAC, FLAC, AIFF, CAF, MP4, MOV, M4V, MPEG-TS. Lus par FFmpeg, inclus dans l’application&nbsp;: MKV, WebM, AVI, WMV, FLV, OGG/Opus, WMA.</p>
+        </article>
+        <article class="card">
+          <h3>Transcrire</h3>
+          <p>Modèle Parakeet TDT 0.6B v3&nbsp;: 25&nbsp;langues européennes, ponctuation, majuscules et horodatage de chaque mot.</p>
+          <p>Une passe de reprise retranscrit les passages partis dans une autre langue. Sur un podcast français de 28&nbsp;minutes à sept voix, la part de texte sortie en anglais passe de 11,0&nbsp;% à 1,8&nbsp;%.</p>
+        </article>
+        <article class="card">
+          <h3>Reconnaître qui parle</h3>
+          <p>Diarisation pyannote community-1, exécutée sur le Mac. Fusion et scission de locuteurs, réattribution d’un segment, détection des paroles qui se chevauchent et des passages inaudibles.</p>
+          <p>La bibliothèque de voix reconnaît une même personne d’un fichier à l’autre.</p>
+        </article>
+        <article class="card">
+          <h3>Enregistrer</h3>
+          <p>Micro, au choix du périphérique, son du système, ou les deux&nbsp;: le micro va sur la voie gauche, le système sur la droite, et chaque voie est diarisée à part.</p>
+          <p>Transcription affichée en direct, mode discret dans la barre des menus, démarrage automatique quand une autre application prend le micro.</p>
+        </article>
+        <article class="card">
+          <h3>Relire et corriger</h3>
+          <p>Lecture synchronisée au mot, clic pour se placer, vitesse de 0,5× à 3× sans changer la hauteur de la voix, pédale USB.</p>
+          <p>Rechercher et remplacer avec expressions régulières, marque-pages, commentaires ancrés à un instant, chapitres, et un mode relecture qui ne parcourt que les passages douteux.</p>
+        </article>
+        <article class="card">
+          <h3>Chercher</h3>
+          <p>Recherche plein texte dans toute la bibliothèque, filtrée par dossier, locuteur ou langue, et recherche par le sens pour retrouver un passage dont on a oublié les mots exacts. Les deux tournent sur le Mac.</p>
+        </article>
+        <article class="card">
+          <h3>Analyser</h3>
+          <p>Résumé, compte rendu (décisions, actions, questions), titre et mots clés, traduction, questions libres et discussion suivie sur un enregistrement. Les instants cités se cliquent et la lecture s’y place.</p>
+          <p>Par défaut, le modèle de langue de macOS fait ce travail sur le Mac. Un service externe peut le remplacer si vous l’activez.</p>
+        </article>
+        <article class="card">
+          <h3>Exporter</h3>
+          <p>TXT, Markdown, JSON, SRT, VTT, CSV, TSV, RTTM, DOCX, PDF, Final Cut Pro XML et marqueurs Premiere, gabarits personnalisables, export par lot.</p>
+          <p>Un export automatique, désactivé par défaut, écrit chaque transcription terminée dans le dossier de votre choix.</p>
+        </article>
+        <article class="card">
+          <h3>Automatiser</h3>
+          <p>La commande <code>transcriber</code>, livrée dans l’application, transcrit par lot, enregistre, cherche et exporte.</p>
+          <p><code>transcriber mcp</code> ouvre la bibliothèque à un agent local par le protocole MCP, sur l’entrée et la sortie standard, avec onze outils et sans ouvrir de port réseau. La commande et le serveur MCP sont en anglais.</p>
+        </article>
+        <article class="card">
+          <h3>Langues</h3>
+          <p>Interface en anglais, français, espagnol, allemand, italien, portugais du Brésil, néerlandais, japonais et chinois simplifié, avec une aide intégrée de quatorze articles traduite dans ces neuf langues.</p>
+          <p>Le résumé et le compte rendu suivent la langue de l’enregistrement&nbsp;: un entretien allemand donne un compte rendu en allemand, même avec une interface en français.</p>
+        </article>
+      </div>
+
+      <details>
+        <summary>Les 25&nbsp;langues de transcription</summary>
+        <div class="details-body">
+          <p>Moins de 10&nbsp;% de mots erronés&nbsp;: allemand, anglais, bulgare, espagnol, français, italien, néerlandais, polonais, portugais, russe, tchèque, ukrainien.</p>
+          <p>De 10 à 15&nbsp;%&nbsp;: croate, estonien, finnois, roumain, slovaque.</p>
+          <p>Au-delà de 15&nbsp;%&nbsp;: danois, grec, hongrois, letton, lituanien, maltais, slovène, suédois.</p>
+          <p class="note">Mesures faites sur le corpus FLEURS (15&nbsp;énoncés lus par langue, langue imposée). Sur une parole spontanée, les taux sont plus élevés. Deux autres modèles, réservés à l’anglais, sont proposés dans Réglages ▸ Modèles.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="section wrap" aria-labelledby="mesures-titre">
+      <div class="section-head">
+        <h2 id="mesures-titre">Mesures</h2>
+      </div>
+      <dl class="stats">
+        <div class="stat">
+          <dt>3&nbsp;min&nbsp;02</dt>
+          <dd>pour traiter 3&nbsp;h&nbsp;04 d’audio, transcription et diarisation comprises</dd>
+        </div>
+        <div class="stat">
+          <dt>1,07&nbsp;Go</dt>
+          <dd>de mémoire au plus fort de ce traitement</dd>
+        </div>
+        <div class="stat">
+          <dt>19&nbsp;ms</dt>
+          <dd>pour une recherche plein texte sur 5&nbsp;000 segments</dd>
+        </div>
+      </dl>
+      <p class="stats-caption">Relevé sur un MacBook Pro à puce Apple, sur un dialogue français à deux voix.</p>
+    </section>
+
+    <section class="section wrap" id="configuration" aria-labelledby="configuration-titre">
+      <div class="section-head">
+        <h2 id="configuration-titre">Configuration requise</h2>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <h3>Pour transcrire</h3>
+          <ul>
+            <li>Un Mac à puce Apple. Les Mac à processeur Intel ne sont pas pris en charge&nbsp;: le moteur de transcription et FFmpeg ne visent que les puces Apple.</li>
+            <li>macOS&nbsp;14 ou ultérieur.</li>
+            <li>505&nbsp;Mo d’espace disque pour les deux modèles téléchargés au premier traitement, en plus de votre bibliothèque.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Pour l’analyse, facultative</h3>
+          <p>Le résumé, le compte rendu, les questions et la discussion demandent l’un de ces moteurs&nbsp;:</p>
+          <ul>
+            <li>le modèle de langue de macOS, sur macOS&nbsp;26 avec Apple Intelligence activé&nbsp;;</li>
+            <li>Ollama, sur ce Mac ou sur votre réseau&nbsp;;</li>
+            <li>une clé d’API Anthropic ou OpenAI&nbsp;;</li>
+            <li>Claude Code (<code>claude</code>) ou Codex CLI (<code>codex</code>), déjà installés et connectés à votre compte.</li>
+          </ul>
+          <p class="note">Sans aucun d’eux, la transcription, la reconnaissance des locuteurs, la recherche et l’export fonctionnent.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="premier-lancement" aria-labelledby="lancement-titre">
+      <div class="section-head">
+        <h2 id="lancement-titre">Premier lancement</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Installer</h3>
+          <p>Ouvrez le DMG et glissez Transcriber sur le dossier Applications.</p>
+        </li>
+        <li>
+          <h3>Télécharger les modèles</h3>
+          <p>Au premier traitement, Transcriber télécharge depuis Hugging Face les deux modèles qui lui manquent&nbsp;: Parakeet TDT 0.6B v3 (483&nbsp;Mo) pour la transcription et Pyannote community-1 (22&nbsp;Mo) pour la diarisation. Vous pouvez aussi les télécharger d’avance dans Réglages ▸ Modèles. Chaque fichier est vérifié par son empreinte SHA-256. Ensuite, le traitement fonctionne sans connexion.</p>
+        </li>
+        <li>
+          <h3>Autoriser le micro et le son du système</h3>
+          <p>Au premier enregistrement, macOS demande l’accès au micro. Le son du système demande l’autorisation d’enregistrement de l’écran, qui ne prend effet qu’au lancement suivant.</p>
+        </li>
+        <li>
+          <h3>Choisir pour les mises à jour</h3>
+          <p>Au deuxième lancement, Transcriber demande s’il peut chercher une nouvelle version une fois par jour. Si vous refusez, il ne cherche que lorsque vous le lui demandez.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section wrap" id="confidentialite" aria-labelledby="confidentialite-titre">
+      <div class="section-head">
+        <h2 id="confidentialite-titre">Confidentialité</h2>
+      </div>
+      <ul class="facts">
+        <li>Aucun compte, aucune télémétrie, aucun identifiant transmis.</li>
+        <li>L’application ne se connecte au réseau que pour télécharger les modèles, installer ou mettre à jour yt-dlp, importer un média par son adresse, interroger un service d’analyse externe si vous l’avez activé, et chercher une mise à jour si vous l’avez accepté.</li>
+        <li>Le service d’analyse externe est désactivé par défaut. Quand vous l’activez, les réglages affichent, avant tout envoi, où partira la transcription et si elle quitte le Mac.</li>
+        <li>Réglages ▸ Confidentialité liste chaque connexion avec son adresse, ce qui la déclenche et le réglage qui la coupe. La commande <code>transcriber network</code> imprime la même liste.</li>
+      </ul>
+      <p class="more"><a href="privacy.html">Lire la politique de confidentialité</a></p>
+    </section>
+
+    <section class="section wrap" id="signaler" aria-labelledby="signaler-titre">
+      <div class="section-head">
+        <h2 id="signaler-titre">Signaler un problème</h2>
+      </div>
+      <div class="prose">
+        <p>Pour les autorisations micro et enregistrement de l’écran, les formats qui passent par FFmpeg et la reprise après interruption, l’aide intégrée (Aide ▸ Aide Transcriber) a une section de dépannage.</p>
+        <p>Les signalements passent par le dépôt public de Transcriber sur GitHub, ce qui demande un compte GitHub. Un signalement est public&nbsp;: n’y joignez ni enregistrement ni transcription que vous ne publieriez pas.</p>
+        <p class="actions"><a class="button button--secondary" href="https://github.com/charlie404/transcriber-releases/issues/new">Ouvrir un signalement sur GitHub</a></p>
+      </div>
+    </section>
+
+    <section class="section wrap legal" id="licences" aria-labelledby="licences-titre">
+      <div class="section-head">
+        <h2 id="licences-titre">Licences</h2>
+      </div>
+      <p lang="en">This software uses code of <a href="https://ffmpeg.org">FFmpeg</a> licensed under the <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">LGPLv2.1</a> and its source can be downloaded <a href="https://github.com/charlie404/transcriber-releases/releases/latest">here</a>.</p>
+      <p class="translation">Ce logiciel utilise du code de <a href="https://ffmpeg.org">FFmpeg</a> sous licence <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">LGPLv2.1</a>, dont les sources peuvent être téléchargées <a href="https://github.com/charlie404/transcriber-releases/releases/latest">ici</a>.</p>
+      <p>Ce site utilise la police Inter, sous <a href="fonts/LICENSE.txt">licence SIL Open Font License 1.1</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© 2026 Noobgang</p>
+      <nav aria-label="Pied de page">
+        <ul>
+          <li><a href="privacy.html">Confidentialité</a></li>
+          <li><a href="https://github.com/charlie404/transcriber-releases/issues/new">Signaler un problème</a></li>
+          <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Transcriber, audio and video transcription for Mac</title>
+  <meta name="description" content="Free macOS app that transcribes audio and video and recognizes who is speaking. Processing happens on your Mac, with no account.">
+  <link rel="canonical" href="https://charlie404.github.io/transcriber-releases/en/">
+  <link rel="alternate" hreflang="fr" href="https://charlie404.github.io/transcriber-releases/">
+  <link rel="alternate" hreflang="en" href="https://charlie404.github.io/transcriber-releases/en/">
+  <link rel="alternate" hreflang="x-default" href="https://charlie404.github.io/transcriber-releases/en/">
+  <link rel="icon" href="../favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07182c" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../style.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Transcriber">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:url" content="https://charlie404.github.io/transcriber-releases/en/">
+  <meta property="og:title" content="Transcriber, audio and video transcription for Mac">
+  <meta property="og:description" content="Transcribes audio and video, and recognizes speakers. On your Mac, no account needed.">
+  <meta property="og:image" content="https://charlie404.github.io/transcriber-releases/og-image-en.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Transcriber icon next to the text: Transcribes audio and video, and recognizes speakers. Mac with Apple silicon, macOS 14 or later.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Transcriber, audio and video transcription for Mac">
+  <meta name="twitter:description" content="Transcribes audio and video, and recognizes speakers. On your Mac, no account needed.">
+  <meta name="twitter:image" content="https://charlie404.github.io/transcriber-releases/og-image-en.png">
+  <meta name="twitter:image:alt" content="Transcriber icon next to the text: Transcribes audio and video, and recognizes speakers. Mac with Apple silicon, macOS 14 or later.">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Transcriber, home">
+        <img src="../favicon-32.png" width="32" height="32" alt="">
+        <span>Transcriber</span>
+      </a>
+      <a class="lang-switch" href="../index.html" hreflang="fr" lang="fr">Français</a>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero wrap" aria-labelledby="title">
+      <h1 id="title">Transcriber</h1>
+      <p class="lede">Transcribes audio and video,<br> and recognizes speakers.</p>
+      <p class="promise">On your Mac, no account needed. Your audio never leaves the machine.</p>
+      <div class="download">
+        <a class="button" href="https://github.com/charlie404/transcriber-releases/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Mac
+        </a>
+        <p class="download-meta">Free · Mac with Apple silicon · macOS&nbsp;14 or later</p>
+        <p class="download-note">The DMG is attached to the latest release on GitHub. The app is signed by Noobgang and notarized by Apple.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <figure class="shot shot--placeholder">
+        <!-- screenshot-en.png, largeur conseillée 2000 px -->
+        <img src="../icon-512.png" width="512" height="512" alt="Transcriber icon">
+      </figure>
+    </div>
+
+    <section class="section wrap" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">What Transcriber does</h2>
+        <p>Transcription, speaker recognition and search run on your Mac’s Neural Engine and CPU.</p>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <h3>Import</h3>
+          <p>Drag and drop files, add a whole folder, watch a folder, or use the Finder service “Transcribe with Transcriber” and Shortcuts actions. Web addresses go through yt-dlp, which the app installs and updates when you ask.</p>
+          <p class="note">Read by macOS: MP3, WAV, M4A, AAC, FLAC, AIFF, CAF, MP4, MOV, M4V, MPEG-TS. Read by FFmpeg, bundled with the app: MKV, WebM, AVI, WMV, FLV, OGG/Opus, WMA.</p>
+        </article>
+        <article class="card">
+          <h3>Transcribe</h3>
+          <p>The Parakeet TDT 0.6B v3 model handles 25 European languages, with punctuation, capitalization and a timestamp for every word.</p>
+          <p>A repair pass re-transcribes passages that drifted into another language. On a 28-minute French podcast with seven speakers, the share of text that came out in English dropped from 11.0% to 1.8%.</p>
+        </article>
+        <article class="card">
+          <h3>Tell speakers apart</h3>
+          <p>Speaker diarization with pyannote community-1, running on your Mac. Merge and split speakers, reassign a segment, and spot overlapping speech and inaudible passages.</p>
+          <p>The voice library recognizes the same person from one file to the next.</p>
+        </article>
+        <article class="card">
+          <h3>Record</h3>
+          <p>Record the microphone (you pick the device), system audio, or both: the microphone goes to the left channel, system audio to the right, and each channel is diarized separately.</p>
+          <p>Live transcript, a discreet menu bar mode, and automatic start when another app takes the microphone.</p>
+        </article>
+        <article class="card">
+          <h3>Review and edit</h3>
+          <p>Playback synced word by word, click to jump, speed from 0.5× to 3× without changing pitch, USB foot pedal support.</p>
+          <p>Find and replace with regular expressions, bookmarks, comments pinned to a moment, chapters, and a review mode that only steps through uncertain passages.</p>
+        </article>
+        <article class="card">
+          <h3>Search</h3>
+          <p>Full-text search across your whole library, filtered by folder, speaker or language, plus search by meaning to find a passage when you no longer remember the exact words. Both run on your Mac.</p>
+        </article>
+        <article class="card">
+          <h3>Analyze</h3>
+          <p>Summary, meeting notes (decisions, action items, open questions), title and keywords, translation, free-form questions and an ongoing chat about a recording. Cited moments are clickable and move playback there.</p>
+          <p>By default, the macOS language model does this work on your Mac. An external service can take over if you turn it on.</p>
+        </article>
+        <article class="card">
+          <h3>Export</h3>
+          <p>TXT, Markdown, JSON, SRT, VTT, CSV, TSV, RTTM, DOCX, PDF, Final Cut Pro XML and Premiere markers, custom templates, batch export.</p>
+          <p>Automatic export, off by default, writes each finished transcript to a folder you choose.</p>
+        </article>
+        <article class="card">
+          <h3>Automate</h3>
+          <p>The <code>transcriber</code> command, bundled with the app, transcribes in batches, records, searches and exports.</p>
+          <p><code>transcriber mcp</code> gives a local agent access to your library over MCP, through standard input and output, with eleven tools and no network port.</p>
+        </article>
+        <article class="card">
+          <h3>Languages</h3>
+          <p>Interface in English, French, Spanish, German, Italian, Brazilian Portuguese, Dutch, Japanese and Simplified Chinese, with fourteen built-in help articles in the same nine languages.</p>
+          <p>Summaries and meeting notes follow the language of the recording: a German interview gets German notes, even if your interface is in English.</p>
+        </article>
+      </div>
+
+      <details>
+        <summary>The 25 transcription languages</summary>
+        <div class="details-body">
+          <p>Under 10% word error rate: Bulgarian, Czech, Dutch, English, French, German, Italian, Polish, Portuguese, Russian, Spanish, Ukrainian.</p>
+          <p>10 to 15%: Croatian, Estonian, Finnish, Romanian, Slovak.</p>
+          <p>Above 15%: Danish, Greek, Hungarian, Latvian, Lithuanian, Maltese, Slovenian, Swedish.</p>
+          <p class="note">Measured on the FLEURS corpus (15 read utterances per language, with the language set in advance). Spontaneous speech gives higher error rates. Two English-only models are also available in Settings ▸ Models.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="section wrap" aria-labelledby="numbers-title">
+      <div class="section-head">
+        <h2 id="numbers-title">Measurements</h2>
+      </div>
+      <dl class="stats">
+        <div class="stat">
+          <dt>3&nbsp;min&nbsp;2&nbsp;s</dt>
+          <dd>to process 3&nbsp;h&nbsp;4&nbsp;min of audio, transcription and diarization included</dd>
+        </div>
+        <div class="stat">
+          <dt>1.07&nbsp;GB</dt>
+          <dd>peak memory during that run</dd>
+        </div>
+        <div class="stat">
+          <dt>19&nbsp;ms</dt>
+          <dd>for a full-text search across 5,000 segments</dd>
+        </div>
+      </dl>
+      <p class="stats-caption">Measured on a MacBook Pro with Apple silicon, using a two-speaker French conversation.</p>
+    </section>
+
+    <section class="section wrap" id="requirements" aria-labelledby="requirements-title">
+      <div class="section-head">
+        <h2 id="requirements-title">Requirements</h2>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <h3>To transcribe</h3>
+          <ul>
+            <li>A Mac with Apple silicon. Intel Macs are not supported: the transcription engine and FFmpeg are built for Apple silicon only.</li>
+            <li>macOS&nbsp;14 or later.</li>
+            <li>505&nbsp;MB of disk space for the two models downloaded the first time you transcribe, plus room for your library.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>For analysis (optional)</h3>
+          <p>Summaries, meeting notes, questions and chat need one of these engines:</p>
+          <ul>
+            <li>the macOS language model, on macOS&nbsp;26 with Apple Intelligence turned on;</li>
+            <li>Ollama, on this Mac or on your network;</li>
+            <li>an Anthropic or OpenAI API key;</li>
+            <li>Claude Code (<code>claude</code>) or Codex CLI (<code>codex</code>), installed and signed in to your account.</li>
+          </ul>
+          <p class="note">Without any of them, transcription, speaker recognition, search and export still work.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="first-launch" aria-labelledby="first-launch-title">
+      <div class="section-head">
+        <h2 id="first-launch-title">First launch</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Install</h3>
+          <p>Open the DMG and drag Transcriber onto the Applications folder.</p>
+        </li>
+        <li>
+          <h3>Download the models</h3>
+          <p>The first time you transcribe, Transcriber downloads the two models it needs from Hugging Face: Parakeet TDT 0.6B v3 (483&nbsp;MB) for transcription and Pyannote community-1 (22&nbsp;MB) for diarization. You can also download them ahead of time in Settings ▸ Models. Every file is checked against its SHA-256 hash. After that, processing works offline.</p>
+        </li>
+        <li>
+          <h3>Allow the microphone and system audio</h3>
+          <p>The first time you record, macOS asks for microphone access. System audio needs the Screen Recording permission, which only takes effect the next time you open Transcriber.</p>
+        </li>
+        <li>
+          <h3>Decide about updates</h3>
+          <p>On the second launch, Transcriber asks whether it may check for a new version once a day. If you say no, it only checks when you ask it to.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section wrap" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-head">
+        <h2 id="privacy-title">Privacy</h2>
+      </div>
+      <ul class="facts">
+        <li>No account, no telemetry, no identifier sent.</li>
+        <li>The app only goes online to download models, install or update yt-dlp, import media from a web address, query an external analysis service if you turned one on, and check for updates if you agreed to it.</li>
+        <li>The external analysis service is off by default. When you turn it on, Settings shows, before anything is sent, where the transcript will go and whether it leaves your Mac.</li>
+        <li>Settings ▸ Privacy lists every connection with its address, what triggers it and the setting that turns it off. The <code>transcriber network</code> command prints the same list.</li>
+      </ul>
+      <p class="more"><a href="privacy.html">Read the privacy policy</a></p>
+    </section>
+
+    <section class="section wrap" id="report" aria-labelledby="report-title">
+      <div class="section-head">
+        <h2 id="report-title">Report a problem</h2>
+      </div>
+      <div class="prose">
+        <p>The built-in help (Help ▸ Transcriber Help) has a troubleshooting section covering microphone and screen recording permissions, formats that need FFmpeg, and resuming after an interruption.</p>
+        <p>Reports go through Transcriber’s public repository on GitHub, which requires a GitHub account. Reports are public, so don’t attach recordings or transcripts you wouldn’t publish.</p>
+        <p class="actions"><a class="button button--secondary" href="https://github.com/charlie404/transcriber-releases/issues/new">Open an issue on GitHub</a></p>
+      </div>
+    </section>
+
+    <section class="section wrap legal" id="licenses" aria-labelledby="licenses-title">
+      <div class="section-head">
+        <h2 id="licenses-title">Licenses</h2>
+      </div>
+      <p>This software uses code of <a href="https://ffmpeg.org">FFmpeg</a> licensed under the <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">LGPLv2.1</a> and its source can be downloaded <a href="https://github.com/charlie404/transcriber-releases/releases/latest">here</a>.</p>
+      <p>This site uses the Inter typeface, under the <a href="../fonts/LICENSE.txt">SIL Open Font License 1.1</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© 2026 Noobgang</p>
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="https://github.com/charlie404/transcriber-releases/issues/new">Report a problem</a></li>
+          <li><a href="../index.html" hreflang="fr" lang="fr">Français</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
