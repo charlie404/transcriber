@@ -214,8 +214,9 @@ echo "  Quittez l'application (⌘Q) pour terminer."
 open -W -a "$APP" --args "${ARGS[@]}"
 
 defaults export "$BUNDLE_ID" "$AFTER" 2>/dev/null || printf '{}' | plutil -convert binary1 -o "$AFTER" -
-if python3 - "$BEFORE" "$AFTER" <<'PY'
+if python3 - "$BEFORE" "$AFTER" "$BUNDLE_ID" <<'PY'
 import plistlib
+import shlex
 import sys
 
 with open(sys.argv[1], "rb") as handle:
@@ -232,11 +233,15 @@ print("Préférences modifiées pendant la séance :")
 for key in changed:
     kind = "disposition des fenêtres" if key.startswith(layout) else "réglage"
     print(f"  {key[:90]} ({kind})")
+# `defaults import` fusionne sans retirer : une clé apparue pendant la séance resterait. Elle
+# se supprime à part, avant la réimportation des valeurs d'avant.
+print("  Pour revenir à l'état d'avant la séance :")
+for key in sorted(after.keys() - before.keys()):
+    print(f"  defaults delete {sys.argv[3]} {shlex.quote(key)}")
+if any(key in before for key in changed):
+    print(f"  defaults import {sys.argv[3]} {shlex.quote(sys.argv[1])}")
 sys.exit(1)
 PY
 then
     rm -rf "${SNAPSHOT_DIR:?}"
-else
-    echo "  Pour revenir à l'état d'avant la séance :"
-    echo "  defaults import $BUNDLE_ID \"$BEFORE\""
 fi

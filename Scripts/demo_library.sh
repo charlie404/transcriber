@@ -188,6 +188,8 @@ STARTED = time.monotonic()
 # Modèles dont la transcription a besoin. Le script ne télécharge rien : il s'arrête et dit
 # quelle commande lancer.
 REQUIRED_MODELS = ["parakeet-tdt-0.6b-v3", "pyannote-community-1"]
+# Nombre de couleurs de SpeakerPalette (Transcriber/Views/SpeakerPalette.swift).
+TAG_PALETTE_SIZE = 10
 
 
 class Failure(Exception):
@@ -539,8 +541,14 @@ def organise(recording_id, folder, tags):
             (folder, utc_now())).lastrowid
         connection.execute("UPDATE recording SET folderId = ? WHERE id = ?", (folder_id, recording_id))
         for tag in tags:
-            # Couleur 0, celle que donne l'application à une étiquette créée à la main.
-            connection.execute("INSERT OR IGNORE INTO tag (name, colorIndex) VALUES (?, 0)", (tag,))
+            # Même règle que l'application pour une étiquette nouvelle (Tag.nextColorIndex) :
+            # la première couleur libre des dix de SpeakerPalette, puis la moins employée.
+            uses = [0] * TAG_PALETTE_SIZE
+            for (index,) in connection.execute("SELECT colorIndex FROM tag"):
+                uses[index % TAG_PALETTE_SIZE] += 1
+            color = uses.index(min(uses))
+            connection.execute(
+                "INSERT OR IGNORE INTO tag (name, colorIndex) VALUES (?, ?)", (tag, color))
             tag_id = connection.execute("SELECT id FROM tag WHERE name = ?", (tag,)).fetchone()[0]
             connection.execute(
                 "INSERT OR IGNORE INTO recordingTag (recordingId, tagId) VALUES (?, ?)",
