@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "de segmenten horen bij verschillende sprekers; wijs ze eerst opnieuw toe";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "Je start een samenvatting, een vergaderverslag, een vraag of Benoem via context (namen van sprekers) terwijl de externe analysedienst is ingeschakeld.";
+"network.trigger.analysis.v3" = "Je start een samenvatting, een vergaderverslag, een vraag, een titelvoorstel, een vertaling of ‘Benoem via context’ (namen van sprekers) terwijl de externe analysedienst aan staat.";
 "network.trigger.subscription.v3" = "Je start een analyse terwijl Claude Code of Codex CLI de gekozen aanbieder is. Dat hulpmiddel, geïnstalleerd op deze Mac, stuurt de transcriptie met het daarin aangemelde account naar het bedrijf erachter.";
 "network.destination.models" = "huggingface.co en de downloadservers ervan (*.hf.co)";
 "network.destination.downloader" = "github.com en de downloadservers ervan (release-assets.githubusercontent.com, objects.githubusercontent.com)";

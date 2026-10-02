@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "这些片段属于不同的说话人，请先重新指定";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "你在外部分析服务打开时生成摘要、会议纪要、提问或使用“根据上下文命名”（说话人名称）。";
+"network.trigger.analysis.v3" = "在外部分析服务开启时，运行摘要、会议纪要、提问、标题建议、翻译或“根据上下文命名”（说话人姓名）。";
 "network.trigger.subscription.v3" = "你在选择 Claude Code 或 Codex CLI 作为提供方时运行分析。本机上安装的该工具会使用其中登录的账户，把转写内容发送给其背后的公司。";
 "network.destination.models" = "huggingface.co 及其下载服务器（*.hf.co）";
 "network.destination.downloader" = "github.com 及其下载服务器（release-assets.githubusercontent.com、objects.githubusercontent.com）";

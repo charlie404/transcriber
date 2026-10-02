@@ -152,11 +152,11 @@ public struct NetworkDisclosure: Sendable, Hashable, Identifiable {
                 "network.destination.analysis",
                 "api.anthropic.com, api.openai.com, a local Ollama server (127.0.0.1:11434), or the address you enter"
             ),
-            // La déduction des noms des locuteurs passe par le même service que le résumé :
-            // le déclencheur la nomme avec les autres fonctions.
+            // La déduction des noms des locuteurs, la proposition de titre et la traduction
+            // passent par le même service que le résumé : le déclencheur les nomme toutes.
             trigger: Text(
-                "network.trigger.analysis.v2",
-                "You run a summary, meeting notes, a question or Name from Context (speaker names) while the external analysis service is turned on."
+                "network.trigger.analysis.v3",
+                "You run a summary, meeting notes, a question, a title suggestion, a translation or Name from Context (speaker names) while the external analysis service is turned on."
             ),
             setting: Text("network.setting.analysis", "Settings ▸ Analysis ▸ External Service")),
         // L'application n'ouvre elle-même aucune connexion ici : elle lance un outil déjà

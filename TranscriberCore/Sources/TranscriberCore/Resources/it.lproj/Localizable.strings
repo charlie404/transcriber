@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "i segmenti appartengono a interlocutori diversi; riassegnali prima";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "Generi un riassunto o un resoconto della riunione, fai una domanda o usi Nomi dal contenuto (nomi degli interlocutori) con il servizio di analisi esterno attivo.";
+"network.trigger.analysis.v3" = "Avvii un riassunto, un resoconto, una domanda, una proposta di titolo, una traduzione o «Nomi dal contenuto» (nomi degli interlocutori) con il servizio di analisi esterno attivo.";
 "network.trigger.subscription.v3" = "Avvii un’analisi con Claude Code o Codex CLI come fornitore scelto. Lo strumento, installato su questo Mac, invia la trascrizione all’azienda che lo sviluppa, con l’account connesso.";
 "network.destination.models" = "huggingface.co e i suoi server di download (*.hf.co)";
 "network.destination.downloader" = "github.com e i suoi server di download (release-assets.githubusercontent.com, objects.githubusercontent.com)";

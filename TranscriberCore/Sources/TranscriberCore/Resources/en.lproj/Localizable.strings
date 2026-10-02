@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "the segments belong to different speakers; reassign them first";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "You run a summary, meeting notes, a question or Name from Context (speaker names) while the external analysis service is turned on.";
+"network.trigger.analysis.v3" = "You run a summary, meeting notes, a question, a title suggestion, a translation or Name from Context (speaker names) while the external analysis service is turned on.";
 "network.trigger.subscription.v3" = "You run an analysis while Claude Code or Codex CLI is the chosen provider. The tool, installed on this Mac, sends the transcript to the company behind it, with the account signed in to it.";
 "network.destination.models" = "huggingface.co and its download servers (*.hf.co)";
 "network.destination.downloader" = "github.com and its download servers (release-assets.githubusercontent.com, objects.githubusercontent.com)";

@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "die Segmente gehören zu verschiedenen Sprechern; weise sie zuerst neu zu";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "Du erstellst eine Zusammenfassung oder Besprechungsnotizen, stellst eine Frage oder verwendest Aus dem Kontext benennen (Sprechernamen), während der externe Dienst für die Analyse aktiviert ist.";
+"network.trigger.analysis.v3" = "Du startest eine Zusammenfassung, Besprechungsnotizen, eine Frage, einen Titelvorschlag, eine Übersetzung oder „Aus dem Kontext benennen“ (Sprechernamen), während der externe Analysedienst aktiviert ist.";
 "network.trigger.subscription.v3" = "Du startest eine Analyse, während Claude Code oder Codex CLI als Anbieter gewählt ist. Dieses auf dem Mac installierte Werkzeug sendet das Transkript mit dem dort angemeldeten Konto an seinen Hersteller.";
 "network.destination.models" = "huggingface.co und seine Download-Server (*.hf.co)";
 "network.destination.downloader" = "github.com und seine Download-Server (release-assets.githubusercontent.com, objects.githubusercontent.com)";

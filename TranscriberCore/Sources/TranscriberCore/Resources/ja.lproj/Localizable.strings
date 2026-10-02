@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "セグメントの話者が異なります。先に再割り当てしてください";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "外部分析サービスをオンにした状態で、要約、議事録、質問、または「文脈から名前を付ける」（話者名）を実行したとき。";
+"network.trigger.analysis.v3" = "外部分析サービスがオンの状態で、要約、議事録、質問、タイトルの提案、翻訳、または「文脈から名前を付ける」（話者名）を実行したとき。";
 "network.trigger.subscription.v3" = "Claude CodeまたはCodex CLIを提供元に選んだ状態で分析を実行したとき。このMacにインストールされたそのツールが、サインインしているアカウントで、文字起こしを提供元企業に送信します。";
 "network.destination.models" = "huggingface.co とそのダウンロードサーバ（*.hf.co）";
 "network.destination.downloader" = "github.com とそのダウンロードサーバ（release-assets.githubusercontent.com、objects.githubusercontent.com）";

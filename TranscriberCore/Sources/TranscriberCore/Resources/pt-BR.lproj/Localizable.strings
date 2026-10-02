@@ -351,7 +351,7 @@
 "error.segmentsHaveSeveralSpeakers" = "os segmentos pertencem a falantes diferentes; reatribua-os primeiro";
 
 /* Support/NetworkDisclosure.swift */
-"network.trigger.analysis.v2" = "Você gera um resumo ou uma ata de reunião, faz uma pergunta ou usa Nomear pelo Contexto (nomes dos falantes) com o serviço de análise externo ativado.";
+"network.trigger.analysis.v3" = "Você executa um resumo, uma ata, uma pergunta, uma sugestão de título, uma tradução ou “Nomear pelo Contexto” (nomes dos falantes) com o serviço de análise externo ativado.";
 "network.trigger.subscription.v3" = "Você executa uma análise com o Claude Code ou o Codex CLI como provedor escolhido. Essa ferramenta, instalada neste Mac, envia a transcrição para a empresa responsável por ela, com a conta conectada nela.";
 "network.destination.models" = "huggingface.co e seus servidores de download (*.hf.co)";
 "network.destination.downloader" = "github.com e seus servidores de download (release-assets.githubusercontent.com, objects.githubusercontent.com)";
