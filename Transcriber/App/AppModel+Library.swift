@@ -16,7 +16,15 @@ extension AppModel {
     /// vue d'une étiquette, ils la reçoivent pour la même raison. Un doublon reste où il est :
     /// le déplacer en douce déferait un classement que personne n'a demandé de changer.
     func importFiles(_ urls: [URL], into destination: SidebarItem?) {
-        guard let store else { return }
+        // Pendant un déplacement de l'espace de travail, les fichiers iraient dans la
+        // bibliothèque qu'on est en train de recopier, et disparaîtraient avec elle ; sans
+        // bibliothèque ouverte, le dépôt ne faisait rien, sans un mot.
+        guard let store, isLibraryAvailable else {
+            alert = AlertItem(
+                title: String(localized: "Import failed"),
+                message: String(localized: "The library is not available. Nothing was imported."))
+            return
+        }
         let importer = MediaImporter(store: store, workspace: workspace)
         var folderId: Int64?
         var tagId: Int64?
@@ -77,28 +85,13 @@ extension AppModel {
         RecordingSelection.transcriptionBatch(for: ids, in: recordings)
     }
 
-    /// Ne met en file que ce qui n'est pas encore transcrit.
-    ///
-    /// Sélectionner un dossier et choisir « Transcrire » pour traiter les fichiers nouveaux
-    /// retranscrivait aussi ceux qui étaient terminés, et leurs corrections disparaissaient.
-    func transcribeUnfinished(recordingIds: [Int64]) {
-        for id in transcriptionBatch(for: recordingIds).toTranscribe {
-            if let recording = recording(id: id) { enqueue(recording) }
-        }
-    }
-
-    /// Retranscrit des fichiers terminés : action distincte, confirmée par l'appelant quand
-    /// les transcriptions portent des corrections.
-    func retranscribeFinished(recordingIds: [Int64]) {
-        for id in transcriptionBatch(for: recordingIds).alreadyTranscribed {
-            if let recording = recording(id: id) { enqueue(recording) }
-        }
-    }
-
-    /// Corrections qu'une retranscription remplacerait ; nil si la base ne répond pas, ce
-    /// que l'appelant traite comme « des corrections possibles » plutôt que comme aucune.
-    func retranscriptionImpact(of ids: [Int64]) -> RetranscriptionImpact? {
-        try? store?.retranscriptionImpact(of: ids)
+    /// Corrections que le traitement de ces fichiers remplacerait, additionnées : la règle
+    /// du volet de détail (`ReprocessRules`), appliquée au lot. Nil quand la base ne répond
+    /// pas, ce que `ReprocessRules.needsConfirmation` traite comme « des corrections
+    /// possibles » plutôt que comme aucune.
+    func editsToConfirm(of ids: [Int64]) -> ReprocessRules.BatchEdits? {
+        guard let store else { return nil }
+        return try? ReprocessRules.editsToConfirm(recordingIds: ids, in: store)
     }
 
     // MARK: - Supprimer l'audio, garder le texte
@@ -248,18 +241,6 @@ extension AppModel {
     {
         try await SemanticIndex(store: store)
             .searchOutcome(filters.query, filters: filters, language: filters.language)
-    }
-
-    /// État de l'index par rapport à la bibliothèque, lu hors du fil principal.
-    func loadSemanticIndexStatus() async -> SemanticIndex.Status? {
-        guard let store else { return nil }
-        return await Self.readIndexStatus(store: store)
-    }
-
-    private nonisolated static func readIndexStatus(store: LibraryStore) async
-        -> SemanticIndex.Status?
-    {
-        try? SemanticIndex(store: store).status()
     }
 
     /// Indexe ce qui ne l'est pas encore, sans recalculer ce qui est à jour.

@@ -528,7 +528,7 @@ struct SearchView: View {
     }
 
     private func loadIndexStatus() async {
-        indexStatus = await model.loadSemanticIndexStatus()
+        indexStatus = await model.semanticIndexStatus()
     }
 
     /// Hors du fil principal : savoir si une langue est couverte charge son plongement de

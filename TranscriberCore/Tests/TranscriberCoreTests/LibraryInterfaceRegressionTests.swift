@@ -140,7 +140,7 @@ final class LibraryInterfaceRegressionTests: XCTestCase {
     func testCapturesAreToldApartFromImportedFiles() {
         let workspace = Workspace(
             root: FileManager.default.temporaryDirectory
-                .appendingPathComponent("a2-ownership-\(UUID().uuidString)", isDirectory: true))
+                .appendingPathComponent("library-ownership-\(UUID().uuidString)", isDirectory: true))
         let capture = Recording(
             id: 1, sourcePath: workspace.recordingsDirectory.appendingPathComponent("Réunion.wav").path,
             title: "Réunion")
@@ -158,40 +158,69 @@ final class LibraryInterfaceRegressionTests: XCTestCase {
 
     // MARK: - Retranscription
 
-    func testRetranscriptionImpactCountsTheCorrectionsOfEachRecording() throws {
+    /// La bibliothèque additionne, sur un lot, les corrections que le volet de détail cite
+    /// pour un fichier : même registre, même ordre d'affichage.
+    func testBatchCorrectionsAddUpTheCorrectionsOfEachRecording() throws {
         let store = LibraryStore(database: try AppDatabase.inMemory())
         let corrected = try XCTUnwrap(
             store.insert(Recording(sourcePath: "/tmp/a.wav", title: "A", status: .done)).id)
         let untouched = try XCTUnwrap(
             store.insert(Recording(sourcePath: "/tmp/b.wav", title: "B", status: .done)).id)
+        let reviewed = try XCTUnwrap(
+            store.insert(Recording(sourcePath: "/tmp/c.wav", title: "C", status: .done)).id)
         try store.database.write { db in
-            for kind in [ManualEdit.Kind.text, .text, .speakerName] {
+            for kind in [ManualEdit.Kind.review, .text, .text, .speakerName] {
                 var edit = ManualEdit(recordingId: corrected, kind: kind)
+                try edit.insert(db)
+            }
+            var edit = ManualEdit(recordingId: reviewed, kind: .text)
+            try edit.insert(db)
+        }
+
+        let batch = try ReprocessRules.editsToConfirm(
+            recordingIds: [reviewed, untouched, corrected], in: store)
+
+        XCTAssertEqual(batch.correctedRecordings, [reviewed, corrected], "ordre de la demande")
+        XCTAssertEqual(batch.edits.map(\.kind), [.text, .speakerName, .review])
+        XCTAssertEqual(batch.edits.map(\.count), [3, 1, 1])
+        XCTAssertTrue(ReprocessRules.needsConfirmation(batch))
+        let clean = try ReprocessRules.editsToConfirm(recordingIds: [untouched], in: store)
+        XCTAssertTrue(clean.correctedRecordings.isEmpty)
+        XCTAssertTrue(clean.edits.isEmpty)
+    }
+
+    /// Un fichier seul confirmé depuis la bibliothèque cite exactement ce que cite le volet de
+    /// détail : les deux confirmations disaient des choses différentes du même fichier.
+    func testBatchOfOneCitesWhatTheDetailPaneCites() throws {
+        let store = LibraryStore(database: try AppDatabase.inMemory())
+        let id = try XCTUnwrap(
+            store.insert(Recording(sourcePath: "/tmp/a.wav", title: "A", status: .done)).id)
+        try store.database.write { db in
+            for kind in [ManualEdit.Kind.personLink, .segmentMerge, .text, .speakerMerge] {
+                var edit = ManualEdit(recordingId: id, kind: kind)
                 try edit.insert(db)
             }
         }
 
-        let impact = try store.retranscriptionImpact(of: [untouched, corrected])
+        let batch = try ReprocessRules.editsToConfirm(recordingIds: [id], in: store)
+        let single = try ReprocessRules.editsToConfirm(recordingId: id, in: store)
 
-        XCTAssertEqual(impact.correctedRecordings, [corrected])
-        XCTAssertEqual(impact.counts, [.text: 2, .speakerName: 1])
-        XCTAssertEqual(impact.total, 3)
-        XCTAssertTrue(impact.hasCorrections)
-        XCTAssertFalse(try store.retranscriptionImpact(of: [untouched]).hasCorrections)
+        XCTAssertEqual(batch.edits.map(\.kind), single.map(\.kind))
+        XCTAssertEqual(batch.edits.map(\.count), single.map(\.count))
     }
 
     /// La règle de la confirmation : une retranscription qui ne remplace aucune correction
     /// part sans question ; une base muette compte comme des corrections possibles.
     func testRetranscriptionIsConfirmedOnlyWhenCorrectionsMayBeLost() {
-        let untouched: RetranscriptionImpact? = RetranscriptionImpact(
-            correctedRecordings: [], counts: [:])
-        let corrected: RetranscriptionImpact? = RetranscriptionImpact(
-            correctedRecordings: [7], counts: [.speakerName: 1])
-        let unknown: RetranscriptionImpact? = nil
+        let untouched = ReprocessRules.BatchEdits(correctedRecordings: [], edits: [])
+        let corrected = ReprocessRules.BatchEdits(
+            correctedRecordings: [7], edits: [(kind: .speakerName, count: 1)])
 
-        XCTAssertFalse(untouched.needsConfirmation)
-        XCTAssertTrue(corrected.needsConfirmation)
-        XCTAssertTrue(unknown.needsConfirmation, "une base muette ne prouve pas l'absence de corrections")
+        XCTAssertFalse(ReprocessRules.needsConfirmation(untouched))
+        XCTAssertTrue(ReprocessRules.needsConfirmation(corrected))
+        XCTAssertTrue(
+            ReprocessRules.needsConfirmation(nil),
+            "une base muette ne prouve pas l'absence de corrections")
     }
 
     /// Une retranscription qui échoue laisse en place le document corrigé, avec le statut
@@ -210,13 +239,15 @@ final class LibraryInterfaceRegressionTests: XCTestCase {
         let batch = RecordingSelection.transcriptionBatch(
             for: [failed, fresh], in: try store.allRecordings())
 
-        let impact: RetranscriptionImpact? = try store.retranscriptionImpact(of: batch.toTranscribe)
+        let edits = try ReprocessRules.editsToConfirm(recordingIds: batch.toTranscribe, in: store)
 
         XCTAssertEqual(batch.toTranscribe, [failed, fresh])
-        XCTAssertEqual(impact?.correctedRecordings, [failed])
-        XCTAssertTrue(impact.needsConfirmation)
-        let freshOnly: RetranscriptionImpact? = try store.retranscriptionImpact(of: [fresh])
-        XCTAssertFalse(freshOnly.needsConfirmation, "un fichier jamais transcrit part sans question")
+        XCTAssertEqual(edits.correctedRecordings, [failed])
+        XCTAssertTrue(ReprocessRules.needsConfirmation(edits))
+        let freshOnly = try ReprocessRules.editsToConfirm(recordingIds: [fresh], in: store)
+        XCTAssertFalse(
+            ReprocessRules.needsConfirmation(freshOnly), "un fichier jamais transcrit part sans question")
+        XCTAssertTrue(try ReprocessRules.editsToConfirm(recordingIds: [], in: store).edits.isEmpty)
     }
 
     // MARK: - Étiquettes

@@ -42,15 +42,8 @@ struct RootView: View {
                 title: Text(item.title), message: Text(item.message),
                 dismissButton: .default(Text("OK")))
         }
-        .overlay(alignment: .top) {
-            if let error = model.startupError {
-                Text("Unable to start: \(error)")
-                    .padding()
-                    .background(.red.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(.white)
-                    .padding()
-            }
-        }
+        // Pas de bandeau d'erreur de démarrage ici : `StartupProblemView` se superpose à la
+        // fenêtre avec la cause et ses issues.
         .sheet(isPresented: $model.presentResumePrompt) { ResumePromptView() }
         .sheet(isPresented: $model.presentRecordingRecovery) { RecordingRecoveryView() }
         .sheet(isPresented: $model.presentStreamImport) { StreamImportSheet() }
@@ -404,21 +397,15 @@ extension UTType {
 ///
 /// Le badge affirmait sans condition qu'aucune donnée ne quitte le Mac, y compris quand le
 /// service d'analyse externe envoyait chaque résumé chez Anthropic ou OpenAI. Il lit
-/// désormais la déclaration que le cœur tire du même choix que le routage : « traitement
-/// local » seulement si rien ne sort, sinon la destination.
+/// désormais `AppModel.analysisRoute`, le choix qui route les analyses : « traitement
+/// local » seulement si rien ne sort, sinon la destination. Un calcul à part, même
+/// identique, pourrait diverger du routage sans que rien ne le montre.
 struct OfflineBadge: View {
 
     @Environment(AppModel.self) private var model
 
-    static func privacy(of model: AppModel) -> AnalysisEngine.Privacy {
-        AnalysisEngine.resolve(
-            configuration: model.settings.externalIntelligence,
-            systemAvailability: LocalIntelligence.availability
-        ).privacy
-    }
-
     var body: some View {
-        let privacy = Self.privacy(of: model)
+        let privacy = model.analysisRoute.privacy
         let leaves = privacy.leavesTheMac
         HStack(spacing: 6) {
             Image(systemName: leaves ? "arrow.up.forward.circle" : "lock.shield")
@@ -463,37 +450,67 @@ struct HelpButton: View {
 }
 
 /// Proposition de reprise après une interruption brutale (critère d'acceptation 8).
+///
+/// Toute la file laissée en plan est proposée, celui qui tournait comme ceux qui attendaient
+/// leur tour : le texte ne parlait que des fichiers « en cours de traitement », et un lot de
+/// dix interrompu au premier en annonçait dix en cours. La reprise passe par le modèle
+/// (`resumeInterruptedWork`), qui remet chaque travail en file avec sa nature (traitement
+/// complet ou nouvelle diarisation) et ses réglages.
 struct ResumePromptView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+
+    /// Hauteur des rangées telles qu'elles se dessinent, relevée plutôt qu'estimée d'après une
+    /// hauteur de ligne supposée.
+    @State private var rowsHeight: CGFloat = 0
+
+    /// Plafond de la liste. Toute la file est proposée : un dossier de trente fichiers importé
+    /// puis interrompu par ⌘Q demandait environ 1 000 points de rangées, la feuille dépassait
+    /// l'écran d'un portable et « Ignorer » sortait du cadre. Au-delà du plafond, la liste
+    /// défile, et l'en-tête comme les boutons restent en place.
+    private static let maxRowsHeight: CGFloat = 280
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Processing Interrupted", systemImage: "arrow.clockwise.circle")
                 .font(.title3.bold())
             Text(
-                "Files still being processed when the app last closed: \(model.interruptedRecordings.count). The work already done has been kept."
+                "Files being processed or waiting in the queue when the app last closed: \(model.interruptedRecordings.count). The work already done has been kept."
             )
             .fixedSize(horizontal: false, vertical: true)
 
-            ForEach(model.interruptedRecordings) { recording in
-                HStack {
-                    Image(systemName: "doc.text")
-                    Text(recording.title)
-                    Spacer()
-                    Text(stageLabel(recording.stage)).foregroundStyle(.secondary).font(.callout)
+            // La liste prend la hauteur mesurée de ses rangées jusqu'au plafond : une file de
+            // deux fichiers ne laisse pas de vide sous elles, une file de trente défile.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(model.interruptedRecordings) { recording in
+                        HStack {
+                            Image(systemName: "doc.text")
+                                .accessibilityHidden(true)
+                            Text(recording.title)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(recording.title)
+                            Spacer()
+                            Text(statusLabel(recording)).foregroundStyle(.secondary).font(.callout)
+                                .fixedSize()
+                        }
+                    }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
             }
+            .frame(height: min(rowsHeight, Self.maxRowsHeight))
 
             HStack {
                 Button("Ignore") {
+                    model.dismissInterruptedWork()
                     model.finishResumePrompt()
                     dismiss()
                 }
                 Spacer()
                 Button("Resume") {
-                    model.enqueueAll(model.interruptedRecordings)
+                    model.resumeInterruptedWork()
                     model.finishResumePrompt()
                     dismiss()
                 }
@@ -502,6 +519,17 @@ struct ResumePromptView: View {
         }
         .padding(24)
         .frame(width: 460)
+    }
+
+    /// Le travail qui tournait dit où il s'est arrêté ; les autres attendaient leur tour.
+    /// L'étape enregistrée d'un fichier en attente peut être celle d'un traitement antérieur
+    /// (« Terminé » pour un retraitement demandé), et les étapes décrivent le traitement
+    /// complet, pas une nouvelle diarisation, qui se nomme donc pour ce qu'elle est.
+    private func statusLabel(_ recording: Recording) -> String {
+        let job = model.interruptedJobs.first { $0.recordingId == recording.id }
+        guard job?.wasRunning ?? true else { return String(localized: "Waiting") }
+        if job?.kind == .rediarization { return String(localized: "Diarization") }
+        return stageLabel(recording.stage)
     }
 
     private func stageLabel(_ stage: ProcessingStage) -> String {

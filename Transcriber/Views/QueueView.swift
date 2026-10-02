@@ -139,6 +139,8 @@ struct JobRow: View {
 /// extraction : le message nomme le modèle, le bouton mène là où on le télécharge.
 struct FailureLine: View {
 
+    @Environment(\.openSettings) private var openSettings
+
     let message: String
     /// Texte sélectionnable, pour un volet de détail seulement. Dans une rangée de
     /// `List(selection:)`, un texte sélectionnable prend le clic pour y poser le curseur : le
@@ -156,8 +158,11 @@ struct FailureLine: View {
                 text
             }
             if ModelCatalog.isMissingModelFailure(message) {
-                SettingsLink {
-                    Text("Open Settings")
+                // `SettingsLink` rouvre le dernier onglet consulté : l'utilisateur devait
+                // ensuite trouver seul celui où l'on télécharge le modèle.
+                Button("Open Settings") {
+                    SettingsPane.select(.models)
+                    openSettings()
                 }
                 .controlSize(.small)
             }

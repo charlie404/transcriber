@@ -31,46 +31,50 @@ public struct AudioOwnership: Sendable, Equatable {
     }
 }
 
-/// Ce qu'une nouvelle transcription emporterait dans une sélection déjà transcrite.
-public struct RetranscriptionImpact: Sendable, Equatable {
-    /// Enregistrements dont la transcription porte des corrections de l'utilisateur.
-    public let correctedRecordings: [Int64]
-    /// Corrections par nature, toutes ces transcriptions confondues.
-    public let counts: [ManualEdit.Kind: Int]
+// MARK: - Corrections d'un lot avant un retraitement
 
-    public var hasCorrections: Bool { !correctedRecordings.isEmpty }
+extension ReprocessRules {
 
-    /// Nombre total de corrections.
-    public var total: Int { counts.values.reduce(0, +) }
-}
+    /// Corrections qu'un nouveau traitement remplacerait dans un lot de fichiers.
+    public struct BatchEdits: Sendable {
+        /// Fichiers dont la transcription porte des corrections, dans l'ordre de la demande.
+        public let correctedRecordings: [Int64]
+        /// Corrections additionnées sur tout le lot, dans l'ordre de `ManualEdit.summary`.
+        public let edits: [(kind: ManualEdit.Kind, count: Int)]
 
-extension LibraryStore {
-
-    /// Corrections que la retranscription de ces enregistrements remplacerait.
-    public func retranscriptionImpact(of recordingIds: [Int64]) throws -> RetranscriptionImpact {
-        guard !recordingIds.isEmpty else {
-            return RetranscriptionImpact(correctedRecordings: [], counts: [:])
+        public init(correctedRecordings: [Int64], edits: [(kind: ManualEdit.Kind, count: Int)]) {
+            self.correctedRecordings = correctedRecordings
+            self.edits = edits
         }
-        let edits = try database.read { db in
+    }
+
+    /// La règle du fichier seul (`editsToConfirm(recordingId:in:)`), additionnée sur un lot.
+    ///
+    /// La bibliothèque tenait sa propre règle, avec ses propres regroupements : le même
+    /// fichier ne citait pas les mêmes corrections selon qu'on le retraitait depuis la liste
+    /// ou depuis son volet. Le registre seul décide, ici comme là, et le statut n'y entre pas.
+    public static func editsToConfirm(recordingIds: [Int64], in store: LibraryStore) throws
+        -> BatchEdits
+    {
+        guard !recordingIds.isEmpty else { return BatchEdits(correctedRecordings: [], edits: []) }
+        let edits = try store.database.read { db in
             try ManualEdit.filter(recordingIds.contains(Column("recordingId"))).fetchAll(db)
         }
         let corrected = Set(edits.map(\.recordingId))
-        return RetranscriptionImpact(
+        let counts = edits.reduce(into: [ManualEdit.Kind: Int]()) { $0[$1.kind, default: 0] += 1 }
+        return BatchEdits(
             correctedRecordings: recordingIds.filter(corrected.contains),
-            counts: edits.reduce(into: [:]) { $0[$1.kind, default: 0] += 1 })
+            edits: ManualEdit.summary(of: counts))
     }
-}
 
-extension Optional where Wrapped == RetranscriptionImpact {
-
-    /// Vrai si la demande de transcription doit être confirmée.
+    /// Vrai si la demande de traitement doit être confirmée.
     ///
     /// Sans correction à perdre, elle part tout de suite. Une base qui n'a pas pu répondre
-    /// compte comme des corrections possibles : on demande plutôt que de risquer le travail
-    /// de relecture.
-    public var needsConfirmation: Bool {
-        guard let impact = self else { return true }
-        return impact.hasCorrections
+    /// (nil) compte comme des corrections possibles : on demande plutôt que de risquer le
+    /// travail de relecture.
+    public static func needsConfirmation(_ batch: BatchEdits?) -> Bool {
+        guard let batch else { return true }
+        return !batch.edits.isEmpty
     }
 }
 

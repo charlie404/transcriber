@@ -101,6 +101,9 @@ struct LibraryView: View {
                 } label: {
                     Label("Import", systemImage: "plus")
                 }
+                // Sans bibliothèque ouverte, ou pendant son déplacement, l'import n'aurait
+                // nulle part où écrire.
+                .disabled(!model.isLibraryAvailable)
                 .help("Import audio or video files")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -109,6 +112,7 @@ struct LibraryView: View {
                 } label: {
                     Label("Import Folder", systemImage: "folder.badge.plus")
                 }
+                .disabled(!model.isLibraryAvailable)
                 .help("Import a whole folder, including its subfolders")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -117,14 +121,17 @@ struct LibraryView: View {
                 } label: {
                     Label("Import from a URL", systemImage: "link")
                 }
-                .disabled(!model.settings.allowStreamImport)
+                .disabled(!model.settings.allowStreamImport || !model.isLibraryAvailable)
                 .help(
                     model.settings.allowStreamImport
                         ? String(localized: "Get the audio from an online page")
                         : String(localized: "Turn on Allow Import from a URL in Settings ▸ Automation"))
             }
         }
-        .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
+        // Aucun type accepté tant que la bibliothèque n'est pas disponible : la zone ne
+        // s'allume pas, et le Finder montre que le dépôt est refusé.
+        .onDrop(of: model.isLibraryAvailable ? [.fileURL] : [], isTargeted: $isTargeted) {
+            providers in
             handleDrop(providers)
         }
         .sheet(isPresented: Binding(
@@ -218,36 +225,19 @@ struct LibraryView: View {
     private var retranscriptionConfirmation: some View {
         Color.clear
             .confirmationDialog(
-                retranscriptionTitle,
+                retranscription?.title ?? "",
                 isPresented: Binding(
                     get: { retranscription != nil },
                     set: { if !$0 { retranscription = nil } })
             ) {
-                Button(
-                    retranscription?.again ?? true
-                        ? String(localized: "Transcribe Again") : String(localized: "Transcribe"),
-                    role: .destructive
-                ) {
+                Button(retranscription?.confirmLabel ?? "", role: .destructive) {
                     if let request = retranscription { perform(request) }
                     retranscription = nil
                 }
                 Button("Cancel", role: .cancel) { retranscription = nil }
             } message: {
-                Text(LibraryConfirmations.retranscriptionMessage(
-                    impact: retranscription?.impact, count: retranscription?.ids.count ?? 0))
+                Text(retranscription?.message ?? "")
             }
-    }
-
-    private var retranscriptionTitle: Text {
-        guard let request = retranscription else { return Text(verbatim: "") }
-        // Un fichier seul n'est confirmé que s'il porte des corrections, donc une transcription :
-        // « à nouveau » vaut aussi pour un fichier en échec.
-        if request.ids.count == 1 {
-            return Text("Transcribe “\(model.recording(id: request.ids.first)?.title ?? "")” again?")
-        }
-        return request.again
-            ? Text("Transcribe \(request.ids.count) files again?")
-            : Text("Transcribe \(request.ids.count) files?")
     }
 
     private var recordingList: some View {
@@ -388,7 +378,9 @@ struct LibraryView: View {
     }
 
     /// Une transcription sans correction à perdre part tout de suite ; celle qui en
-    /// remplacerait se confirme, chiffres à l'appui (règle `needsConfirmation` du cœur).
+    /// remplacerait se confirme, chiffres à l'appui. La règle est celle du volet de détail
+    /// (`ReprocessRules`), additionnée sur le lot : le registre des corrections décide, pas
+    /// le statut.
     ///
     /// « Transcrire » passe aussi par là : une retranscription qui échoue laisse en place le
     /// document corrigé, avec le statut « échec », et le fichier compte alors parmi les non
@@ -397,20 +389,23 @@ struct LibraryView: View {
         let batch = model.transcriptionBatch(for: ids)
         let targets = again ? batch.alreadyTranscribed : batch.toTranscribe
         guard !targets.isEmpty else { return }
-        let impact = model.retranscriptionImpact(of: targets)
-        let request = RetranscriptionRequest(ids: targets, impact: impact, again: again)
-        if impact.needsConfirmation {
+        let edits = model.editsToConfirm(of: targets)
+        let request = RetranscriptionRequest(ids: targets, edits: edits, again: again)
+        if ReprocessRules.needsConfirmation(edits) {
             retranscription = request
         } else {
             perform(request)
         }
     }
 
+    /// « Transcrire » repasse par le tri du modèle (`enqueue(recordingIds:)`) : un fichier
+    /// terminé entre la question et le clic n'est pas retraité sans confirmation.
+    /// « Transcrire à nouveau » retraite exactement les fichiers confirmés.
     private func perform(_ request: RetranscriptionRequest) {
         if request.again {
-            model.retranscribeFinished(recordingIds: request.ids)
+            model.retranscribe(recordingIds: request.ids)
         } else {
-            model.transcribeUnfinished(recordingIds: request.ids)
+            model.enqueue(recordingIds: request.ids)
         }
     }
 
@@ -466,6 +461,7 @@ struct LibraryView: View {
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard model.isLibraryAvailable else { return false }
         // Les rappels de loadObject arrivent sur des files quelconques : déposer plusieurs
         // fichiers d'un coup les fait se croiser sur le même tableau. L'accumulation doit
         // donc etre sérialisée, sans quoi le dépôt en perd, ou plante.
@@ -494,10 +490,42 @@ struct LibraryView: View {
 struct RetranscriptionRequest {
     let ids: [Int64]
     /// Nil quand la base n'a pas pu répondre.
-    let impact: RetranscriptionImpact?
+    let edits: ReprocessRules.BatchEdits?
     /// Vrai pour « Transcrire à nouveau » des fichiers terminés, faux pour « Transcrire » des
     /// fichiers non terminés.
     let again: Bool
+
+    /// Un fichier seul se confirme avec les mots du volet de détail : même geste, même
+    /// fichier, et les deux confirmations ne citaient pas les mêmes corrections.
+    private var detailWarning: ReprocessWarning {
+        ReprocessWarning(kind: .reprocess, edits: edits?.edits ?? [])
+    }
+
+    /// Les mots du volet supposent une transcription en place. C'est sûr quand la base a cité
+    /// des corrections, ou pour un fichier terminé. Quand la base n'a pas répondu, « Transcrire »
+    /// peut viser un fichier jamais transcrit : l'annoncer « de nouveau » serait faux.
+    private var speaksLikeDetailPane: Bool {
+        guard ids.count == 1 else { return false }
+        if let edits, !edits.edits.isEmpty { return true }
+        return again
+    }
+
+    var title: String {
+        if speaksLikeDetailPane { return detailWarning.title }
+        return again
+            ? String(localized: "Transcribe \(ids.count) files again?")
+            : String(localized: "Transcribe \(ids.count) files?")
+    }
+
+    var confirmLabel: String {
+        if speaksLikeDetailPane { return detailWarning.confirmLabel }
+        return again ? String(localized: "Transcribe Again") : String(localized: "Transcribe")
+    }
+
+    var message: String {
+        if ids.count == 1, let edits, !edits.edits.isEmpty { return detailWarning.message }
+        return LibraryConfirmations.retranscriptionMessage(edits: edits, count: ids.count, again: again)
+    }
 }
 
 /// Gestes qui passent par une confirmation tenue par la bibliothèque.
@@ -706,47 +734,68 @@ enum LibraryConfirmations {
         return parts.joined(separator: " ")
     }
 
-    /// Une phrase par nombre : une chaîne à deux nombres ne se décline pas au pluriel sur le
-    /// bon des deux dans toutes les langues.
-    static func retranscriptionMessage(impact: RetranscriptionImpact?, count: Int) -> String {
-        let kept =
-            count <= 1
-            ? String(localized: "A copy of the current version is kept, so you can restore it.")
-            : String(localized: "A copy of each current version is kept, so you can restore it.")
-        guard let impact else {
-            return String(
-                localized: "The new transcript replaces the current one, including any corrections.")
-                + " " + kept
+    /// Texte d'une demande de lot, ou d'un fichier seul dont la base n'a pas su dire les
+    /// corrections. Une phrase par nombre : une chaîne à deux nombres ne se décline pas au
+    /// pluriel sur le bon des deux dans toutes les langues.
+    ///
+    /// - Parameter again: vrai pour des fichiers terminés, qui ont tous une transcription. Faux
+    ///   pour « Transcrire », où un fichier jamais transcrit n'a rien à perdre : sans réponse de
+    ///   la base, le remplacement ne s'annonce qu'au conditionnel.
+    static func retranscriptionMessage(
+        edits: ReprocessRules.BatchEdits?, count: Int, again: Bool
+    ) -> String {
+        guard let edits, !edits.edits.isEmpty else {
+            let kept =
+                count <= 1
+                ? String(
+                    localized:
+                        "The current version is kept: More ▸ Restore Previous Version brings it back.")
+                : String(localized: "A copy of each current version is kept, so you can restore it.")
+            let replaced =
+                again
+                ? String(
+                    localized: "The new transcript replaces the current one, including any corrections.")
+                : String(
+                    localized:
+                        "Transcriber could not check for corrections. If a transcript already exists, the new one replaces it, corrections included.")
+            return replaced + " " + kept
         }
-        let list = corrections(impact.counts)
-        if count <= 1 {
-            return String(localized: "Your corrections to this transcript will be replaced: \(list).")
-                + " " + kept
-        }
+        // Les noms ne partent pas avec le reste : ils suivent les locuteurs qui parlent aux
+        // mêmes instants. « Elles seront remplacées », dit de toute la liste, noms compris,
+        // annonçait une perte que le volet de détail, pour le même geste, ne prédisait pas.
         return [
-            String(localized: "\(impact.correctedRecordings.count) of these files carry your corrections."),
-            String(localized: "They will be replaced: \(list)."),
-            kept,
-        ].joined(separator: " ")
+            String(
+                localized:
+                    "Corrections in \(edits.correctedRecordings.count) of these files: \(corrections(edits.edits))."
+            ),
+            String(
+                localized:
+                    "Text corrections, merges, splits and reassignments are replaced; names follow the speakers who speak at the same moments."
+            ),
+            String(localized: "A copy of each current version is kept, so you can restore it."),
+        ].joined(separator: "\n\n")
     }
 
-    /// Corrections regroupées comme l'utilisateur les a faites, dans la langue de l'interface.
-    static func corrections(_ counts: [ManualEdit.Kind: Int]) -> String {
-        func sum(_ kinds: [ManualEdit.Kind]) -> Int { kinds.reduce(0) { $0 + (counts[$1] ?? 0) } }
-        var items: [String] = []
-        let text = sum([.text])
-        if text > 0 { items.append(String(localized: "\(text) text corrections")) }
-        let names = sum([.speakerName])
-        if names > 0 { items.append(String(localized: "\(names) speaker names")) }
-        let speakers = sum([.speakerMerge, .speakerSplit, .reassignment])
-        if speakers > 0 { items.append(String(localized: "\(speakers) speaker changes")) }
-        let passages = sum([.segmentSplit, .segmentMerge])
-        if passages > 0 { items.append(String(localized: "\(passages) passages split or merged")) }
-        let people = sum([.personLink])
-        if people > 0 { items.append(String(localized: "\(people) links to people")) }
-        let reviews = sum([.review])
-        if reviews > 0 { items.append(String(localized: "\(reviews) reviewed passages")) }
-        return ListFormatter.localizedString(byJoining: items)
+    /// Corrections dans l'ordre et avec les mots de la confirmation du volet de détail
+    /// (`ReprocessWarning`), dans la langue de l'interface.
+    private static func corrections(_ edits: [(kind: ManualEdit.Kind, count: Int)]) -> String {
+        ListFormatter.localizedString(byJoining: edits.map { phrase(for: $0.kind, count: $0.count) })
+    }
+
+    /// Mêmes clés que `ReprocessWarning`, qui garde sa version privée : une correction se
+    /// nomme pareil dans les deux confirmations.
+    private static func phrase(for kind: ManualEdit.Kind, count: Int) -> String {
+        switch kind {
+        case .text: return String(localized: "\(count) text corrections")
+        case .speakerName: return String(localized: "\(count) speaker names")
+        case .personLink: return String(localized: "\(count) speakers linked to a person")
+        case .speakerMerge: return String(localized: "\(count) speaker merges")
+        case .speakerSplit: return String(localized: "\(count) speaker splits")
+        case .reassignment: return String(localized: "\(count) reassigned segments")
+        case .segmentSplit: return String(localized: "\(count) split segments")
+        case .segmentMerge: return String(localized: "\(count) merged segments")
+        case .review: return String(localized: "\(count) passages marked as reviewed")
+        }
     }
 }
 
@@ -969,7 +1018,7 @@ struct EmptyLibraryView: View {
             // La promesse suit le moteur d'analyse réel : avec un service externe activé, la
             // transcription reste sur le Mac, mais pas tout.
             Text(
-                OfflineBadge.privacy(of: model).leavesTheMac
+                model.analysisRoute.privacy.leavesTheMac
                     ? String(localized: "Transcription runs on your Mac: no account, no time limit.")
                     : String(
                         localized:
@@ -978,6 +1027,7 @@ struct EmptyLibraryView: View {
             .foregroundStyle(.secondary)
             Button("Choose Files…") { model.importTarget = .files }
                 .controlSize(.large)
+                .disabled(!model.isLibraryAvailable)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isTargeted ? Color.accentColor.opacity(0.08) : Color.clear)

@@ -410,7 +410,11 @@ struct RecorderView: View {
 
     private func start() async {
         // Le moteur du traitement sert aussi au direct : en construire un par séance
-        // rechargeait les modèles à chaque enregistrement.
+        // rechargeait les modèles à chaque enregistrement, et les gardait en double à côté
+        // de ceux de la file. Il est lu ici, une fois, et la capture le garde jusqu'à son
+        // arrêt : un changement de modèle pendant la capture remplace `model.pipeline` pour
+        // les fichiers suivants, sans changer de moteur au milieu du texte en direct. Un
+        // moteur à part n'est construit que sans bibliothèque ouverte, donc sans pipeline.
         let engine: (any TranscriptionEngine)? =
             recorder.liveTranscriptionEnabled
             ? (model.pipeline?.transcriptionEngine
@@ -420,7 +424,8 @@ struct RecorderView: View {
             : nil
         await recorder.start(
             workspace: model.workspace, engine: engine,
-            language: model.settings.resolvedLanguage)
+            language: model.settings.resolvedLanguage,
+            workspaceMoveInProgress: model.isMovingWorkspace)
     }
 }
 

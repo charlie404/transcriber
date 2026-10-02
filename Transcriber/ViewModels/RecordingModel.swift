@@ -158,10 +158,22 @@ final class RecordingModel {
 
     /// Démarre une capture. Un échec précédent ne bloque rien : l'écran restait sinon inerte
     /// jusqu'à la relance de l'application, bouton actif et ancien message affiché.
-    func start(workspace: Workspace, engine: (any TranscriptionEngine)?, language: String?) async {
+    ///
+    /// - Parameter workspaceMoveInProgress: vrai pendant un déplacement de l'espace de
+    ///   travail. La capture est alors refusée, en plus du voile qui couvre l'écran : le
+    ///   fichier s'écrirait dans l'ancien dossier, qui part à la Corbeille à la fin de la
+    ///   copie, sans y avoir été recopié.
+    func start(
+        workspace: Workspace, engine: (any TranscriptionEngine)?, language: String?,
+        workspaceMoveInProgress: Bool
+    ) async {
         switch state {
         case .idle, .failed: break
         case .preparing, .recording: return
+        }
+        guard !workspaceMoveInProgress else {
+            state = .failed(AppModel.workspaceMoveInProgressMessage)
+            return
         }
         state = .preparing
         liveText = ""
@@ -324,22 +336,5 @@ final class RecordingModel {
         liveFeedTask?.cancel()
         liveFeedTask = nil
         isLiveTranscribing = false
-    }
-}
-
-// MARK: - Nommage des enregistrements
-
-/// Nom par défaut d'un enregistrement lancé depuis la barre des menus.
-///
-/// La règle vit dans le cœur (`RecordingFileNaming`), partagée avec la ligne de commande :
-/// horodatage à la seconde, POSIX et grégorien, nom assaini. Ce relais ne sert plus qu'à
-/// `AppModel.startMenuBarRecording`, qui devrait appeler `RecordingFileNaming.newRecordingURL`
-/// directement pour profiter aussi du suffixe en cas de collision.
-enum RecordingNaming {
-
-    static func defaultFileName(at date: Date = Date()) -> String {
-        let stamp = RecordingFileNaming.timestamp(at: date)
-        let cleaned = RecordingFileNaming.fileNameSafe(String(localized: "Recording \(stamp)"))
-        return cleaned.isEmpty ? stamp : cleaned
     }
 }
