@@ -224,6 +224,12 @@ public struct Speaker: Codable, Identifiable, Hashable, Sendable, FetchableRecor
         set { embedding = newValue.map { VectorCodec.encode($0) } }
     }
 
+    /// Vrai si ce locuteur porte une empreinte exploitable par la bibliothèque de voix.
+    ///
+    /// Un locuteur créé par une scission n'en a pas, et l'enrôler ne ferait reconnaître
+    /// personne : l'interface doit le savoir avant de promettre une reconnaissance.
+    public var hasVoicePrint: Bool { !(embeddingVector ?? []).isEmpty }
+
     /// Nom à afficher : celui choisi par l'utilisateur, sinon une étiquette par défaut
     /// rendue dans la langue courante.
     public var resolvedName: String {
@@ -265,6 +271,11 @@ public struct Segment: Codable, Identifiable, Hashable, Sendable, FetchableRecor
     /// Vrai quand de la parole a été détectée sans qu'aucun mot n'ait pu être reconnu (ASR-12).
     public var isInaudible: Bool
     public var orderIndex: Int
+    /// Vrai quand l'utilisateur a relu ce passage : il l'a corrigé, ou l'a marqué comme relu.
+    ///
+    /// Sans cet état, la file de relecture ne se vidait jamais : aucune correction ne touchait
+    /// les indicateurs qui y font entrer un passage, et rien ne disait ce qu'il restait à voir.
+    public var isReviewed: Bool
 
     public init(
         id: Int64? = nil,
@@ -277,7 +288,8 @@ public struct Segment: Codable, Identifiable, Hashable, Sendable, FetchableRecor
         speakerQuality: Double = 1.0,
         hasOverlap: Bool = false,
         isInaudible: Bool = false,
-        orderIndex: Int = 0
+        orderIndex: Int = 0,
+        isReviewed: Bool = false
     ) {
         self.id = id
         self.recordingId = recordingId
@@ -290,6 +302,7 @@ public struct Segment: Codable, Identifiable, Hashable, Sendable, FetchableRecor
         self.hasOverlap = hasOverlap
         self.isInaudible = isInaudible
         self.orderIndex = orderIndex
+        self.isReviewed = isReviewed
     }
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
@@ -530,6 +543,46 @@ public struct RecordingSummary: Codable, Hashable, Sendable, FetchableRecord, Pe
         self.text = text
         self.isEdited = isEdited
         self.updatedAt = updatedAt
+    }
+}
+
+/// Trace d'une correction manuelle de la transcription.
+///
+/// Un retraitement remplace segments, mots et locuteurs : ce registre dit, avant de le
+/// lancer, ce qu'il emporterait. Une ligne par geste de l'utilisateur, insérée par l'opération
+/// elle-même et retirée par son annulation, si bien qu'une correction défaite ne compte plus.
+public struct ManualEdit: Codable, Identifiable, Hashable, Sendable, FetchableRecord,
+    MutablePersistableRecord
+{
+    public static let databaseTableName = "manualEdit"
+
+    /// Nature de la correction. Les valeurs sont écrites en base : elles ne suivent aucune langue.
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+        case text
+        case speakerName
+        case speakerMerge
+        case speakerSplit
+        case reassignment
+        case segmentSplit
+        case segmentMerge
+        case personLink
+        case review
+    }
+
+    public var id: Int64?
+    public var recordingId: Int64
+    public var kind: Kind
+    public var createdAt: Date
+
+    public init(id: Int64? = nil, recordingId: Int64, kind: Kind, createdAt: Date = Date()) {
+        self.id = id
+        self.recordingId = recordingId
+        self.kind = kind
+        self.createdAt = createdAt
+    }
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
     }
 }
 

@@ -57,8 +57,19 @@ public struct VoiceLibrary: Sendable {
         }
     }
 
+    /// Écrit une fiche. Le nom passe par `SpeakerOperations.renamePerson`, qui le reporte dans
+    /// les transcriptions où la personne a été reconnue.
     public func updatePerson(_ person: Person) throws {
-        try store.database.write { db in try person.update(db) }
+        guard let id = person.id else {
+            try store.database.write { db in try person.update(db) }
+            return
+        }
+        try SpeakerOperations(store: store).renamePerson(personId: id, to: person.name)
+        try store.database.write { db in
+            guard var stored = try Person.fetchOne(db, key: id) else { return }
+            stored.notes = person.notes
+            try stored.update(db)
+        }
     }
 
     /// VOX-05 · Fusion de deux fiches.
@@ -92,52 +103,25 @@ public struct VoiceLibrary: Sendable {
 
     // MARK: - Enrôlement
 
-    /// VOX-04 · Déclare qu'un locuteur détecté est une personne donnée, et mémorise sa voix.
+    /// VOX-04 · Déclare qu'un locuteur détecté est une personne donnée, et mémorise sa voix
+    /// quand il en porte une (`Speaker.hasVoicePrint`).
+    ///
+    /// Version sans jeton d'annulation ; `SpeakerOperations.linkToPerson` fait la même chose
+    /// et rend le jeton qui la défait.
     public func enroll(speakerId: Int64, personId: Int64) throws {
-        try store.database.write { db in
-            guard var speaker = try Speaker.fetchOne(db, key: speakerId),
-                let person = try Person.fetchOne(db, key: personId)
-            else {
-                throw TranscriberError.notFound(
-                    NSLocalizedString(
-                        "error.subject.speakerOrPerson", bundle: .module,
-                        value: "speaker or person", comment: ""))
-            }
-
-            speaker.personId = personId
-            speaker.displayName = person.name
-            speaker.isNamed = true
-            try speaker.update(db)
-
-            if let vector = speaker.embedding, !vector.isEmpty {
-                var embedding = VoiceEmbedding(
-                    personId: personId, vector: vector,
-                    sourceRecordingId: speaker.recordingId, duration: Double(speaker.speakingTime))
-                try embedding.insert(db)
-            }
-        }
+        try SpeakerOperations(store: store).linkToPerson(speakerId: speakerId, personId: personId)
     }
 
     /// Détache un locuteur de la personne à laquelle il avait été rattaché.
     public func detach(speakerId: Int64) throws {
-        try store.database.write { db in
-            guard var speaker = try Speaker.fetchOne(db, key: speakerId) else { return }
-            speaker.personId = nil
-            speaker.isNamed = false
-            speaker.displayName = SpeakerNaming.defaultName(forColorIndex: speaker.colorIndex)
-            try speaker.update(db)
-        }
+        try SpeakerOperations(store: store).detachFromPerson(speakerId: speakerId)
     }
 
     /// Crée la personne si besoin, puis enrôle le locuteur.
     @discardableResult
     public func enroll(speakerId: Int64, personName: String) throws -> Person {
-        let existing = try store.database.read { db in
-            try Person.filter(Column("name") == personName).fetchOne(db)
-        }
-        let person = try existing ?? createPerson(name: personName)
-        if let personId = person.id { try enroll(speakerId: speakerId, personId: personId) }
-        return person
+        try SpeakerOperations(store: store).linkToPerson(speakerId: speakerId, personName: personName)
+            .person
     }
 
     // MARK: - Appariement
@@ -327,5 +311,159 @@ public struct VoiceLibrary: Sendable {
                     start: row["start"], snippet: row["snippet"])
             }
         }
+    }
+}
+
+// MARK: - Rattachements annulables
+
+extension SpeakerOperations {
+
+    /// VOX-04 · Déclare qu'un locuteur est une personne, la crée si besoin, et mémorise sa voix
+    /// quand il en porte une.
+    ///
+    /// Un locuteur sans empreinte (né d'une scission, ou dont l'empreinte mêlait deux voix) se
+    /// rattache comme un autre : sans le lien, il manquait aux apparitions de la personne, au
+    /// filtre de recherche par personne et à l'export de ses passages. Aucune voix n'est alors
+    /// déposée dans la fiche : l'interface, qui le sait d'avance par `Speaker.hasVoicePrint`,
+    /// ne doit pas promettre de reconnaissance dans les fichiers suivants.
+    @discardableResult
+    public func linkToPerson(speakerId: Int64, personName: String) throws
+        -> (person: Person, undo: UndoToken)
+    {
+        let name = personName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw blankName() }
+        return try store.database.write { db in
+            let speaker = try existingSpeaker(db, id: speakerId)
+            var person = try Person.filter(Column("name") == name).fetchOne(db)
+            let token = try Self.capture(db, keys: try Self.linkKeys(db, speaker: speaker)) { keys in
+                if person == nil {
+                    var created = Person(name: name)
+                    try created.insert(db)
+                    if let id = created.id { keys.persons.insert(id) }
+                    person = created
+                }
+                guard let target = person else { return }
+                try Self.link(db, speaker: speaker, to: target, keys: &keys)
+            }
+            guard let linked = person else { throw personNotFound(0) }
+            return (linked, token)
+        }
+    }
+
+    /// Rattache un locuteur à une fiche existante.
+    @discardableResult
+    public func linkToPerson(speakerId: Int64, personId: Int64) throws -> UndoToken {
+        try store.database.write { db in
+            let speaker = try existingSpeaker(db, id: speakerId)
+            guard let person = try Person.fetchOne(db, key: personId) else {
+                throw personNotFound(personId)
+            }
+            return try Self.capture(db, keys: try Self.linkKeys(db, speaker: speaker)) { keys in
+                try Self.link(db, speaker: speaker, to: person, keys: &keys)
+            }
+        }
+    }
+
+    /// Détache un locuteur de sa fiche et retire de la fiche l'empreinte qu'il y avait déposée.
+    ///
+    /// Laisser l'empreinte, c'était garder dans la fiche la voix de quelqu'un d'autre : elle
+    /// continuait de faire reconnaître cette personne à tort dans les fichiers suivants.
+    @discardableResult
+    public func detachFromPerson(speakerId: Int64) throws -> UndoToken {
+        try store.database.write { db in
+            guard var speaker = try Speaker.fetchOne(db, key: speakerId) else {
+                throw speakerNotFound(speakerId)
+            }
+            guard speaker.personId != nil else { return UndoToken.empty }
+            return try Self.capture(db, keys: try Self.linkKeys(db, speaker: speaker)) { keys in
+                try VoiceEmbedding.deleteAll(db, keys: keys.voiceEmbeddings)
+                speaker.personId = nil
+                speaker.isNamed = false
+                speaker.displayName = SpeakerNaming.defaultName(forColorIndex: speaker.colorIndex)
+                try speaker.update(db)
+                try Self.recordEdit(db, recordingId: speaker.recordingId, kind: .personLink, into: &keys)
+            }
+        }
+    }
+
+    /// Renomme une fiche, et les locuteurs qui portent encore son ancien nom.
+    ///
+    /// Un nom mal tapé à l'enrôlement ne se corrigeait qu'en supprimant la fiche avec ses
+    /// empreintes. Un locuteur renommé à part (« Marie, en visio ») garde son nom.
+    @discardableResult
+    public func renamePerson(personId: Int64, to name: String) throws -> UndoToken {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw blankName() }
+        return try store.database.write { db in
+            guard var person = try Person.fetchOne(db, key: personId) else {
+                throw personNotFound(personId)
+            }
+            guard person.name != trimmed else { return UndoToken.empty }
+            let previous = person.name
+            let linked = try Speaker
+                .filter(Column("personId") == personId && Column("displayName") == previous)
+                .fetchAll(db)
+            let keys = RowKeys(persons: [personId], speakers: Set(linked.compactMap(\.id)))
+            return try Self.capture(db, keys: keys) { _ in
+                person.name = trimmed
+                try person.update(db)
+                try db.execute(
+                    sql: "UPDATE speaker SET displayName = ? WHERE personId = ? AND displayName = ?",
+                    arguments: [trimmed, personId, previous])
+            }
+        }
+    }
+
+    // MARK: Utilitaires
+
+    private func existingSpeaker(_ db: Database, id: Int64) throws -> Speaker {
+        guard let speaker = try Speaker.fetchOne(db, key: id) else { throw speakerNotFound(id) }
+        return speaker
+    }
+
+    /// Lignes qu'un rattachement touche : le locuteur, et l'empreinte qu'il a déposée dans
+    /// sa fiche actuelle, qui part s'il change de fiche.
+    private static func linkKeys(_ db: Database, speaker: Speaker) throws -> RowKeys {
+        var keys = RowKeys(speakers: speaker.id.map { [$0] } ?? [])
+        if let personId = speaker.personId {
+            keys.voiceEmbeddings = try contributedEmbeddings(db, speaker: speaker, personId: personId)
+        }
+        return keys
+    }
+
+    /// Empreintes qu'un locuteur a déposées dans une fiche : même fichier, même vecteur.
+    static func contributedEmbeddings(_ db: Database, speaker: Speaker, personId: Int64)
+        throws -> Set<Int64>
+    {
+        guard let vector = speaker.embedding, !vector.isEmpty else { return [] }
+        let rows = try VoiceEmbedding
+            .filter(Column("personId") == personId && Column("sourceRecordingId") == speaker.recordingId)
+            .fetchAll(db)
+        return Set(rows.filter { $0.vector == vector }.compactMap(\.id))
+    }
+
+    private static func link(
+        _ db: Database, speaker: Speaker, to person: Person, keys: inout RowKeys
+    ) throws {
+        guard let personId = person.id else { return }
+        var speaker = speaker
+        // Changer de fiche retire de l'ancienne la voix qu'on vient de lui ôter ; rester sur
+        // la même ne dépose pas une seconde fois la même empreinte.
+        let alreadyStored = speaker.personId == personId && !keys.voiceEmbeddings.isEmpty
+        if speaker.personId != personId, !keys.voiceEmbeddings.isEmpty {
+            try VoiceEmbedding.deleteAll(db, keys: keys.voiceEmbeddings)
+        }
+        speaker.personId = personId
+        speaker.displayName = person.name
+        speaker.isNamed = true
+        try speaker.update(db)
+        if !alreadyStored, speaker.hasVoicePrint, let vector = speaker.embedding {
+            var embedding = VoiceEmbedding(
+                personId: personId, vector: vector, sourceRecordingId: speaker.recordingId,
+                duration: speaker.speakingTime)
+            try embedding.insert(db)
+            if let id = embedding.id { keys.voiceEmbeddings.insert(id) }
+        }
+        try recordEdit(db, recordingId: speaker.recordingId, kind: .personLink, into: &keys)
     }
 }

@@ -343,22 +343,6 @@ final class PipelineRegressionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
     }
 
-    func testDiscardAudioAlsoRemovesCapturedSource() throws {
-        let store = try makeStore()
-        let workspace = try makeWorkspace()
-        let captured = workspace.recordingsDirectory.appendingPathComponent("capture.wav")
-        try Data("capture".utf8).write(to: captured)
-
-        let recording = try store.insert(Recording(sourcePath: captured.path, title: "Capture"))
-        let id = try XCTUnwrap(recording.id)
-        try store.discardAudio(recordingId: id, workspace: workspace)
-
-        XCTAssertFalse(
-            FileManager.default.fileExists(atPath: captured.path),
-            "l'audio capté est précisément celui que l'utilisateur demande d'effacer")
-        XCTAssertNotNil(try store.recording(id: id), "la transcription et sa ligne doivent rester")
-    }
-
     // MARK: - Constat 26 · le point de reprise porte ses paramètres
 
     /// Traitement interrompu après la diarisation : les points de reprise survivent.

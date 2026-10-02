@@ -30,6 +30,11 @@ public struct Workspace: Sendable, Hashable {
     public var toolsDirectory: URL { root.appendingPathComponent("Tools", isDirectory: true) }
 
     public func prepare() throws {
+        // Un espace rangé sur un disque débranché : créer ses dossiers échouait sur un refus
+        // d'autorisation qui accusait les droits de « Volumes », ou, si l'écriture passait,
+        // fabriquait une bibliothèque vide sur le disque de démarrage. Le disque absent est
+        // nommé avant toute création.
+        if let problem = DatabaseOpeningError.locationProblem(for: databaseURL) { throw problem }
         for dir in [
             root, mediaDirectory, modelsDirectory, exportsDirectory, recordingsDirectory,
             toolsDirectory,

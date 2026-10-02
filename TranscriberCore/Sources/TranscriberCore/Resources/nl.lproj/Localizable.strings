@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "De gepubliceerde controlesom voor deze yt-dlp-versie kon niet worden gelezen.";
 "ytdlp.unknownLatestRelease" = "Kon niet bepalen welke yt-dlp-versie de nieuwste is.";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "De schijf “%@” waarop je bibliotheek staat, is niet aangesloten.";
+"database.error.permissionDenied" = "Transcriber heeft geen toestemming om de bibliotheek op deze locatie te lezen of te schrijven.";
+"database.error.diskFull" = "De schijf waarop je bibliotheek staat, is vol.";
+"database.error.corrupted" = "Het bibliotheekbestand is beschadigd en kan niet worden gelezen.";
+"database.error.migrationFailed" = "De bibliotheek kon niet worden bijgewerkt voor deze versie van Transcriber: %@";
+"database.error.unknown" = "De bibliotheek kon niet worden geopend: %@";
+"database.recovery.volumeUnavailable" = "Sluit de schijf aan en probeer het opnieuw. Je kunt ook een andere locatie kiezen of teruggaan naar de standaardlocatie.";
+"database.recovery.permissionDenied" = "Kies een andere locatie of ga terug naar de standaardlocatie.";
+"database.recovery.diskFull" = "Maak ruimte vrij op deze schijf en probeer het opnieuw.";
+"database.recovery.damaged" = "Toon de bibliotheek in de Finder om een kopie te bewaren en kies daarna een andere locatie of ga terug naar de standaardlocatie.";
+"database.recovery.unknown" = "Probeer het opnieuw of kies een andere locatie.";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Hoofdstuk %d";
 "library.folderCycle" = "Een map kan zijn eigen bovenliggende map niet bevatten";
+"library.chaptersTooShort" = "de opname is te kort om in hoofdstukken te verdelen (minstens 3 minuten)";
+"library.chaptersTooFewPassages" = "het transcript heeft te weinig passages om in hoofdstukken te verdelen";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "eerdere versie van het transcript";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentatie, stemafdrukken en VBx-clustering. De standaard diarisatie-engine.";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "Geen scherm beschikbaar voor het vastleggen van audio";
 "recording.systemAudioDenied" = "Opname van systeemaudio geweigerd. Sta schermopname toe via Systeeminstellingen ▸ Privacy en beveiliging.";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "annotatie %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "ongeldige expressie: %@";
 "review.reason.inaudible" = "Onverstaanbare passage";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segmenten";
 "error.subject.speaker" = "spreker %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "spreker of persoon";
+"error.subject.person" = "persoon %lld";
+"error.blankName" = "de naam is leeg";
+"error.undoStale" = "het transcript is sinds deze correctie gewijzigd, waardoor die niet meer ongedaan kan worden gemaakt";
+"error.speakersFromSeveralRecordings" = "de sprekers horen bij verschillende opnamen";
+"error.speakerFromAnotherRecording" = "de spreker hoort bij een andere opname";
+"error.segmentsFromSeveralRecordings" = "de segmenten horen bij verschillende opnamen";
+"error.segmentsNotContiguous" = "de segmenten volgen niet direct op elkaar";
+"error.segmentsHaveSeveralSpeakers" = "de segmenten horen bij verschillende sprekers; wijs ze eerst opnieuw toe";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Kan audio niet lezen: %@";

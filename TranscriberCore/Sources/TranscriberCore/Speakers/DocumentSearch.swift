@@ -59,17 +59,33 @@ public struct DocumentSearch: Sendable {
         return matches
     }
 
-    /// Remplace toutes les occurrences et renvoie de quoi annuler l'opération.
+    /// Résultat d'un remplacement global.
+    public struct Replacement: Sendable {
+        /// Nombre d'occurrences remplacées.
+        public let count: Int
+        /// Textes d'origine, par segment.
+        public let undo: [Int64: String]
+        /// Jeton qui défait le remplacement entier d'un seul coup, mots et horodatages
+        /// compris : c'est lui qu'il faut inscrire dans le gestionnaire d'annulation.
+        public let token: SpeakerOperations.UndoToken
+    }
+
+    /// Remplace toutes les occurrences en une seule écriture, annulable d'un seul coup.
+    ///
+    /// Le remplacement passait segment par segment sans rien inscrire dans l'historique : une
+    /// fois la feuille fermée, rien ne le défaisait, et l'annulation qu'elle proposait
+    /// réécrivait le texte en recalculant les horodatages des mots touchés au lieu de les
+    /// rendre.
     @discardableResult
     public func replaceAll(
         _ pattern: String, with replacement: String, in document: TranscriptDocument,
         options: Options = Options()
-    ) throws -> (count: Int, undo: [Int64: String]) {
+    ) throws -> Replacement {
         let regex = try Self.makeRegex(pattern, options: options)
         var previousTexts: [Int64: String] = [:]
+        var updatedTexts: [Int64: String] = [:]
         var replaced = 0
 
-        let operations = SpeakerOperations(store: store)
         for segment in document.segments {
             guard let segmentId = segment.id else { continue }
             let text = segment.text
@@ -80,21 +96,25 @@ public struct DocumentSearch: Sendable {
             let template = options.useRegularExpression
                 ? replacement
                 : NSRegularExpression.escapedTemplate(for: replacement)
-            let updated = regex.stringByReplacingMatches(
-                in: text, options: [], range: range, withTemplate: template)
             previousTexts[segmentId] = text
+            updatedTexts[segmentId] = regex.stringByReplacingMatches(
+                in: text, options: [], range: range, withTemplate: template)
             replaced += count
-            _ = try operations.updateText(segmentId: segmentId, text: updated)
         }
-        return (replaced, previousTexts)
+        let token = try SpeakerOperations(store: store).updateTexts(updatedTexts)
+        return Replacement(count: replaced, undo: previousTexts, token: token)
     }
 
-    /// Restaure les textes d'origine après un remplacement global.
+    /// Défait un remplacement global à l'identique, mots et horodatages compris.
+    public func undoReplacement(_ replacement: Replacement) throws {
+        try SpeakerOperations(store: store).revert(replacement.token)
+    }
+
+    /// Restaure les textes d'origine après un remplacement global, en recalant les mots.
+    ///
+    /// Préférer `undoReplacement(_: Replacement)`, qui rend aussi les horodatages d'origine.
     public func undoReplacement(_ undo: [Int64: String]) throws {
-        let operations = SpeakerOperations(store: store)
-        for (segmentId, text) in undo {
-            _ = try operations.updateText(segmentId: segmentId, text: text)
-        }
+        try SpeakerOperations(store: store).updateTexts(undo)
     }
 
     // MARK: - Utilitaires
@@ -184,29 +204,33 @@ public struct ReviewQueue: Sendable {
         self.speakerQualityThreshold = speakerQualityThreshold
     }
 
-    /// Les passages douteux, du plus au moins urgent.
+    /// Les passages douteux qui restent à relire, dans l'ordre du document.
+    ///
+    /// Un passage relu (corrigé, ou marqué comme relu) n'y figure plus : la liste se vide à
+    /// mesure qu'on avance, et dit ce qu'il reste à voir.
     public var items: [Item] {
         var result: [Item] = []
-        for segment in document.segments {
-            guard let id = segment.id else { continue }
-            let reason: Item.Reason?
-            if segment.isInaudible {
-                reason = .inaudible
-            } else if segment.hasOverlap {
-                reason = .overlap
-            } else if segment.speakerQuality < speakerQualityThreshold {
-                reason = .uncertainSpeaker
-            } else if segment.averageConfidence < confidenceThreshold {
-                reason = .lowConfidence
-            } else {
-                reason = nil
-            }
-            guard let reason else { continue }
+        for segment in document.segments where !segment.isReviewed {
+            guard let id = segment.id, let reason = reason(for: segment) else { continue }
             result.append(
                 Item(
                     segmentId: id, start: segment.start, end: segment.end, text: segment.text,
                     reason: reason))
         }
         return result
+    }
+
+    /// Passages signalés que l'utilisateur a déjà relus.
+    public var reviewedCount: Int {
+        document.segments.filter { $0.isReviewed && reason(for: $0) != nil }.count
+    }
+
+    /// Motif pour lequel un passage mérite une relecture, le plus urgent d'abord.
+    public func reason(for segment: Segment) -> Item.Reason? {
+        if segment.isInaudible { return .inaudible }
+        if segment.hasOverlap { return .overlap }
+        if segment.speakerQuality < speakerQualityThreshold { return .uncertainSpeaker }
+        if segment.averageConfidence < confidenceThreshold { return .lowConfidence }
+        return nil
     }
 }

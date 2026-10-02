@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "The published checksum for this yt-dlp release could not be read.";
 "ytdlp.unknownLatestRelease" = "Could not tell which yt-dlp release is the most recent one.";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "The disk “%@” that holds your library is not connected.";
+"database.error.permissionDenied" = "Transcriber is not allowed to read or write the library at this location.";
+"database.error.diskFull" = "The disk that holds your library is full.";
+"database.error.corrupted" = "The library file is damaged and cannot be read.";
+"database.error.migrationFailed" = "The library could not be updated for this version of Transcriber: %@";
+"database.error.unknown" = "The library could not be opened: %@";
+"database.recovery.volumeUnavailable" = "Connect the disk, then try again. You can also choose another location or go back to the default one.";
+"database.recovery.permissionDenied" = "Choose another location, or go back to the default one.";
+"database.recovery.diskFull" = "Free some space on this disk, then try again.";
+"database.recovery.damaged" = "Show the library in the Finder to keep a copy, then choose another location or go back to the default one.";
+"database.recovery.unknown" = "Try again, or choose another location.";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Chapter %d";
 "library.folderCycle" = "A folder cannot contain its own parent";
+"library.chaptersTooShort" = "the recording is too short to be split into chapters (at least 3 minutes)";
+"library.chaptersTooFewPassages" = "the transcript has too few passages to be split into chapters";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "previous version of the transcript";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentation, voice embeddings and VBx clustering. The default diarization engine.";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "No display available for audio capture";
 "recording.systemAudioDenied" = "System audio capture denied. Allow screen recording in System Settings ▸ Privacy & Security.";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "annotation %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "invalid expression: %@";
 "review.reason.inaudible" = "Inaudible Passage";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segments";
 "error.subject.speaker" = "speaker %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "speaker or person";
+"error.subject.person" = "person %lld";
+"error.blankName" = "the name is empty";
+"error.undoStale" = "the transcript has changed since this correction, which can no longer be undone";
+"error.speakersFromSeveralRecordings" = "the speakers belong to different recordings";
+"error.speakerFromAnotherRecording" = "the speaker belongs to another recording";
+"error.segmentsFromSeveralRecordings" = "the segments belong to different recordings";
+"error.segmentsNotContiguous" = "the segments are not consecutive";
+"error.segmentsHaveSeveralSpeakers" = "the segments belong to different speakers; reassign them first";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Cannot read audio: %@";

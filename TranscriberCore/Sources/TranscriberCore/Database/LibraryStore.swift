@@ -94,9 +94,24 @@ public struct SpeakerStatistics: Sendable, Hashable, Identifiable {
 public final class LibraryStore: Sendable {
 
     public let database: AppDatabase
+    /// Espace de travail de la base, où vivent les instantanés de transcription. Nil pour
+    /// une base en mémoire à laquelle aucun espace n'a été donné : rien n'est alors écrit sur
+    /// le disque.
+    public let workspace: Workspace?
 
-    public init(database: AppDatabase) {
+    /// - Parameter workspace: espace de travail des fichiers annexes. Par défaut, celui dont
+    ///   la base est le fichier `library.sqlite`, ce qui est le cas de l'application comme de
+    ///   la ligne de commande.
+    public init(database: AppDatabase, workspace: Workspace? = nil) {
         self.database = database
+        self.workspace = workspace ?? database.fileURL.flatMap(Self.workspace(holding:))
+    }
+
+    /// Espace de travail dont `url` est la base, s'il en est un.
+    private static func workspace(holding url: URL) -> Workspace? {
+        let candidate = Workspace(root: url.deletingLastPathComponent())
+        return candidate.databaseURL.standardizedFileURL == url.standardizedFileURL
+            ? candidate : nil
     }
 
     // MARK: - Enregistrements
@@ -174,19 +189,60 @@ public final class LibraryStore: Sendable {
     }
 
     public func deleteRecording(id: Int64, workspace: Workspace) throws {
-        let recording = try recording(id: id)
-        try database.write { db in _ = try Recording.deleteOne(db, key: id) }
-        // Suppression définitive et vérifiable des dérivés (PRI-05).
-        let directory = workspace.directory(forRecording: id)
-        if FileManager.default.fileExists(atPath: directory.path) {
-            try FileManager.default.removeItem(at: directory)
+        try deleteRecordings(ids: [id], workspace: workspace)
+    }
+
+    /// Supprime des enregistrements, leurs dérivés, et ce que l'index gardait de leur texte.
+    ///
+    /// Une suppression laissait des mots de la transcription lisibles dans `library.sqlite` :
+    /// SQLite libère la page sans l'effacer, et FTS5 n'inscrit qu'une marque de suppression
+    /// dans son index, sans retirer les termes. L'effacement sûr des pages, la réorganisation
+    /// des deux index et la troncature du journal les font disparaître du fichier.
+    public func deleteRecordings(ids: [Int64], workspace: Workspace) throws {
+        guard !ids.isEmpty else { return }
+        let recordings = try database.read { db in try Recording.fetchAll(db, keys: ids) }
+        try database.write { db in _ = try Recording.deleteAll(db, keys: ids) }
+        // Une fois les lignes supprimées, plus rien ne désigne ces fichiers : ils partent avant
+        // la réorganisation des index, qui peut échouer, et l'échec sur un enregistrement
+        // n'interrompt pas le nettoyage des suivants.
+        var failure: (any Error)?
+        for recording in recordings {
+            guard let id = recording.id else { continue }
+            do {
+                // Suppression définitive et vérifiable des dérivés (PRI-05).
+                let directory = workspace.directory(forRecording: id)
+                if FileManager.default.fileExists(atPath: directory.path) {
+                    try FileManager.default.removeItem(at: directory)
+                }
+                // Un fichier capté ou téléchargé par l'application vit dans l'espace de travail
+                // et n'a plus aucune référence une fois la ligne supprimée : le laisser
+                // contredirait la suppression définitive, et rien ne pourrait plus l'atteindre.
+                try removeCapturedSource(recording.sourcePath, in: workspace)
+            } catch {
+                failure = failure ?? error
+            }
         }
-        // Un fichier capté ou téléchargé par l'application vit dans l'espace de travail et
-        // n'a plus aucune référence une fois la ligne supprimée : le laisser contredirait la
-        // suppression définitive, et rien ne pourrait plus l'atteindre.
-        if let path = recording?.sourcePath {
-            try removeCapturedSource(path, in: workspace)
+        eraseDeletedText()
+        if let failure { throw failure }
+    }
+
+    /// Retire des index plein texte les termes des lignes supprimées, puis vide le journal.
+    ///
+    /// Rien ici ne fait échouer la suppression, déjà faite. La réorganisation réécrit l'index
+    /// entier et peut manquer de place sur un disque presque plein ; la suivante reprendra tout,
+    /// puisqu'elle porte elle aussi sur l'index entier. Chaque index a sa transaction : le petit
+    /// index des titres et des notes n'a pas à échouer avec celui des segments.
+    private func eraseDeletedText() {
+        for table in ["segment_ft", "recording_ft"] {
+            _ = try? database.write { db in
+                try db.execute(sql: "INSERT INTO \(table)(\(table)) VALUES('optimize')")
+            }
         }
+        // Les anciennes versions des pages restent dans le journal tant qu'il n'est pas
+        // tronqué. Un lecteur en cours peut l'empêcher : l'effacement se refera à la
+        // suppression suivante.
+        guard database.fileURL != nil else { return }
+        _ = try? database.writer.writeWithoutTransaction { db in try db.checkpoint(.truncate) }
     }
 
     /// Supprime la source d'un enregistrement, mais seulement si l'application l'a produite
@@ -196,81 +252,98 @@ public final class LibraryStore: Sendable {
     /// - Parameter excluding: enregistrement à ignorer dans le décompte des références. Le
     ///   même fichier peut porter deux lignes quand la détection de doublon est désactivée,
     ///   et le supprimer casserait l'autre enregistrement.
+    /// - Returns: le nombre d'octets libérés.
+    @discardableResult
     private func removeCapturedSource(
         _ path: String, in workspace: Workspace, excluding recordingId: Int64? = nil
-    ) throws {
-        // Le séparateur final évite qu'un dossier voisin (« Recordings-old ») passe pour interne.
-        let root = workspace.recordingsDirectory.standardizedFileURL.path + "/"
+    ) throws -> Int64 {
+        guard workspace.ownsCapture(at: path) else { return 0 }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        guard url.path.hasPrefix(root) else { return }
         let stillReferenced = try database.read { db in
             var request = Recording.filter(Column("sourcePath") == path)
             if let recordingId { request = request.filter(Column("id") != recordingId) }
             return try request.fetchCount(db) > 0
         }
-        guard !stillReferenced else { return }
+        guard !stillReferenced else { return 0 }
+        let size = Self.fileSize(url)
         try? FileManager.default.removeItem(at: url)
+        return size
     }
 
     /// Observation continue de la bibliothèque, pour rafraîchir l'interface pendant les traitements.
+    ///
+    /// La région observée est constante (la table entière) : GRDB relit alors les valeurs sur
+    /// une connexion de lecture, sans bloquer l'écriture qui vient d'aboutir.
     public func observeRecordings() -> AsyncValueObservation<[Recording]> {
         ValueObservation
-            .tracking { db in try Recording.order(Column("importedAt").desc).fetchAll(db) }
+            .trackingConstantRegion { db in
+                try Recording.order(Column("importedAt").desc).fetchAll(db)
+            }
             .values(in: database.writer)
     }
 
     // MARK: - Document
 
     public func loadDocument(recordingId: Int64) throws -> TranscriptDocument? {
-        try database.read { db in
-            guard let recording = try Recording.fetchOne(db, key: recordingId) else { return nil }
-            let speakers = try Speaker
-                .filter(Column("recordingId") == recordingId)
-                .order(Column("colorIndex"))
-                .fetchAll(db)
-            let segments = try Segment
-                .filter(Column("recordingId") == recordingId)
-                .order(Column("orderIndex"))
-                .fetchAll(db)
-            let segmentIds = segments.compactMap(\.id)
-            let words = try Word
-                .filter(segmentIds.contains(Column("segmentId")))
-                .order(Column("segmentId"), Column("orderIndex"))
-                .fetchAll(db)
-            let grouped = Dictionary(grouping: words, by: \.segmentId)
-            let summary = try RecordingSummary.fetchOne(db, key: recordingId)?.text
-            return TranscriptDocument(
-                recording: recording, speakers: speakers, segments: segments, words: grouped,
-                summary: summary)
-        }
+        try database.read { db in try Self.fetchDocument(db, recordingId: recordingId) }
     }
 
+    /// Observation du document ouvert dans l'éditeur.
+    ///
+    /// En région variable, GRDB relisait le document sur la connexion d'écriture pendant la
+    /// validation : sur une réunion de trois heures, chaque correction attendait sa relecture
+    /// complète, 35 à 70 ms sur le fil principal, et le double sur six heures. La région est
+    /// constante par construction (mêmes tables, même enregistrement, quel que soit le
+    /// contenu), ce qui permet la relecture concurrente.
     public func observeDocument(recordingId: Int64) -> AsyncValueObservation<TranscriptDocument?> {
         ValueObservation
-            .tracking { db -> TranscriptDocument? in
-                guard let recording = try Recording.fetchOne(db, key: recordingId) else { return nil }
-                let speakers = try Speaker
-                    .filter(Column("recordingId") == recordingId)
-                    .order(Column("colorIndex")).fetchAll(db)
-                let segments = try Segment
-                    .filter(Column("recordingId") == recordingId)
-                    .order(Column("orderIndex")).fetchAll(db)
-                let segmentIds = segments.compactMap(\.id)
-                let words = try Word
-                    .filter(segmentIds.contains(Column("segmentId")))
-                    .order(Column("segmentId"), Column("orderIndex")).fetchAll(db)
-                // Le résumé voyage avec le document ici comme dans `loadDocument` : sans
-                // cela, la première observation reçue après l'ouverture effacerait de
-                // l'écran un résumé que la lecture initiale avait affiché.
-                let summary = try RecordingSummary.fetchOne(db, key: recordingId)?.text
-                return TranscriptDocument(
-                    recording: recording, speakers: speakers, segments: segments,
-                    words: Dictionary(grouping: words, by: \.segmentId), summary: summary)
-            }
+            .trackingConstantRegion { db in try Self.fetchDocument(db, recordingId: recordingId) }
             .values(in: database.writer)
     }
 
+    /// Lecture commune au chargement et à l'observation : l'éditeur ignore la valeur observée
+    /// qui égale celle qu'il a chargée, les deux doivent donc être identiques à l'octet près.
+    ///
+    /// Toutes les tables sont lues, même sans enregistrement : la région observée ne doit pas
+    /// dépendre de ce que contient la base au premier passage, faute de quoi un document
+    /// ouvert avant la fin de son traitement ne verrait jamais arriver ses segments.
+    private static func fetchDocument(_ db: Database, recordingId: Int64) throws
+        -> TranscriptDocument?
+    {
+        let recording = try Recording.fetchOne(db, key: recordingId)
+        let speakers = try Speaker
+            .filter(Column("recordingId") == recordingId)
+            .order(Column("colorIndex"))
+            .fetchAll(db)
+        let segments = try Segment
+            .filter(Column("recordingId") == recordingId)
+            .order(Column("orderIndex"))
+            .fetchAll(db)
+        let words = try Word.fetchAll(
+            db,
+            sql: """
+                SELECT word.* FROM word
+                  JOIN segment ON segment.id = word.segmentId
+                 WHERE segment.recordingId = ?
+                 ORDER BY word.segmentId, word.orderIndex
+                """,
+            arguments: [recordingId])
+        // Le résumé voyage avec le document : sans cela, la première observation reçue après
+        // l'ouverture effacerait de l'écran un résumé que la lecture initiale avait affiché.
+        let summary = try RecordingSummary.fetchOne(db, key: recordingId)?.text
+        guard let recording else { return nil }
+        return TranscriptDocument(
+            recording: recording, speakers: speakers, segments: segments,
+            words: Dictionary(grouping: words, by: \.segmentId), summary: summary)
+    }
+
     /// Remplace intégralement le contenu transcrit d'un enregistrement, en une transaction.
+    ///
+    /// Les corrections manuelles vivent dans les lignes remplacées : un retraitement les
+    /// effaçait sans avertissement ni retour possible. La transcription en place est donc
+    /// d'abord mise de côté dans le dossier de l'enregistrement, restaurable par
+    /// `restoreSnapshot(recordingId:)`, et le registre des corrections repart de zéro. Si
+    /// l'instantané ne peut pas être écrit, rien n'est remplacé.
     public func replaceTranscript(
         recordingId: Int64,
         speakers: [Speaker],
@@ -278,6 +351,8 @@ public final class LibraryStore: Sendable {
         labelForSegment: [Int: String?]
     ) throws {
         try database.write { db in
+            try self.snapshotTranscript(db, recordingId: recordingId)
+            try ManualEdit.filter(Column("recordingId") == recordingId).deleteAll(db)
             try Segment.filter(Column("recordingId") == recordingId).deleteAll(db)
             try Speaker.filter(Column("recordingId") == recordingId).deleteAll(db)
 
@@ -445,8 +520,10 @@ public final class LibraryStore: Sendable {
     /// et l'afficher ici ferait doublon.
     public func searchNotes(_ query: String, limit: Int = 50) throws -> [NoteHit] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2, let pattern = try? FTS5Pattern(matchingAllPrefixesIn: trimmed)
+        guard FullTextTokenizer.isSearchable(trimmed),
+            let pattern = FTS5Pattern(matchingAllPrefixesIn: trimmed)
         else { return [] }
+        let length = FullTextTokenizer.snippetLength(for: trimmed)
 
         return try database.read { db in
             let rows = try Row.fetchAll(
@@ -454,7 +531,7 @@ public final class LibraryStore: Sendable {
                 sql: """
                     SELECT recording.id AS recordingId,
                            recording.title AS recordingTitle,
-                           snippet(recording_ft, 1, '⟦', '⟧', '…', 12) AS snippet,
+                           snippet(recording_ft, 1, '⟦', '⟧', '…', \(length)) AS snippet,
                            recording.notes AS notes
                     FROM recording_ft
                     JOIN recording ON recording.rowid = recording_ft.rowid
@@ -478,8 +555,10 @@ public final class LibraryStore: Sendable {
         -> [SearchHit]
     {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else { return [] }
-        guard let pattern = try? FTS5Pattern(matchingAllPrefixesIn: trimmed) else { return [] }
+        guard FullTextTokenizer.isSearchable(trimmed),
+            let pattern = FTS5Pattern(matchingAllPrefixesIn: trimmed)
+        else { return [] }
+        let length = FullTextTokenizer.snippetLength(for: trimmed)
 
         return try database.read { db in
             var sql = """
@@ -490,7 +569,7 @@ public final class LibraryStore: Sendable {
                        speaker.isNamed AS speakerIsNamed,
                        speaker.colorIndex AS speakerColorIndex,
                        segment.start AS start,
-                       snippet(segment_ft, 0, '⟦', '⟧', '…', 12) AS snippet
+                       snippet(segment_ft, 0, '⟦', '⟧', '…', \(length)) AS snippet
                 FROM segment_ft
                 JOIN segment ON segment.rowid = segment_ft.rowid
                 JOIN recording ON recording.id = segment.recordingId
@@ -612,40 +691,112 @@ public final class LibraryStore: Sendable {
         try database.read { db in try Tag.order(Column("name")).fetchAll(db) }
     }
 
+    // MARK: - Corrections manuelles
+
+    /// Vrai si la transcription porte des corrections de l'utilisateur, qu'un retraitement
+    /// remplacerait.
+    public func hasManualEdits(recordingId: Int64) throws -> Bool {
+        try database.read { db in
+            try ManualEdit.filter(Column("recordingId") == recordingId).fetchCount(db) > 0
+        }
+    }
+
+    /// Nombre de corrections par nature, pour dire avant un retraitement ce qu'il emporterait.
+    public func manualEditCounts(recordingId: Int64) throws -> [ManualEdit.Kind: Int] {
+        try database.read { db in
+            try ManualEdit.filter(Column("recordingId") == recordingId).fetchAll(db)
+                .reduce(into: [ManualEdit.Kind: Int]()) { $0[$1.kind, default: 0] += 1 }
+        }
+    }
+
     // MARK: - Confidentialité
 
-    /// Supprime l'audio normalisé en conservant la transcription (PRI-02).
+    /// Supprime les copies de travail de l'audio en conservant la transcription (PRI-02).
     ///
     /// Le traitement laisse plusieurs dérivés dans le dossier de l'enregistrement : audio
-    /// normalisé, version traitée, version compactée sans les silences, voies séparées. Ne
-    /// supprimer que le fichier référencé laisserait de l'audio sur le disque alors que
-    /// l'utilisateur a demandé qu'il n'en reste rien.
-    public func discardAudio(recordingId: Int64, workspace: Workspace) throws {
-        guard var recording = try recording(id: recordingId) else { return }
-        let manager = FileManager.default
-        let directory = workspace.directory(forRecording: recordingId)
+    /// normalisé, version traitée, version compactée sans les silences, voies séparées. Tous
+    /// partent, et l'interface ne promet pas autre chose que « seuls les fichiers audio
+    /// normalisés sont supprimés ».
+    ///
+    /// L'original d'un enregistrement fait avec l'application (sous `Recordings/`) reste, sauf
+    /// demande explicite : c'est la seule trace de la réunion, et un clic dans un menu, ou la
+    /// rétention automatique, l'effaçait pour de bon. Un fichier de l'utilisateur n'est jamais
+    /// touché, même si un ancien chemin d'audio normalisé le désigne.
+    public func discardAudio(
+        recordingId: Int64, workspace: Workspace, includingCapturedOriginal: Bool = false
+    ) throws {
+        _ = try discardAudioFreeingSpace(
+            recordingId: recordingId, workspace: workspace,
+            includingCapturedOriginal: includingCapturedOriginal)
+    }
 
+    /// `discardAudio`, en rendant le nombre d'octets libérés.
+    func discardAudioFreeingSpace(
+        recordingId: Int64, workspace: Workspace, includingCapturedOriginal: Bool = false
+    ) throws -> Int64 {
+        guard let recording = try recording(id: recordingId) else { return 0 }
+        let manager = FileManager.default
+        let source = URL(fileURLWithPath: recording.sourcePath).standardizedFileURL
+        var freed: Int64 = 0
+        func remove(_ url: URL) {
+            let url = url.standardizedFileURL
+            guard url != source, manager.fileExists(atPath: url.path) else { return }
+            let size = Self.fileSize(url)
+            if (try? manager.removeItem(at: url)) != nil { freed += size }
+        }
+
+        let directory = workspace.directory(forRecording: recordingId)
         if let contents = try? manager.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil)
         {
-            for file in contents where ["wav", "peaks", "m4a", "caf"].contains(file.pathExtension) {
-                try? manager.removeItem(at: file)
+            for file in contents
+            where ["wav", "peaks", "m4a", "caf"].contains(file.pathExtension.lowercased()) {
+                remove(file)
             }
         }
-        // L'audio a pu être écrit hors du dossier de l'enregistrement.
+        // L'audio a pu être écrit ailleurs dans `Media/` par une version antérieure, jamais
+        // hors de l'espace de travail : un chemin qui en sort désigne un fichier qui n'est pas
+        // à l'application.
         if let path = recording.normalizedAudioPath {
             let url = URL(fileURLWithPath: path)
-            try? manager.removeItem(at: url)
-            try? manager.removeItem(at: url.deletingPathExtension().appendingPathExtension("peaks"))
+            if Workspace.path(url.path, isInside: workspace.mediaDirectory) {
+                remove(url)
+                remove(url.deletingPathExtension().appendingPathExtension("peaks"))
+            }
         }
-        // Pour un enregistrement capté par l'application, le fichier d'origine est
-        // précisément l'audio dont l'utilisateur demande qu'il ne reste rien : le garder
-        // viderait la promesse de sa substance. La transcription, elle, reste.
-        if let recordingId = recording.id {
-            try removeCapturedSource(
+        if includingCapturedOriginal {
+            freed += try removeCapturedSource(
                 recording.sourcePath, in: workspace, excluding: recordingId)
         }
-        recording.normalizedAudioPath = nil
-        try update(recording)
+        // Colonne seule : réécrire la ligne entière depuis la copie lue plus haut effacerait
+        // ce qu'un traitement ou l'utilisateur y écrit au même moment.
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE recording SET normalizedAudioPath = NULL WHERE id = ?",
+                arguments: [recordingId])
+        }
+        return freed
+    }
+
+    static func fileSize(_ url: URL) -> Int64 {
+        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+    }
+}
+
+extension Workspace {
+
+    /// Vrai si le fichier a été produit par l'application dans `Recordings/` : une capture du
+    /// micro ou du son du système, ou un média téléchargé. Pour l'interface, c'est ce qui
+    /// distingue un original sans autre copie d'un fichier importé que l'utilisateur garde
+    /// ailleurs.
+    public func ownsCapture(at path: String) -> Bool {
+        Self.path(path, isInside: recordingsDirectory)
+    }
+
+    /// Vrai si `path` désigne un élément du dossier `directory`, à n'importe quelle profondeur.
+    static func path(_ path: String, isInside directory: URL) -> Bool {
+        // Le séparateur final évite qu'un dossier voisin (« Recordings-old ») passe pour interne.
+        let root = directory.standardizedFileURL.path + "/"
+        return URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(root)
     }
 }

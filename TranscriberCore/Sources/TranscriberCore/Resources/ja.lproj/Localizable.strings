@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "このyt-dlpバージョンについて公開されているチェックサムを読み取れませんでした。";
 "ytdlp.unknownLatestRelease" = "yt-dlpの最新バージョンを判別できませんでした。";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "ライブラリを保存しているディスク「%@」が接続されていません。";
+"database.error.permissionDenied" = "Transcriberには、この場所にあるライブラリを読み書きする権限がありません。";
+"database.error.diskFull" = "ライブラリを保存しているディスクに空き容量がありません。";
+"database.error.corrupted" = "ライブラリのファイルが破損しているため、読み込めません。";
+"database.error.migrationFailed" = "このバージョンのTranscriber用にライブラリを更新できませんでした：%@";
+"database.error.unknown" = "ライブラリを開けませんでした：%@";
+"database.recovery.volumeUnavailable" = "ディスクを接続してから、もう一度試してください。別の場所を選ぶか、デフォルトの場所に戻すこともできます。";
+"database.recovery.permissionDenied" = "別の場所を選ぶか、デフォルトの場所に戻してください。";
+"database.recovery.diskFull" = "このディスクの空き容量を増やしてから、もう一度試してください。";
+"database.recovery.damaged" = "Finderでライブラリを表示してコピーを残してから、別の場所を選ぶか、デフォルトの場所に戻してください。";
+"database.recovery.unknown" = "もう一度試すか、別の場所を選んでください。";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "チャプター%d";
 "library.folderCycle" = "フォルダは自身の親フォルダを含むことはできません";
+"library.chaptersTooShort" = "録音が短すぎるため、チャプターに分割できません（3分以上必要です）";
+"library.chaptersTooFewPassages" = "文字起こしの区間が少なすぎるため、チャプターに分割できません";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "文字起こしの以前のバージョン";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "セグメンテーション、声紋の埋め込み、VBxクラスタリング。デフォルトの話者分離エンジンです。";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "オーディオキャプチャに使用できるディスプレイがありません";
 "recording.systemAudioDenied" = "システムオーディオの収録が拒否されました。システム設定 ▸ プライバシーとセキュリティで画面収録を許可してください。";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "注釈%lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "式が無効です：%@";
 "review.reason.inaudible" = "聞き取れない箇所";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "セグメント%lld";
 "error.subject.segments" = "セグメント";
 "error.subject.speaker" = "話者%lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "話者または人物";
+"error.subject.person" = "人物%lld";
+"error.blankName" = "名前が空です";
+"error.undoStale" = "この修正のあとで文字起こしが変更されたため、取り消せません";
+"error.speakersFromSeveralRecordings" = "話者がそれぞれ別の録音に属しています";
+"error.speakerFromAnotherRecording" = "話者が別の録音に属しています";
+"error.segmentsFromSeveralRecordings" = "セグメントがそれぞれ別の録音に属しています";
+"error.segmentsNotContiguous" = "セグメントが連続していません";
+"error.segmentsHaveSeveralSpeakers" = "セグメントの話者が異なります。先に再割り当てしてください";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "音声を読み取れません：%@";

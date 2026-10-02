@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "L'empreinte publiée pour cette version de yt-dlp n'a pas pu être lue.";
 "ytdlp.unknownLatestRelease" = "Impossible de savoir quelle version de yt-dlp est la plus récente.";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "Le disque « %@ » qui contient votre bibliothèque n'est pas branché.";
+"database.error.permissionDenied" = "Transcriber n'a pas l'autorisation de lire ou d'écrire la bibliothèque à cet emplacement.";
+"database.error.diskFull" = "Le disque qui contient votre bibliothèque est plein.";
+"database.error.corrupted" = "Le fichier de la bibliothèque est endommagé et ne peut pas être lu.";
+"database.error.migrationFailed" = "La bibliothèque n'a pas pu être mise à jour pour cette version de Transcriber : %@";
+"database.error.unknown" = "La bibliothèque n'a pas pu être ouverte : %@";
+"database.recovery.volumeUnavailable" = "Branchez le disque, puis réessayez. Vous pouvez aussi choisir un autre emplacement ou revenir à l'emplacement par défaut.";
+"database.recovery.permissionDenied" = "Choisissez un autre emplacement, ou revenez à l'emplacement par défaut.";
+"database.recovery.diskFull" = "Libérez de l'espace sur ce disque, puis réessayez.";
+"database.recovery.damaged" = "Affichez la bibliothèque dans le Finder pour en garder une copie, puis choisissez un autre emplacement ou revenez à l'emplacement par défaut.";
+"database.recovery.unknown" = "Réessayez, ou choisissez un autre emplacement.";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Chapitre %d";
 "library.folderCycle" = "un dossier ne peut pas contenir son parent";
+"library.chaptersTooShort" = "l'enregistrement est trop court pour être découpé en chapitres (3 minutes au moins)";
+"library.chaptersTooFewPassages" = "la transcription compte trop peu de passages pour être découpée en chapitres";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "version précédente de la transcription";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentation, empreintes vocales et regroupement VBx. Le moteur de diarisation par défaut.";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "aucun écran disponible pour la capture audio";
 "recording.systemAudioDenied" = "capture système refusée : autorisez l'enregistrement d'écran dans Réglages Système ▸ Confidentialité et sécurité";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "annotation %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "expression invalide : %@";
 "review.reason.inaudible" = "Passage inaudible";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "segment %lld";
 "error.subject.segments" = "segments";
 "error.subject.speaker" = "locuteur %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "locuteur ou personne";
+"error.subject.person" = "personne %lld";
+"error.blankName" = "le nom est vide";
+"error.undoStale" = "la transcription a changé depuis cette correction, qui ne peut plus être annulée";
+"error.speakersFromSeveralRecordings" = "les locuteurs appartiennent à des enregistrements différents";
+"error.speakerFromAnotherRecording" = "le locuteur appartient à un autre enregistrement";
+"error.segmentsFromSeveralRecordings" = "les segments appartiennent à des enregistrements différents";
+"error.segmentsNotContiguous" = "les segments ne se suivent pas";
+"error.segmentsHaveSeveralSpeakers" = "les segments appartiennent à des locuteurs différents ; réattribuez-les d'abord";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Lecture audio impossible : %@";

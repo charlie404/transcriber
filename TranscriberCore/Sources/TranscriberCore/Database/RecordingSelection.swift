@@ -48,6 +48,45 @@ public enum RecordingSelection {
         return visibleOrder[..<firstRemoved].last { !removed.contains($0) }
     }
 
+    /// Répartition d'une demande de transcription portant sur plusieurs enregistrements.
+    public struct TranscriptionBatch: Sendable, Hashable {
+        /// Jamais transcrits, en échec ou annulés : la demande les concerne.
+        public let toTranscribe: [Int64]
+        /// Déjà transcrits. Les retraiter remplace leur transcription, corrections
+        /// comprises : c'est une autre action, qui se confirme.
+        public let alreadyTranscribed: [Int64]
+        /// En cours de traitement : rien à relancer.
+        public let inProgress: [Int64]
+    }
+
+    /// Sépare, dans une demande de transcription, ce qui reste à transcrire de ce qui l'est
+    /// déjà.
+    ///
+    /// Sélectionner un dossier et choisir « Transcrire » pour traiter les fichiers nouveaux
+    /// retranscrivait aussi ceux qui étaient terminés, et leurs corrections disparaissaient.
+    /// L'ordre de la demande est conservé ; un identifiant inconnu reste à transcrire, la
+    /// file d'attente sachant l'écarter s'il n'existe plus.
+    public static func transcriptionBatch(for ids: [Int64], in recordings: [Recording])
+        -> TranscriptionBatch
+    {
+        var status: [Int64: RecordingStatus] = [:]
+        for recording in recordings {
+            if let id = recording.id { status[id] = recording.status }
+        }
+        var toTranscribe: [Int64] = []
+        var done: [Int64] = []
+        var running: [Int64] = []
+        for id in ids {
+            switch status[id] {
+            case .done: done.append(id)
+            case .processing: running.append(id)
+            case .pending, .failed, .cancelled, nil: toTranscribe.append(id)
+            }
+        }
+        return TranscriptionBatch(
+            toTranscribe: toTranscribe, alreadyTranscribed: done, inProgress: running)
+    }
+
     /// Trie un ensemble selon l'ordre d'affichage, en conservant à la fin ce qui n'y figure pas.
     ///
     /// Un identifiant absent de `visibleOrder` reste une cible légitime (la liste peut avoir

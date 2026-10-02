@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "No se ha podido leer la suma de verificación publicada para esta versión de yt-dlp.";
 "ytdlp.unknownLatestRelease" = "No se ha podido determinar cuál es la versión más reciente de yt-dlp.";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "El disco «%@», que contiene tu biblioteca, no está conectado.";
+"database.error.permissionDenied" = "Transcriber no tiene permiso para leer o escribir la biblioteca en esta ubicación.";
+"database.error.diskFull" = "El disco que contiene tu biblioteca está lleno.";
+"database.error.corrupted" = "El archivo de la biblioteca está dañado y no se puede leer.";
+"database.error.migrationFailed" = "No se ha podido actualizar la biblioteca para esta versión de Transcriber: %@";
+"database.error.unknown" = "No se ha podido abrir la biblioteca: %@";
+"database.recovery.volumeUnavailable" = "Conecta el disco y vuelve a intentarlo. También puedes elegir otra ubicación o volver a la predeterminada.";
+"database.recovery.permissionDenied" = "Elige otra ubicación o vuelve a la predeterminada.";
+"database.recovery.diskFull" = "Libera espacio en este disco y vuelve a intentarlo.";
+"database.recovery.damaged" = "Muestra la biblioteca en el Finder para guardar una copia y, después, elige otra ubicación o vuelve a la predeterminada.";
+"database.recovery.unknown" = "Vuelve a intentarlo o elige otra ubicación.";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Capítulo %d";
 "library.folderCycle" = "una carpeta no puede contener su propia carpeta superior";
+"library.chaptersTooShort" = "la grabación es demasiado corta para dividirla en capítulos (al menos 3 minutos)";
+"library.chaptersTooFewPassages" = "la transcripción tiene muy pocos fragmentos para dividirla en capítulos";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "versión anterior de la transcripción";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentación, huellas vocales y agrupamiento VBx. El motor de diarización por omisión.";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "no hay ninguna pantalla disponible para la captura de audio";
 "recording.systemAudioDenied" = "Captura del audio del sistema denegada. Autoriza la grabación de pantalla en Ajustes del Sistema ▸ Privacidad y seguridad.";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "anotación %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "expresión no válida: %@";
 "review.reason.inaudible" = "Fragmento inaudible";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "segmento %lld";
 "error.subject.segments" = "segmentos";
 "error.subject.speaker" = "hablante %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "hablante o persona";
+"error.subject.person" = "persona %lld";
+"error.blankName" = "el nombre está vacío";
+"error.undoStale" = "la transcripción ha cambiado desde esta corrección, que ya no se puede deshacer";
+"error.speakersFromSeveralRecordings" = "los hablantes pertenecen a grabaciones distintas";
+"error.speakerFromAnotherRecording" = "el hablante pertenece a otra grabación";
+"error.segmentsFromSeveralRecordings" = "los segmentos pertenecen a grabaciones distintas";
+"error.segmentsNotContiguous" = "los segmentos no son consecutivos";
+"error.segmentsHaveSeveralSpeakers" = "los segmentos pertenecen a hablantes distintos; reasígnalos primero";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "No se puede leer el audio: %@";

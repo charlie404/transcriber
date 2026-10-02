@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "Die veröffentlichte Prüfsumme dieser yt-dlp-Version konnte nicht gelesen werden.";
 "ytdlp.unknownLatestRelease" = "Die neueste yt-dlp-Version ließ sich nicht ermitteln.";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "Das Laufwerk „%@“, auf dem deine Mediathek liegt, ist nicht angeschlossen.";
+"database.error.permissionDenied" = "Transcriber darf die Mediathek an diesem Ort weder lesen noch schreiben.";
+"database.error.diskFull" = "Das Laufwerk, auf dem deine Mediathek liegt, ist voll.";
+"database.error.corrupted" = "Die Datei der Mediathek ist beschädigt und kann nicht gelesen werden.";
+"database.error.migrationFailed" = "Die Mediathek konnte nicht für diese Version von Transcriber aktualisiert werden: %@";
+"database.error.unknown" = "Die Mediathek konnte nicht geöffnet werden: %@";
+"database.recovery.volumeUnavailable" = "Schließe das Laufwerk an und versuche es erneut. Du kannst auch einen anderen Ort wählen oder zum Standardort zurückkehren.";
+"database.recovery.permissionDenied" = "Wähle einen anderen Ort oder kehre zum Standardort zurück.";
+"database.recovery.diskFull" = "Gib auf diesem Laufwerk Speicherplatz frei und versuche es erneut.";
+"database.recovery.damaged" = "Zeige die Mediathek im Finder, um eine Kopie zu behalten, und wähle dann einen anderen Ort oder kehre zum Standardort zurück.";
+"database.recovery.unknown" = "Versuche es erneut oder wähle einen anderen Ort.";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "Kapitel %d";
 "library.folderCycle" = "Ein Ordner kann seinen übergeordneten Ordner nicht enthalten";
+"library.chaptersTooShort" = "die Aufnahme ist zu kurz, um sie in Kapitel zu unterteilen (mindestens 3 Minuten)";
+"library.chaptersTooFewPassages" = "das Transkript hat zu wenige Abschnitte, um es in Kapitel zu unterteilen";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "frühere Version des Transkripts";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "Segmentierung, Stimmabdrücke und VBx-Gruppierung. Die Standard-Engine für die Diarisierung.";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "Kein Bildschirm für die Audioaufnahme verfügbar";
 "recording.systemAudioDenied" = "Aufnahme des Systemaudios verweigert. Erlaube die Bildschirmaufnahme unter Systemeinstellungen ▸ Datenschutz & Sicherheit.";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "Anmerkung %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "ungültiger Ausdruck: %@";
 "review.reason.inaudible" = "Unverständliche Passage";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "Segment %lld";
 "error.subject.segments" = "Segmente";
 "error.subject.speaker" = "Sprecher %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "Sprecher oder Person";
+"error.subject.person" = "Person %lld";
+"error.blankName" = "der Name ist leer";
+"error.undoStale" = "das Transkript hat sich seit dieser Korrektur geändert, sie lässt sich nicht mehr widerrufen";
+"error.speakersFromSeveralRecordings" = "die Sprecher gehören zu verschiedenen Aufnahmen";
+"error.speakerFromAnotherRecording" = "der Sprecher gehört zu einer anderen Aufnahme";
+"error.segmentsFromSeveralRecordings" = "die Segmente gehören zu verschiedenen Aufnahmen";
+"error.segmentsNotContiguous" = "die Segmente folgen nicht direkt aufeinander";
+"error.segmentsHaveSeveralSpeakers" = "die Segmente gehören zu verschiedenen Sprechern; weise sie zuerst neu zu";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "Audio kann nicht gelesen werden: %@";

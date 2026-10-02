@@ -423,6 +423,12 @@ final class AutomationRegressionTests: XCTestCase {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments
+        // Espace de travail temporaire par défaut : une commande lancée sans `--workspace`
+        // ouvrait la bibliothèque réelle de qui exécute les tests et y appliquait les
+        // migrations de la branche en cours. L'option `--workspace` reste prioritaire.
+        var environment = ProcessInfo.processInfo.environment
+        environment["TRANSCRIBER_WORKSPACE"] = try makeTemporaryDirectory().path
+        process.environment = environment
         let output = Pipe()
         let errorPipe = Pipe()
         process.standardOutput = output

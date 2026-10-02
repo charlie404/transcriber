@@ -42,9 +42,27 @@
 "ytdlp.missingChecksum" = "无法读取此 yt-dlp 版本随附发布的校验和。";
 "ytdlp.unknownLatestRelease" = "无法确定哪个 yt-dlp 版本是最新的。";
 
+/* Database/AppDatabase.swift */
+"database.error.volumeUnavailable" = "存放资料库的磁盘“%@”未连接。";
+"database.error.permissionDenied" = "Transcriber 无权读写此位置的资料库。";
+"database.error.diskFull" = "存放资料库的磁盘已满。";
+"database.error.corrupted" = "资料库文件已损坏，无法读取。";
+"database.error.migrationFailed" = "无法为此版本的 Transcriber 更新资料库：%@";
+"database.error.unknown" = "无法打开资料库：%@";
+"database.recovery.volumeUnavailable" = "请连接该磁盘，然后重试。你也可以选择其他位置，或恢复为默认位置。";
+"database.recovery.permissionDenied" = "请选择其他位置，或恢复为默认位置。";
+"database.recovery.diskFull" = "请释放此磁盘上的空间，然后重试。";
+"database.recovery.damaged" = "请先在 Finder 中显示资料库并保留一份副本，然后选择其他位置，或恢复为默认位置。";
+"database.recovery.unknown" = "请重试，或选择其他位置。";
+
 /* Database/LibraryOrganisation.swift */
 "library.chapterTitle" = "第 %d 章";
 "library.folderCycle" = "文件夹不能包含它的上级文件夹";
+"library.chaptersTooShort" = "录音太短，无法分成章节（至少需要 3 分钟）";
+"library.chaptersTooFewPassages" = "文字稿的段落太少，无法分成章节";
+
+/* Database/TranscriptSnapshots.swift */
+"error.subject.snapshot" = "文字稿的先前版本";
 
 /* Engines/ModelCatalog.swift */
 "model.diarizer.details" = "分段、声纹嵌入和 VBx 聚类。默认的说话人分离引擎。";
@@ -205,6 +223,9 @@
 "recording.noDisplayForCapture" = "没有可用于音频采集的显示器";
 "recording.systemAudioDenied" = "系统音频采集被拒绝。在“系统设置”▸“隐私与安全性”中允许屏幕录制。";
 
+/* Speakers/AnnotationOperations.swift */
+"error.subject.annotation" = "标注 %lld";
+
 /* Speakers/DocumentSearch.swift */
 "error.invalidPattern" = "表达式无效：%@";
 "review.reason.inaudible" = "听不清的段落";
@@ -223,9 +244,14 @@
 "error.subject.segment" = "片段 %lld";
 "error.subject.segments" = "片段";
 "error.subject.speaker" = "说话人 %lld";
-
-/* Speakers/VoiceLibrary.swift */
-"error.subject.speakerOrPerson" = "说话人或人物";
+"error.subject.person" = "人物 %lld";
+"error.blankName" = "名称为空";
+"error.undoStale" = "自这次更正以来，文字稿已发生变化，无法再撤销";
+"error.speakersFromSeveralRecordings" = "这些说话人属于不同的录音";
+"error.speakerFromAnotherRecording" = "该说话人属于另一个录音";
+"error.segmentsFromSeveralRecordings" = "这些片段属于不同的录音";
+"error.segmentsNotContiguous" = "这些片段并不相邻";
+"error.segmentsHaveSeveralSpeakers" = "这些片段属于不同的说话人，请先重新指定";
 
 /* Support/TranscriberError.swift */
 "error.audioDecoding" = "无法读取音频：%@";
