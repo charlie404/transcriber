@@ -6,7 +6,7 @@ struct SettingsView: View {
 
     @Environment(AppModel.self) private var model
     /// Onglet affiché. Mémorisé pour qu'un bouton « Ouvrir les réglages… » mène à l'onglet
-    /// qui règle le problème signalé (`SettingsPane.open`) : `SettingsLink` seul rouvre le
+    /// qui règle le problème signalé (`SettingsPane.select`) : `SettingsLink` seul rouvre le
     /// dernier onglet consulté, que l'utilisateur devait ensuite chercher.
     @AppStorage(SettingsPane.storageKey) private var pane = SettingsPane.general
 
@@ -165,7 +165,7 @@ struct GeneralSettingsView: View {
                 Toggle("Show Timecodes in the Editor", isOn: $settings.showTimecodes)
                 Toggle("Flag Low-Confidence Words", isOn: $settings.showConfidence)
                 Toggle("Show Transcriber in the Menu Bar", isOn: $settings.showMenuBarExtra)
-                if !settings.showMenuBarExtra, model.isMenuBarRecording || model.isMenuBarStarting {
+                if !settings.showMenuBarExtra, model.isMenuBarCaptureActive {
                     Text("The icon stays in the menu bar until the recording started from it stops.")
                         .font(.caption)
                         .foregroundStyle(.secondary)

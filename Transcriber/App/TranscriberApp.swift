@@ -23,9 +23,10 @@ struct TranscriberApp: App {
 
     var body: some Scene {
         WindowGroup(id: MainWindow.id) {
+            // L'accueil lit le modèle : il se pose sous l'environnement qui le fournit.
             MainWindowRoot()
-                .environment(model)
                 .welcomeAtFirstLaunch()
+                .environment(model)
                 .preferredColorScheme(model.settings.theme.colorScheme)
                 // `alignment: .leading` porte la correction, et rien d'autre. Un cadre
                 // souple CENTRE son enfant dès que celui-ci dépasse la place offerte : une
@@ -79,10 +80,7 @@ struct TranscriberApp: App {
             "Transcriber",
             systemImage: model.isRecordingAnywhere ? "record.circle.fill" : "waveform",
             isInserted: Binding(
-                get: {
-                    model.settings.showMenuBarExtra || model.isMenuBarRecording
-                        || model.isMenuBarStarting
-                },
+                get: { model.settings.showMenuBarExtra || model.isMenuBarCaptureActive },
                 set: { model.settings.showMenuBarExtra = $0 })
         ) {
             MenuBarView()
@@ -291,6 +289,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ///
     /// `terminateLater` est la seule réponse possible pour la capture, son arrêt étant
     /// asynchrone (vidage de la file de blocs, fermeture du fichier).
+    ///
+    /// Une mise à jour arrive ici par la relance de Sparkle, que `UpdaterController` diffère
+    /// tant qu'une capture tourne ou se referme (`isRecordingAnywhere`) : la relance ne tombe
+    /// donc pas au milieu d'un enregistrement. Des traitements en cours font poser la même
+    /// question qu'un ⌘Q.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model = IntentBridge.shared.model else { return .terminateNow }
         if model.activeJobCount > 0, !model.confirmQuitDuringProcessing() {

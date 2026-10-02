@@ -135,6 +135,13 @@ final class CommandLineInstaller {
 
     /// Commande du shell exécutée avec les droits d'administrateur, après la demande standard
     /// de macOS. Annuler cette demande n'est pas une erreur.
+    ///
+    /// L'appel bloque le fil principal tant que la demande de mot de passe est ouverte, et
+    /// c'est voulu. `NSAppleScript` n'est utilisable que depuis le fil principal ; passer par
+    /// `osascript` dans un sous-processus libérerait l'interface, mais la demande de macOS
+    /// afficherait alors « osascript veut apporter des modifications » au lieu du nom de
+    /// Transcriber, ce qui ressemble à une demande d'origine inconnue. La demande est modale
+    /// de toute façon : l'utilisateur n'a rien d'autre à faire pendant ce temps.
     private func runPrivileged(_ command: String, prompt: String) -> Outcome {
         let source =
             "do shell script \(CommandLineTool.appleScriptLiteral(command)) "
@@ -192,7 +199,10 @@ final class CommandLineInstaller {
                 localized:
                     "A file named transcriber, which Transcriber did not install, is already in /usr/local/bin. It will be deleted and replaced by a command that opens the tool inside this copy of Transcriber. Your library and your settings are not affected."
             )
+            // Le bouton supprime un fichier que Transcriber n'a pas posé : il s'affiche comme
+            // une action destructive, comme « Remove Command ».
             alert.addButton(withTitle: String(localized: "Replace the Command"))
+                .hasDestructiveAction = true
             alert.addButton(withTitle: String(localized: "Cancel"))
             guard await SupportAlert.present(alert) == .alertFirstButtonReturn else { return }
         case .notInstalled, .outdated, .otherCopy:
@@ -233,7 +243,7 @@ final class CommandLineInstaller {
             localized:
                 "The transcriber command will no longer work in Terminal, and agents set up with /usr/local/bin/transcriber will no longer reach your library. Transcriber, your library and your settings are kept, and you can install the command again at any time."
         )
-        alert.addButton(withTitle: String(localized: "Remove Command"))
+        alert.addButton(withTitle: String(localized: "Remove Command")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard await SupportAlert.present(alert) == .alertFirstButtonReturn else { return }
 

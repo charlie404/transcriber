@@ -24,8 +24,8 @@ struct SupportScenes: Scene {
     }
 }
 
-/// Entrées de menu du lot : « À propos », mises à jour, commande `transcriber`, accueil,
-/// signalement, journal de diagnostic et mentions.
+/// Entrées de menu de la distribution : « À propos », mises à jour, commande
+/// `transcriber`, accueil, signalement, journal de diagnostic et mentions.
 struct SupportCommands: Commands {
     let model: AppModel
 

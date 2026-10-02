@@ -80,15 +80,6 @@ final class AppModel {
     var tags: [(tag: Tag, count: Int)] = []
     var playbackCommand: PlaybackCommand?
 
-    /// Commandes envoyées par les menus à l'éditeur ouvert.
-    enum EditorCommand: Equatable {
-        case findReplace
-        case compareModels
-        case addBookmark
-    }
-
-    var editorCommand: EditorCommand?
-
     var activeJobCount: Int {
         jobs.filter { !$0.state.isFinished }.count
     }
@@ -119,8 +110,6 @@ final class AppModel {
     }
 
     var searchText: String = ""
-    var searchResults: [SearchHit] = []
-    var isSearching = false
     var alert: AlertItem?
     /// Cible de navigation demandée par la recherche : (enregistrement, instant).
     var pendingSeek: (recordingId: Int64, time: Double)?
@@ -133,7 +122,6 @@ final class AppModel {
 
     @ObservationIgnored var observationTask: Task<Void, Never>?
     @ObservationIgnored var queueTask: Task<Void, Never>?
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     // MARK: - Moteurs (voir AppModel+Engines)
 
@@ -159,8 +147,6 @@ final class AppModel {
     /// Dernier passage de la durée de conservation de l'audio, dans cette session.
     var lastRetention: RetentionRun?
     var isMovingWorkspace = false
-    /// Avancement de l'indexation sémantique, de 0 à 1.
-    var indexingProgress: Double = 0
 
     // MARK: - Captures (voir AppModel+Capture)
 
@@ -181,9 +167,16 @@ final class AppModel {
     @ObservationIgnored var menuBarSession: RecordingSession?
     @ObservationIgnored var menuBarTimer: Task<Void, Never>?
     @ObservationIgnored var menuBarWatch: Task<Void, Never>?
+    /// Arrêt en cours de la capture de barre des menus : un second arrêt (⌘Q, fin d'appel,
+    /// relance d'une mise à jour) l'attend au lieu de quitter pendant la fermeture du fichier.
+    @ObservationIgnored var menuBarStopTask: Task<Void, Never>?
+    /// La capture de barre des menus se referme : le fichier n'est pas encore complet.
+    var isMenuBarStopping = false
     @ObservationIgnored var microphoneMonitor: MicrophoneActivityMonitor?
     /// Anomalie relevée pendant une capture lancée depuis la barre des menus.
     var menuBarWarning: String?
+    /// Plus rien ne s'écrit sur le disque : seul l'arrêt garde ce qui a été capté.
+    var menuBarMustStop = false
     /// Capture du son du système impossible : l'appel s'enregistre au micro seul.
     var menuBarFallbackNote: String?
     /// Échec du dernier démarrage ou du dernier arrêt depuis la barre des menus. Montré dans
@@ -436,48 +429,20 @@ final class AppModel {
         }
     }
 
+    /// Import venu d'ailleurs que la fenêtre (« Ouvrir avec », Dock, service du Finder,
+    /// dossier surveillé) : les fichiers vont à la racine de la bibliothèque, par le même
+    /// chemin que l'import de la fenêtre (`importFiles(_:into:)`). Ce chemin était recopié
+    /// ici, sans le compte des refus au-delà de cinq ni la mise à jour des compteurs de la
+    /// barre latérale.
     func importFiles(_ urls: [URL]) {
         // Sans bibliothèque ouverte, un dépôt ne faisait rien, sans un mot.
-        guard let store, !isMovingWorkspace else {
+        guard store != nil, !isMovingWorkspace else {
             alert = AlertItem(
                 title: String(localized: "Import failed"),
                 message: String(localized: "The library is not available. Nothing was imported."))
             return
         }
-        let importer = MediaImporter(store: store, workspace: workspace)
-        Task {
-            let result = await importer.import(urls)
-            if !result.rejected.isEmpty {
-                let details = result.rejected.prefix(5)
-                    .map { "\($0.url.lastPathComponent): \($0.reason)" }
-                    .joined(separator: "\n")
-                self.alert = AlertItem(
-                    title: String(localized: "Files skipped: \(result.rejected.count)"),
-                    message: details)
-            }
-            // Un fichier déjà en bibliothèque était écarté sans un mot : le dépôt semblait
-            // avoir échoué. On le nomme, et on montre l'exemplaire qui existe déjà.
-            if !result.duplicates.isEmpty, result.rejected.isEmpty {
-                let names = result.duplicates.prefix(5).map(\.title).joined(separator: "\n")
-                self.alert = AlertItem(
-                    title: String(localized: "Already in the library: \(result.duplicates.count)"),
-                    message: names)
-            }
-            if settings.autoStartProcessing {
-                for recording in result.imported { self.enqueue(recording) }
-                // Un doublon resté en échec ou jamais traité mérite une nouvelle tentative :
-                // c'est probablement pour cela que l'utilisateur le redépose.
-                for recording in result.duplicates
-                where recording.status == .failed || recording.status == .pending {
-                    self.enqueue(recording)
-                }
-            }
-            // Sur l'ensemble et non sur `selection` : un import arrivé pendant qu'un lot est
-            // sélectionné remplacerait sinon toute la sélection par le premier fichier reçu.
-            if self.selectedRecordingIds.isEmpty {
-                self.selection = result.imported.first?.id ?? result.duplicates.first?.id
-            }
-        }
+        importFiles(urls, into: nil)
     }
 
     // MARK: - Téléchargeur en ligne (IMP-09)
@@ -638,7 +603,7 @@ final class AppModel {
     /// « Transcrire » sur un lot : seuls les fichiers jamais transcrits, en échec ou annulés
     /// partent. Sélectionner un dossier pour traiter ses fichiers nouveaux retranscrivait
     /// aussi ceux qui étaient terminés, et leurs corrections disparaissaient. Retraiter ces
-    /// derniers est une autre action (`retranscribe(recordingIds:)`), qui se confirme.
+    /// derniers est une autre action (`retranscribeFinished(recordingIds:)`), qui se confirme.
     @discardableResult
     func enqueue(recordingIds: [Int64]) -> RecordingSelection.TranscriptionBatch {
         let batch = RecordingSelection.transcriptionBatch(for: recordingIds, in: recordings)
@@ -655,14 +620,6 @@ final class AppModel {
                         "Already transcribed: \(batch.alreadyTranscribed.count). They were left as they are."))
         }
         return batch
-    }
-
-    /// Retraite des fichiers déjà transcrits. Leur transcription en place est mise de côté
-    /// par le cœur avant d'être remplacée (`LibraryStore.restoreSnapshot` la rend).
-    func retranscribe(recordingIds: [Int64]) {
-        for id in recordingIds {
-            if let recording = recording(id: id) { enqueue(recording) }
-        }
     }
 
     func cancel(_ recordingId: Int64) {
@@ -688,29 +645,6 @@ final class AppModel {
     func moveJob(_ recordingId: Int64, to index: Int) {
         guard let jobQueue else { return }
         Task { await jobQueue.move(recordingId: recordingId, to: index) }
-    }
-
-    /// DIA-14 · Relance la diarisation seule avec les réglages choisis dans la feuille.
-    ///
-    /// Elle passait hors de la file : ni progression, ni annulation, et rien n'empêchait un
-    /// retraitement simultané du même fichier.
-    func rediarize(recordingId: Int64, options: DiarizationOptions) {
-        enqueueRediarization(recordingId: recordingId, choice: options)
-    }
-
-    /// Relance la diarisation seule avec les réglages que l'enregistrement porte déjà, sans
-    /// rien y inscrire : c'est la commande de menu, qui n'a pas de feuille.
-    func rediarize(recordingId: Int64) {
-        enqueueRediarization(recordingId: recordingId, choice: nil)
-    }
-
-    private func enqueueRediarization(recordingId: Int64, choice: DiarizationOptions?) {
-        let options = queuedOptions
-        let title = recording(id: recordingId)?.title ?? ""
-        withQueue {
-            await $0.enqueueRediarization(
-                recordingId: recordingId, title: title, options: options, choice: choice)
-        }
     }
 
     func job(for recordingId: Int64) -> JobItem? {
@@ -760,21 +694,9 @@ final class AppModel {
         refreshOrganisation()
     }
 
-    func deleteFolder(_ id: Int64) {
-        guard let store else { return }
-        try? store.deleteFolder(id: id)
-        refreshOrganisation()
-    }
-
     func move(recordingIds: [Int64], toFolder folderId: Int64?) {
         guard let store else { return }
         try? store.move(recordingIds: recordingIds, toFolder: folderId)
-        refreshOrganisation()
-    }
-
-    func deleteTag(_ id: Int64?) {
-        guard let store, let id else { return }
-        try? store.deleteTag(id: id)
         refreshOrganisation()
     }
 
@@ -802,14 +724,6 @@ final class AppModel {
     /// déjà pris, la boucle ne peut donc pas semer de doublons.
     func addTag(named name: String, to recordingIds: [Int64]) {
         for id in recordingIds { addTag(named: name, to: id) }
-    }
-
-    func removeTag(_ tagId: Int64, from recordingId: Int64) {
-        guard let store else { return }
-        var current = Set((try? store.tags(of: recordingId).compactMap(\.id)) ?? [])
-        current.remove(tagId)
-        try? store.setTags(current, on: recordingId)
-        refreshOrganisation()
     }
 
     func tags(of recordingId: Int64) -> [Tag] {
@@ -918,15 +832,6 @@ final class AppModel {
         try? store.update(recording)
     }
 
-    func discardAudio(recordingId: Int64) {
-        guard let store else { return }
-        try? store.discardAudio(recordingId: recordingId, workspace: workspace)
-    }
-
-    func discardAudio(recordingIds: [Int64]) {
-        for id in recordingIds { discardAudio(recordingId: id) }
-    }
-
     // MARK: - Versions précédentes d'une transcription
 
     /// Rend la version mise de côté avant un retraitement, puis remet l'enregistrement à
@@ -943,54 +848,7 @@ final class AppModel {
         return restored
     }
 
-    // MARK: - Analyse locale (section 4.10)
-
-    /// Utilise le modele du systeme quand il est disponible, sinon le service externe que
-    /// l'utilisateur a explicitement active.
-    ///
-    /// L'invite est toujours preparee par `IntelligencePrompts` : la voie externe emploie
-    /// ainsi exactement les memes consignes et les memes marqueurs de structure que la voie
-    /// locale, et la reponse suit la langue de la transcription et non celle de l'interface.
-    /// Ces invites ne sont pas des textes d'interface : elles restent en anglais et ne sont
-    /// jamais traduites, faute de quoi les marqueurs traduits ne seraient plus reconnus a
-    /// la lecture de la reponse.
-    private func completeExternally(_ request: IntelligencePrompts.Request) async throws -> String
-    {
-        let configuration = settings.externalIntelligence
-        guard configuration.isEnabled else {
-            throw TranscriberError.modelUnavailable(LocalIntelligence.availability.explanation)
-        }
-        return try await ExternalIntelligence(configuration: configuration).complete(request)
-    }
-
-    /// Aller-retour minuscule pour verifier la configuration du service externe.
-    ///
-    /// Un reglage d'analyse ne se verifie autrement qu'en lançant une analyse complete sur un
-    /// vrai fichier : plusieurs dizaines de secondes pour apprendre qu'une commande est
-    /// absente ou qu'un modele n'est pas installe.
-    func testExternalService() async throws -> String {
-        let request = IntelligencePrompts.Request(
-            instructions: "You answer in one very short sentence.",
-            prompt: "Reply with the single word: ready.")
-        let answer = try await completeExternally(request)
-        return answer.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Meme garde que la voie locale contre la reponse qui recopie la transcription.
-    ///
-    /// Un modele plus grand deraille moins, mais rien ne l'en empeche, et une transcription
-    /// rendue en guise de compte rendu ne se distingue pas d'une panne.
-    private func completeExternallyWithoutQuoting(
-        _ request: IntelligencePrompts.Request, transcript: String
-    ) async throws -> String {
-        let first = try await completeExternally(request)
-        guard LocalIntelligence.quotesTheTranscript(first, transcript: transcript) else {
-            return first
-        }
-        let second = try await completeExternally(request)
-        return LocalIntelligence.quotesTheTranscript(second, transcript: transcript)
-            ? first : second
-    }
+    // MARK: - Analyse (section 4.10)
 
     /// Moteur qui répondra aux analyses, et ce que devient le contenu envoyé, tirés du même
     /// choix.
@@ -998,109 +856,31 @@ final class AppModel {
     /// Un seul point de décision pour toutes les surfaces : le badge de la barre latérale, la
     /// ligne « Répond : » des panneaux et la feuille des noms lisent `privacy`, et ne peuvent
     /// plus dire « rien ne quitte le Mac » pendant que la transcription part chez un éditeur.
+    /// Un service activé l'emporte sur le modèle du système (`AnalysisEngine.choice`) : les
+    /// analyses passent par `AnalysisRunner(route:)` avec cette route.
     var analysisRoute: AnalysisEngine.Route {
         AnalysisEngine.resolve(
             configuration: settings.externalIntelligence,
             systemAvailability: LocalIntelligence.availability)
     }
 
-    /// Moteur qui repondra aux analyses, reglage compris.
+    /// Aller-retour minuscule pour vérifier la configuration du service externe.
     ///
-    /// Un seul point de decision pour les quatre fonctions : sans cela, le meme reglage
-    /// vaudrait pour le resume et pas pour le compte rendu, ce qui ne se voit pas.
-    var analysisEngine: AnalysisEngine { analysisRoute.engine }
-
-    func summarize(_ document: DocumentModel) async throws -> String {
-        guard let value = document.document else { return "" }
-        switch analysisEngine {
-        case .systemModel:
-            return try await LocalIntelligence().summarize(value)
-        case .externalService:
-            return try await completeExternally(
-                IntelligencePrompts.summary(
-                    transcript: LocalIntelligence().transcriptText(
-                        value, limit: LocalIntelligence.Budget.summary),
-                    language: value.recording.language))
-        case .none(let reason):
-            throw TranscriberError.modelUnavailable(reason)
+    /// Un réglage d'analyse ne se vérifiait autrement qu'en lançant une analyse complète sur
+    /// un vrai fichier : plusieurs dizaines de secondes pour apprendre qu'une commande est
+    /// absente ou qu'un modèle n'est pas installé. Le test vise le service réglé, que le
+    /// modèle du système soit disponible ou non : c'est lui qu'on règle. Ces invites ne sont
+    /// pas des textes d'interface et restent en anglais.
+    func testExternalService() async throws -> String {
+        let configuration = settings.externalIntelligence
+        guard configuration.isEnabled else {
+            throw TranscriberError.modelUnavailable(LocalIntelligence.availability.explanation)
         }
-    }
-
-    /// Noms des locuteurs déduits du contenu. Comme le résumé, le modèle local passe en
-    /// premier ; le service externe ne prend le relais que si l'utilisateur l'a activé, et
-    /// seulement sur son clic.
-    func identifySpeakerNames(_ document: DocumentModel, candidates: [String]) async throws
-        -> [SpeakerNameInference.Proposal]
-    {
-        guard let value = document.document else { return [] }
-        switch analysisEngine {
-        case .systemModel:
-            return try await LocalIntelligence().identifySpeakerNames(value, candidates: candidates)
-        case .externalService:
-            let labels = SpeakerNameInference.labels(for: value)
-            guard !labels.isEmpty else { return [] }
-            let transcript = SpeakerNameInference.transcript(
-                value, labels: labels, limit: LocalIntelligence.Budget.speakerNames)
-            let answer = try await completeExternally(
-                IntelligencePrompts.speakerNames(
-                    transcript: transcript, labels: labels.map(\.label), candidates: candidates))
-            let parsed = SpeakerNameInference.parse(answer, labels: Set(labels.map(\.label)))
-            return SpeakerNameInference.proposals(
-                from: parsed, labels: labels, transcript: transcript, candidates: candidates)
-        case .none(let reason):
-            throw TranscriberError.modelUnavailable(reason)
-        }
-    }
-
-    func digest(_ document: DocumentModel) async throws -> LocalIntelligence.MeetingDigest {
-        guard let value = document.document else { return .init() }
-        switch analysisEngine {
-        case .systemModel:
-            return try await LocalIntelligence().digest(value)
-        case .externalService:
-            // Mêmes horodatages et même budget que la voie locale : l'invite demande de citer
-            // un instant, une transcription sans horodatage rendrait cette consigne impossible
-            // à suivre et les citations cliquables ne fonctionneraient que sur un des deux
-            // chemins, sans que rien ne l'explique.
-            let transcript = LocalIntelligence().transcriptText(
-                value, limit: LocalIntelligence.Budget.digest, includeTimecodes: true)
-            let answer = try await completeExternallyWithoutQuoting(
-                IntelligencePrompts.digest(
-                    transcript: transcript, language: value.recording.language),
-                transcript: transcript)
-            return LocalIntelligence.parseDigest(answer)
-        case .none(let reason):
-            throw TranscriberError.modelUnavailable(reason)
-        }
-    }
-
-    /// Reponse a une question, les tours precedents du fil compris.
-    func answer(question: String, in document: DocumentModel, history: [ChatMessage] = [])
-        async throws -> String
-    {
-        guard let value = document.document else { return "" }
-        switch analysisEngine {
-        case .systemModel:
-            return try await LocalIntelligence().answer(
-                question: question, in: value, history: history)
-        case .externalService:
-            // Meme langue de redaction que la voie locale : celle de la question, a defaut
-            // celle du fichier. Une question est un echange avec l'utilisateur, pas un
-            // document tire de la transcription, mais la langue doit etre nommee pour que le
-            // modele la suive. Meme partage du budget aussi : l'historique se prend sur la
-            // transcription, il ne s'y ajoute pas.
-            let recalled = LocalIntelligence.recalled(history)
-            let transcript = LocalIntelligence().transcriptText(
-                value, limit: LocalIntelligence.Budget.answer - recalled.count,
-                includeTimecodes: true)
-            return try await completeExternallyWithoutQuoting(
-                IntelligencePrompts.answer(
-                    question: question, transcript: transcript, history: recalled,
-                    language: LocalIntelligence.answerLanguage(for: question, in: value)),
-                transcript: transcript)
-        case .none(let reason):
-            throw TranscriberError.modelUnavailable(reason)
-        }
+        let request = IntelligencePrompts.Request(
+            instructions: "You answer in one very short sentence.",
+            prompt: "Reply with the single word: ready.")
+        let answer = try await ExternalIntelligence(configuration: configuration).complete(request)
+        return answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - Reglages avances
@@ -1224,22 +1004,6 @@ final class AppModel {
 
     // MARK: - Recherche
 
-    func runSearch() {
-        searchTask?.cancel()
-        let query = searchText
-        guard let store, query.trimmingCharacters(in: .whitespaces).count >= 2 else {
-            searchResults = []
-            return
-        }
-        isSearching = true
-        searchTask = Task {
-            let results = (try? store.search(query)) ?? []
-            guard !Task.isCancelled else { return }
-            self.searchResults = results
-            self.isSearching = false
-        }
-    }
-
     func search(filters: SearchFilters) -> [SearchHit] {
         guard let store else { return [] }
         return (try? store.search(filters: filters)) ?? []
@@ -1256,16 +1020,6 @@ final class AppModel {
 
     func filterOptions() -> (languages: [String], speakers: [String]) {
         (try? store?.filterOptions()) ?? ([], [])
-    }
-
-    /// La langue vient du filtre de l'ecran de recherche, jamais du reglage de langue de
-    /// transcription : ce dernier decrit la langue des fichiers, pas celle de la question.
-    /// Sans argument, `SemanticIndex` detecte la langue de la requete parmi les partitions
-    /// reellement indexees.
-    func semanticSearch(_ filters: SearchFilters) throws -> [SemanticIndex.Result] {
-        guard let store else { return [] }
-        return try SemanticIndex(store: store)
-            .search(filters.query, filters: filters, language: filters.language)
     }
 
     func open(hit: SearchHit) {
@@ -1319,6 +1073,9 @@ struct StartupProblem: Equatable {
     let canRetry: Bool
     /// Emplacement de la bibliothèque concernée, pour l'afficher dans le Finder.
     let path: String?
+    /// Cause en termes techniques pour le journal de diagnostic, qui se lit en anglais :
+    /// `message` suit la langue de l'interface.
+    let diagnostic: String
 
     init(_ error: Error) {
         if let opening = error as? DatabaseOpeningError {
@@ -1326,11 +1083,14 @@ struct StartupProblem: Equatable {
             suggestion = opening.recoverySuggestion
             canRetry = opening.canRetry
             path = opening.path
+            diagnostic = String(describing: opening)
         } else {
             message = error.localizedDescription
             suggestion = nil
             canRetry = true
             path = nil
+            let nsError = error as NSError
+            diagnostic = "\(nsError.domain) \(nsError.code)"
         }
     }
 }

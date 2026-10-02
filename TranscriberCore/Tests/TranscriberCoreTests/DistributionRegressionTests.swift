@@ -280,6 +280,132 @@ final class DistributionRegressionTests: XCTestCase {
         XCTAssertTrue(plan.adoptable.isEmpty)
     }
 
+    /// La barre d'ensemble de l'accueil reculait quand le deuxième modèle démarrait : la
+    /// fraction se calculait sur les seuls modèles commencés, et la taille du suivant
+    /// s'ajoutait d'un coup au total. La rangée du premier restait sur « Finishing… » jusqu'à
+    /// la fin du lot, faute d'être marquée installée à sa fin.
+    func testTheWelcomeDownloadProgressNeverGoesBackWhenTheNextModelStarts() throws {
+        let catalog = ModelCatalog.descriptors
+        let first = try XCTUnwrap(catalog.first { $0.role == .transcription })
+        let second = try XCTUnwrap(catalog.first { $0.role == .diarization })
+        let plan = ModelSetupPlan.make(
+            required: [first, second],
+            states: [first, second].map {
+                ModelState(
+                    descriptor: $0, isInstalled: false, sizeOnDiskBytes: 0, location: nil,
+                    hasInterruptedDownload: false)
+            },
+            legacyCopies: [])
+        let a = first.downloadSizeBytes
+        let b = second.downloadSizeBytes
+
+        var progress = plan.downloadProgress()
+        var fractions = [progress.fraction]
+        func report(
+            _ id: String, _ stage: ModelInstallProgress.Stage, _ done: Int64, of total: Int64
+        ) {
+            progress.record(
+                ModelInstallProgress(stage: stage, completedBytes: done, totalBytes: total),
+                for: id)
+            fractions.append(progress.fraction)
+        }
+
+        report(first.id, .downloading, a / 2, of: a)
+        // Le total d'ensemble est celui du plan dès le départ : à mi-chemin du premier
+        // modèle, la barre n'en est qu'à sa part du lot.
+        XCTAssertEqual(progress.fraction, Double(a / 2) / Double(a + b), accuracy: 0.001)
+        report(first.id, .downloading, a, of: a)
+        report(first.id, .finishing, a, of: a)
+        progress.markFinished(first.id)
+        fractions.append(progress.fraction)
+        XCTAssertTrue(progress.isFinished(first.id))
+        XCTAssertNil(progress.report(for: first.id), "la rangée doit passer à « Installed »")
+
+        // Un rappel du premier modèle arrivé après sa fin ne rallume pas sa barre.
+        report(first.id, .downloading, a / 2, of: a)
+        XCTAssertNil(progress.report(for: first.id))
+
+        report(second.id, .downloading, 0, of: b)
+        report(second.id, .downloading, b / 2, of: b)
+        // Rappel plus ancien arrivé en retard.
+        report(second.id, .downloading, b / 4, of: b)
+        XCTAssertEqual(progress.report(for: second.id)?.completedBytes, b / 2)
+        report(second.id, .finishing, b, of: b)
+        progress.markFinished(second.id)
+        fractions.append(progress.fraction)
+
+        for (before, after) in zip(fractions, fractions.dropFirst()) {
+            XCTAssertLessThanOrEqual(before, after, "\(fractions)")
+        }
+        XCTAssertEqual(fractions.first, 0)
+        XCTAssertEqual(progress.fraction, 1, accuracy: 0.0001)
+    }
+
+    /// La reprise des copies de l'ancien dossier ne compte que les modèles qu'elle reprend.
+    func testTheAdoptionProgressCoversOnlyTheCopiesItTakes() throws {
+        let catalog = ModelCatalog.descriptors
+        let transcription = try XCTUnwrap(catalog.first { $0.role == .transcription })
+        let diarization = try XCTUnwrap(catalog.first { $0.role == .diarization })
+        let plan = ModelSetupPlan.make(
+            required: [transcription, diarization],
+            states: [
+                ModelState(
+                    descriptor: transcription, isInstalled: true,
+                    sizeOnDiskBytes: transcription.downloadSizeBytes, location: .workspace,
+                    hasInterruptedDownload: false),
+                ModelState(
+                    descriptor: diarization, isInstalled: true,
+                    sizeOnDiskBytes: diarization.downloadSizeBytes, location: .legacy,
+                    hasInterruptedDownload: false),
+            ],
+            legacyCopies: [
+                LegacyModelCopy(
+                    folderName: diarization.id, url: scratch.appendingPathComponent("d"),
+                    sizeOnDiskBytes: diarization.downloadSizeBytes, descriptor: diarization,
+                    isComplete: true)
+            ])
+
+        var progress = plan.adoptionProgress()
+        // Un compte rendu d'un modèle étranger à l'opération ne bouge pas la barre.
+        progress.record(
+            ModelInstallProgress(
+                stage: .verifying, completedBytes: transcription.downloadSizeBytes,
+                totalBytes: transcription.downloadSizeBytes),
+            for: transcription.id)
+        XCTAssertEqual(progress.fraction, 0)
+        progress.record(
+            ModelInstallProgress(
+                stage: .verifying, completedBytes: diarization.downloadSizeBytes / 2,
+                totalBytes: diarization.downloadSizeBytes),
+            for: diarization.id)
+        XCTAssertEqual(progress.fraction, 0.5, accuracy: 0.01)
+        progress.markFinished(diarization.id)
+        XCTAssertEqual(progress.fraction, 1, accuracy: 0.0001)
+    }
+
+    /// Au lancement, un appel déjà en cours ne démarre sa capture qu'après quelques secondes
+    /// de micro occupé, et un fichier du dossier surveillé n'entre en file qu'une fois sa
+    /// taille stable : l'accueil décidé aussitôt s'ouvrait par-dessus.
+    func testTheWelcomeWaitsAtLaunchForWhatStartsOnItsOwn() {
+        XCTAssertEqual(
+            WelcomeLaunchDelay.remaining(
+                sinceLaunch: 0.2, watchingFolder: false, watchingCalls: false),
+            0, "sans surveillance, rien ne démarre seul : l'accueil n'attend pas")
+        XCTAssertGreaterThan(
+            WelcomeLaunchDelay.remaining(
+                sinceLaunch: 0.2, watchingFolder: false, watchingCalls: true),
+            MicrophoneActivityMonitor.startDelay - 0.2)
+        XCTAssertGreaterThan(
+            WelcomeLaunchDelay.remaining(
+                sinceLaunch: 0.2, watchingFolder: true, watchingCalls: false),
+            0)
+        // Une fenêtre rouverte plus tard n'a plus rien à attendre.
+        XCTAssertEqual(
+            WelcomeLaunchDelay.remaining(
+                sinceLaunch: 120, watchingFolder: true, watchingCalls: true),
+            0)
+    }
+
     // MARK: - Signalement (D9-07)
 
     /// Le formulaire s'ouvre avec la version et la configuration ; « + », « & » et les sauts
@@ -362,6 +488,65 @@ final class DistributionRegressionTests: XCTestCase {
         XCTAssertEqual(ours.first?.category, "test")
     }
 
+    /// Les avertissements du traitement partaient sur la sortie d'erreur, perdue pour une
+    /// application lancée par le Finder et absente du journal exporté. Ils entrent désormais
+    /// dans le journal de l'application ; le détail, qui peut contenir un chemin ou un nom de
+    /// fichier, y reste masqué.
+    func testPipelineWarningsReachTheDiagnosticLogWithoutTheirDetail() throws {
+        let marker = "pipeline-\(UUID().uuidString)"
+        let detail = "/Users/marie/Entretien \(UUID().uuidString).wav"
+        let start = Date().addingTimeInterval(-1)
+
+        PipelineLogger().warning(marker, detail: detail)
+
+        let ours = try DiagnosticLog.readEntries(since: start).filter {
+            $0.message.contains(marker)
+        }
+        XCTAssertEqual(ours.count, 1, "\(ours)")
+        XCTAssertEqual(ours.first?.category, "pipeline")
+        XCTAssertEqual(ours.first?.level, "error")
+        XCTAssertFalse(ours.first?.message.contains(detail) ?? true, "\(ours)")
+    }
+
+    /// La ligne de commande garde ses avertissements sur la sortie d'erreur, qui est sa
+    /// sortie normale : là, le détail s'affiche en entier, à la personne qui l'a lancée.
+    func testPipelineWarningsAreCopiedForTheCommandLineOnly() {
+        let lines = LockedLines()
+        PipelineLogger(mirror: { lines.append($0) }).warning(
+            "Automatic note export failed", detail: "disk full")
+        XCTAssertEqual(lines.all, ["Automatic note export failed: disk full"])
+        // L'application ne copie rien : sa sortie d'erreur ne mène nulle part.
+        XCTAssertNil(PipelineLogger().mirror)
+    }
+
+    /// La surveillance du dossier ne laissait aucune trace : ni démarrage, ni fichier confié
+    /// à l'import, ni dossier disparu. Le journal exporté le dit maintenant.
+    func testFolderWatchingLeavesATraceInTheDiagnosticLog() throws {
+        let folder = scratch.appendingPathComponent("dépôt", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let start = Date().addingTimeInterval(-1)
+        let reported = LockedLines()
+        let watcher = FolderWatcher(
+            url: folder, pollInterval: 0.05, requiredStableChecks: 2, maximumWait: 60
+        ) { urls in urls.forEach { reported.append($0.lastPathComponent) } }
+        try watcher.start()
+        defer { watcher.stop() }
+
+        try Data(count: 1024).write(to: folder.appendingPathComponent("prise.wav"))
+        let deadline = Date().addingTimeInterval(5)
+        while reported.all.isEmpty, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        XCTAssertEqual(reported.all, ["prise.wav"])
+
+        let messages = try DiagnosticLog.readEntries(since: start)
+            .filter { $0.category == "folder-watch" }.map(\.message)
+        XCTAssertTrue(messages.contains { $0.hasPrefix("Folder watching started") }, "\(messages)")
+        XCTAssertTrue(messages.contains("New files handed to the import: 1"), "\(messages)")
+        // Le nom du dossier surveillé ne s'écrit pas en clair.
+        XCTAssertFalse(messages.contains { $0.contains("dépôt") }, "\(messages)")
+    }
+
     func testRecentCrashReportsAreThoseOfTranscriberOnly() throws {
         let manager = FileManager.default
         let now = Date()
@@ -383,5 +568,23 @@ final class DistributionRegressionTests: XCTestCase {
 
         XCTAssertEqual(
             found.map(\.lastPathComponent), [recent.lastPathComponent, command.lastPathComponent])
+    }
+}
+
+/// Lignes reçues depuis plusieurs fils.
+private final class LockedLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    func append(_ line: String) {
+        lock.lock()
+        lines.append(line)
+        lock.unlock()
+    }
+
+    var all: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return lines
     }
 }

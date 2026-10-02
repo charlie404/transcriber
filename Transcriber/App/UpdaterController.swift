@@ -33,10 +33,14 @@ final class UpdaterController {
     private(set) var allowsAutomaticUpdates = false
     /// Une mise à jour est prête et attend la fin d'un enregistrement pour relancer.
     private(set) var relaunchWaitsForRecording = false
+    /// Date de la dernière vérification. Lue à chaque affichage, elle restait celle de
+    /// l'ouverture des réglages : « Check Now » ne changeait rien à « Last checked ». Elle
+    /// est suivie comme les autres propriétés.
+    private(set) var lastUpdateCheckDate: Date?
 
-    /// Dit si une capture est en cours. Une relance pour installer passerait par
-    /// `applicationShouldTerminate`, qui referme la capture : rien ne se perdrait, mais
-    /// l'entretien s'arrêterait au milieu.
+    /// Dit si une capture est en cours, fermeture du fichier comprise. Une relance pour
+    /// installer passerait par `applicationShouldTerminate`, qui referme la capture : rien ne
+    /// se perdrait, mais l'entretien s'arrêterait au milieu.
     @ObservationIgnored var isRecording: @MainActor () -> Bool = {
         IntentBridge.shared.model?.isRecordingAnywhere ?? false
     }
@@ -60,21 +64,33 @@ final class UpdaterController {
         observeUpdater()
     }
 
-    var lastUpdateCheckDate: Date? { controller.updater.lastUpdateCheckDate }
-
     func checkForUpdates() {
+        guard isActive else { return }
         AppLog.updates.notice("Check for updates requested")
         controller.checkForUpdates(nil)
     }
 
     /// Écrit seulement sur un geste de l'utilisateur : Sparkle garde la valeur et relance son
     /// calendrier peu après.
+    ///
+    /// Rien en Debug : ces réglages vivent dans les préférences de l'identifiant de bundle,
+    /// partagées avec la copie installée, qu'une compilation de développement modifierait
+    /// sans que son Sparkle à elle ne soit démarré.
     func setAutomaticallyChecksForUpdates(_ value: Bool) {
+        guard isActive else { return }
         controller.updater.automaticallyChecksForUpdates = value
     }
 
     func setAutomaticallyDownloadsUpdates(_ value: Bool) {
+        guard isActive else { return }
         controller.updater.automaticallyDownloadsUpdates = value
+    }
+
+    /// Relit la date après un cycle de vérification, au cas où Sparkle l'écrirait sans la
+    /// publier par KVO : la documentation ne la dit pas observable, contrairement aux autres.
+    fileprivate func refreshLastUpdateCheckDate() {
+        let date = controller.updater.lastUpdateCheckDate
+        if date != lastUpdateCheckDate { lastUpdateCheckDate = date }
     }
 
     /// Les propriétés de l'updater sont observables par KVO et changent sur le fil principal ;
@@ -82,7 +98,10 @@ final class UpdaterController {
     /// chaque affichage.
     private func observeUpdater() {
         let updater = controller.updater
-        func follow(_ path: KeyPath<SPUUpdater, Bool>, into apply: @escaping (UpdaterController, Bool) -> Void) {
+        func follow<Value>(
+            _ path: KeyPath<SPUUpdater, Value>,
+            into apply: @escaping (UpdaterController, Value) -> Void
+        ) {
             updater.publisher(for: path)
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] value in
@@ -97,6 +116,7 @@ final class UpdaterController {
         follow(\.automaticallyChecksForUpdates) { $0.automaticallyChecksForUpdates = $1 }
         follow(\.automaticallyDownloadsUpdates) { $0.automaticallyDownloadsUpdates = $1 }
         follow(\.allowsAutomaticUpdates) { $0.allowsAutomaticUpdates = $1 }
+        follow(\.lastUpdateCheckDate) { $0.lastUpdateCheckDate = $1 }
     }
 
     /// Diffère la relance jusqu'à la fin de la capture, vérifiée toutes les deux secondes.
@@ -127,6 +147,13 @@ private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
         owner.relaunchAfterRecording(installHandler)
         return true
     }
+
+    func updater(
+        _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
+        error: (any Error)?
+    ) {
+        owner?.refreshLastUpdateCheckDate()
+    }
 }
 
 /// Transcriber ▸ Rechercher les mises à jour…
@@ -135,6 +162,6 @@ struct CheckForUpdatesMenuItem: View {
 
     var body: some View {
         Button("Check for Updates…") { updater.checkForUpdates() }
-            .disabled(!updater.canCheckForUpdates)
+            .disabled(!updater.isActive || !updater.canCheckForUpdates)
     }
 }

@@ -645,6 +645,69 @@ final class AutomationRegressionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: workspace.path))
     }
 
+    // MARK: - Un espace de travail mal tapé n'est pas créé
+
+    /// Une faute dans `--workspace` créait une bibliothèque vide à l'endroit mal tapé : `list`
+    /// répondait par une liste vide, et un agent branché par `mcp` lisait une bibliothèque
+    /// vide sans qu'aucune erreur ne le signale. Les commandes qui ne font pas entrer
+    /// d'enregistrement refusent désormais un dossier absent, sans rien créer.
+    func testReadingCommandsRefuseAWorkspaceThatDoesNotExist() throws {
+        let missing = try makeTemporaryDirectory()
+            .appendingPathComponent("Bibliotheque mal tapee", isDirectory: true)
+        let commands: [[String]] = [
+            ["list"], ["search", "budget"], ["export", "1"], ["speakers", "1"], ["folders"],
+            ["tags"], ["notes", "1"], ["semantic", "search", "budget"], ["templates"], ["mcp"],
+        ]
+        for command in commands {
+            let run = try runCLI(command + ["--workspace", missing.path])
+            let name = command.joined(separator: " ")
+            XCTAssertEqual(run.status, 1, name)
+            XCTAssertTrue(run.errorOutput.contains("does not exist"), "\(name): \(run.errorOutput)")
+            XCTAssertTrue(run.errorOutput.contains(missing.path), "\(name): \(run.errorOutput)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path), name)
+        }
+
+        // La variable d'environnement désigne l'espace aussi sûrement que l'option.
+        let viaEnvironment = try runCLI(
+            ["list"], environment: ["TRANSCRIBER_WORKSPACE": missing.path])
+        XCTAssertEqual(viaEnvironment.status, 1)
+        XCTAssertTrue(
+            viaEnvironment.errorOutput.contains("does not exist"), viaEnvironment.errorOutput)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+
+        // Un dossier qui existe, même vide, reste ouvert comme avant.
+        try FileManager.default.createDirectory(at: missing, withIntermediateDirectories: true)
+        let existing = try runCLI(["list", "--workspace", missing.path])
+        XCTAssertEqual(existing.status, 0, existing.errorOutput)
+    }
+
+    /// Les commandes qui font entrer des enregistrements (et les outils qu'elles demandent)
+    /// gardent le droit de créer leur bibliothèque ; l'espace par défaut, que personne n'a
+    /// pu mal taper, se crée toujours.
+    func testOnlyTheCommandsThatAddRecordingsMayCreateANamedWorkspace() throws {
+        let missing = try makeTemporaryDirectory().appendingPathComponent("absent").path
+        let file = try makeTemporaryDirectory().appendingPathComponent("fichier")
+        try Data("x".utf8).write(to: file)
+        func refusal(_ command: String, _ arguments: [String] = [], at path: String? = missing)
+            -> String?
+        {
+            CommandLineWorkspaceCheck.refusal(
+                command: command, arguments: arguments, workspacePath: path)
+        }
+
+        XCTAssertNil(refusal("transcribe", ["a.wav"]))
+        XCTAssertNil(refusal("record", ["sortie.wav"]))
+        XCTAssertNil(refusal("download", ["https://example.org/v"]))
+        XCTAssertNil(refusal("downloader", ["install"]))
+        XCTAssertNotNil(refusal("downloader", ["status"]))
+        XCTAssertNotNil(refusal("notes", ["1"]))
+        XCTAssertNotNil(refusal("recover"))
+        XCTAssertNotNil(refusal("purge"))
+        XCTAssertNil(refusal("list", at: nil), "l'espace par défaut se crée toujours")
+        XCTAssertNil(refusal("list", at: file.deletingLastPathComponent().path))
+        XCTAssertNotNil(refusal("list", at: file.path), "un fichier n'est pas un espace")
+    }
+
     func testRejectsARecordingDurationThatIsNotAPositiveNumber() throws {
         let workspace = try makeTemporaryDirectory()
         for value in ["-1", "30s", "inf"] {

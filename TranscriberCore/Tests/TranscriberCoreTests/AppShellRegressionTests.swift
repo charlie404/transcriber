@@ -70,6 +70,50 @@ final class AppShellRegressionTests: XCTestCase {
         XCTAssertEqual(CallRecordingPolicy.sources(screenRecording: .granted), .both)
     }
 
+    // MARK: - Notifications d'une capture de la barre des menus
+
+    func testADiskAlmostFullIsAnnouncedOnceWhateverTheTimeLeft() {
+        // Le temps restant change à chaque relevé : la même alerte revenait toutes les cinq
+        // secondes tant qu'on la distinguait par sa valeur.
+        XCTAssertEqual(
+            CaptureAlert.diskAlmostFull(remainingSeconds: 540).noticeKind,
+            CaptureAlert.diskAlmostFull(remainingSeconds: 300).noticeKind)
+        XCTAssertNotEqual(CaptureAlert.diskFull.noticeKind, CaptureAlert.writeFailed("I/O").noticeKind)
+        XCTAssertNotEqual(
+            CaptureAlert.diskFull.noticeKind,
+            CaptureAlert.diskAlmostFull(remainingSeconds: 60).noticeKind)
+
+        var notices = CaptureNotices()
+        XCTAssertEqual(
+            notices.newNotices(in: [.diskAlmostFull(remainingSeconds: 540)], startedByCall: true),
+            [.diskAlmostFull(remainingSeconds: 540)])
+        XCTAssertEqual(
+            notices.newNotices(in: [.diskAlmostFull(remainingSeconds: 535)], startedByCall: true),
+            [])
+        // Le disque plein qui suit est une autre anomalie : il s'annonce, une fois.
+        XCTAssertEqual(notices.newNotices(in: [.diskFull], startedByCall: true), [.diskFull])
+        XCTAssertEqual(notices.newNotices(in: [.diskFull], startedByCall: true), [])
+    }
+
+    func testAManualCaptureAnnouncesOnlyWhatRequiresStopping() {
+        // Une capture lancée à la main a quelqu'un devant le menu : seul ce qui impose
+        // l'arrêt mérite une notification.
+        var notices = CaptureNotices()
+        XCTAssertEqual(
+            notices.newNotices(
+                in: [.diskAlmostFull(remainingSeconds: 300), .microphoneSilent],
+                startedByCall: false),
+            [])
+        XCTAssertEqual(
+            notices.newNotices(
+                in: [.writeFailed("Volume ejected"), .microphoneSilent], startedByCall: false),
+            [.writeFailed("Volume ejected")])
+        XCTAssertEqual(
+            notices.newNotices(
+                in: [.writeFailed("Volume ejected"), .microphoneSilent], startedByCall: false),
+            [])
+    }
+
     // MARK: - Préférences
 
     private func makeDefaults() throws -> UserDefaults {

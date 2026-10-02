@@ -133,7 +133,8 @@ let usage = """
       --quiet, -q               No progress and no engine logs
 
     OTHER OPTIONS
-      --workspace <path>        Library location
+      --workspace <path>        Library location. Only transcribe, record and download
+                                create it when the folder does not exist
       --with <model>            Second model for the comparison
       --sources <mic|system|both>   Recording sources
       --seconds <n>             Recording duration; otherwise Return or Ctrl-C stops
@@ -225,6 +226,14 @@ struct CLI {
                 exit(1)
             }
 
+            // Une faute dans le chemin désigné créait une bibliothèque vide à sa place : une
+            // commande qui lit, ou un agent branché par `mcp`, la lisait sans erreur.
+            if let refusal = CommandLineWorkspaceCheck.refusal(
+                command: command, arguments: positional, workspacePath: config.workspacePath)
+            {
+                printError(refusal)
+                exit(1)
+            }
             let workspace = config.workspace
             try workspace.prepare()
             let database = try AppDatabase.open(at: workspace.databaseURL)
@@ -287,12 +296,15 @@ struct CLI {
         let recordings = result.imported + result.duplicates
         guard !recordings.isEmpty else { throw CLIError.usage("no usable file") }
 
+        // Les avertissements du traitement s'affichent aussi ici : la sortie d'erreur est la
+        // sortie normale de la commande, et `--quiet` la fait taire pendant le traitement.
         let pipeline = TranscriptionPipeline(
             store: store,
             workspace: workspace,
             transcriptionEngine: ParakeetEngine(
                 modelId: config.asrModelId, computeUnits: config.computeUnits),
-            diarizationEngine: FluidDiarizationEngine(computeUnits: config.computeUnits))
+            diarizationEngine: FluidDiarizationEngine(computeUnits: config.computeUnits),
+            logsToStandardError: true)
 
         // Avec --json, la sortie standard porte tout : -o ne désigne rien à créer.
         let target =

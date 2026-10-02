@@ -1,5 +1,6 @@
 import CoreServices
 import Foundation
+import OSLog
 
 /// Surveillance d'un dossier : tout nouveau fichier déposé est signalé pour traitement (IMP-07).
 ///
@@ -105,6 +106,12 @@ public final class FolderWatcher: @unchecked Sendable {
         init(_ watcher: FolderWatcher) { self.watcher = watcher }
     }
 
+    /// Journal de l'application, joint à un signalement : la surveillance tourne sans
+    /// fenêtre, et rien d'autre ne dit après coup si un fichier lui a échappé. Le chemin du
+    /// dossier y reste masqué.
+    private static let log = Logger(
+        subsystem: DiagnosticLog.applicationSubsystem, category: "folder-watch")
+
     private let url: URL
     private let queue = DispatchQueue(label: "com.boldhouse.transcriber.folderwatcher")
     private let pollInterval: Double
@@ -178,10 +185,16 @@ public final class FolderWatcher: @unchecked Sendable {
 
     public func start() throws {
         stop()
-        try Self.checkReadable(url)
-        try queue.sync {
-            scans = 0
-            try prepareRoots()
+        do {
+            try Self.checkReadable(url)
+            try queue.sync {
+                scans = 0
+                try prepareRoots()
+            }
+        } catch {
+            Self.log.error(
+                "Folder watching refused: \(error.localizedDescription, privacy: .private)")
+            throw error
         }
         // Les événements sont demandés depuis cet instant, avant le premier parcours : ce qui
         // change pendant qu'il tourne arrive ensuite par FSEvents, rien ne passe entre les deux.
@@ -234,6 +247,7 @@ public final class FolderWatcher: @unchecked Sendable {
         stream = created
         lock.unlock()
         FSEventStreamStart(created)
+        Self.log.notice("Folder watching started: \(self.url.path, privacy: .private)")
     }
 
     public func stop() {
@@ -402,6 +416,7 @@ public final class FolderWatcher: @unchecked Sendable {
                 queue.async { [weak self] in
                     guard let self, !self.isStopped else { return }
                     self.stop()
+                    Self.log.error("Watched folder disappeared, watching stopped")
                     self.onFailure?(.folderMissing(path))
                 }
                 return
@@ -553,6 +568,7 @@ public final class FolderWatcher: @unchecked Sendable {
 
         if !ready.isEmpty {
             saveState()
+            Self.log.notice("New files handed to the import: \(ready.count, privacy: .public)")
             onNewFiles(ready.sorted { $0.path < $1.path })
         }
         schedulePoll()
@@ -575,9 +591,16 @@ public final class FolderWatcher: @unchecked Sendable {
             path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
         }
         let state = State(folder: url.path, known: relative.sorted())
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        try? FileManager.default.createDirectory(
-            at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: stateURL, options: .atomic)
+        // Sans cet état, le lancement suivant ne sait plus quels fichiers ont déjà été
+        // importés : l'échec ne bloque rien, mais il doit laisser une trace.
+        do {
+            let data = try JSONEncoder().encode(state)
+            try FileManager.default.createDirectory(
+                at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: stateURL, options: .atomic)
+        } catch {
+            Self.log.error(
+                "Watched folder state not saved: \(error.localizedDescription, privacy: .private)")
+        }
     }
 }

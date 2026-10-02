@@ -11,10 +11,20 @@ extension AppModel {
     ///
     /// L'état de préparation compte : pendant qu'une capture micro et système attendait
     /// ScreenCaptureKit, le moniteur d'appel voyait le micro s'allumer et lançait une seconde
-    /// capture, qui écrasait la première.
+    /// capture, qui écrasait la première. La fermeture du fichier compte aussi : une relance
+    /// pour installer une mise à jour, ou ⌘Q, l'interrompait, et l'enregistrement restait
+    /// sans fin d'en-tête ni ligne en base.
     var isRecordingAnywhere: Bool {
         if case .preparing = recorder.state { return true }
-        return recorder.isRecording || isMenuBarRecording || isMenuBarStarting
+        return recorder.isRecording || isMenuBarCaptureActive
+    }
+
+    /// Une capture de la barre des menus tient le micro ou son fichier, de sa préparation à
+    /// la fermeture du fichier. L'icône reste dans la barre des menus pendant tout ce temps,
+    /// même masquée dans les réglages : c'est par elle que la capture s'arrête et que l'on
+    /// voit qu'elle se termine.
+    var isMenuBarCaptureActive: Bool {
+        isMenuBarStarting || isMenuBarRecording || isMenuBarStopping
     }
 
     /// Referme proprement la capture en cours avant que l'application ne quitte.
@@ -25,7 +35,18 @@ extension AppModel {
     /// propre vaut mieux qu'une réparation : il verse l'enregistrement en bibliothèque avec
     /// sa durée exacte.
     func finishRecordingBeforeQuitting() async {
-        if isMenuBarRecording { await stopMenuBarRecording() }
+        // Une capture qui démarre encore (le son du système attend ScreenCaptureKit) est
+        // attendue, dix secondes au plus, pour être refermée comme les autres : quitter
+        // pendant son démarrage laissait un fichier ouvert.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while isMenuBarStarting, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // Rien à proposer en fenêtre : l'application se ferme, et ce qui n'a pas pu être
+        // refermé est retrouvé au lancement suivant.
+        if isMenuBarRecording || isMenuBarStopping {
+            await stopMenuBarRecording(offeringRecovery: false)
+        }
         if recorder.isRecording, let result = await recorder.stop() { importRecording(result) }
     }
 
@@ -92,6 +113,7 @@ extension AppModel {
         menuBarSession = session
         isMenuBarRecording = true
         menuBarWarning = nil
+        menuBarMustStop = false
         watchMenuBarCapture(session, sources: sources)
         let started = Date()
         menuBarTimer = Task { [weak self] in
@@ -136,18 +158,44 @@ extension AppModel {
         }
     }
 
-    /// - Parameter transcribe: vrai pour « Arrêter et transcrire », qui transcrit quel que
-    ///   soit le réglage d'import ; nil pour suivre ce réglage.
-    func stopMenuBarRecording(transcribe: Bool? = nil) async {
+    /// - Parameters:
+    ///   - transcribe: vrai pour « Arrêter et transcrire », qui transcrit quel que soit le
+    ///     réglage d'import ; nil pour suivre ce réglage.
+    ///   - offeringRecovery: faux en quittant, où la fenêtre de reprise n'aurait pas le temps
+    ///     de s'afficher.
+    func stopMenuBarRecording(transcribe: Bool? = nil, offeringRecovery: Bool = true) async {
+        // Un arrêt déjà en cours est attendu, pas doublé : sa fin vaut pour les deux.
+        if let stopping = menuBarStopTask {
+            await stopping.value
+            return
+        }
         guard let session = menuBarSession else { return }
         let wasCall = menuBarStartedByCall
         menuBarTimer?.cancel()
         menuBarWatch?.cancel()
         isMenuBarRecording = false
+        isMenuBarStopping = true
         menuBarStartedByCall = false
         releaseCallMonitorIfUnneeded()
         menuBarElapsed = 0
         menuBarSession = nil
+        let stopping = Task {
+            await self.closeMenuBarCapture(
+                session, wasCall: wasCall, transcribe: transcribe,
+                offeringRecovery: offeringRecovery)
+        }
+        menuBarStopTask = stopping
+        await stopping.value
+        menuBarStopTask = nil
+        isMenuBarStopping = false
+        menuBarWarning = nil
+        menuBarMustStop = false
+        menuBarFallbackNote = nil
+    }
+
+    private func closeMenuBarCapture(
+        _ session: RecordingSession, wasCall: Bool, transcribe: Bool?, offeringRecovery: Bool
+    ) async {
         do {
             let result = try await session.stop()
             importRecording(result, transcribe: transcribe)
@@ -158,26 +206,40 @@ extension AppModel {
                     recordingId: selection)
             }
         } catch {
-            // Une écriture qui a échoué en cours de route rend le fichier tronqué : sans ce
-            // message, la barre des menus se contentait de ne rien importer.
-            menuBarError = error.localizedDescription
+            // Une écriture qui a échoué en cours de route (disque plein, volume débranché)
+            // fait échouer l'arrêt. Le début de la capture est pourtant sur le disque : il est
+            // proposé aussitôt, comme après l'échec d'un arrêt dans la fenêtre, au lieu de
+            // n'apparaître qu'au lancement suivant. La feuille vit dans la fenêtre principale,
+            // que le mode discret laisse souvent fermée.
+            var message = error.localizedDescription
+            if offeringRecovery {
+                offerRecoveryAfterFailedStop()
+                if presentRecordingRecovery {
+                    message +=
+                        "\n"
+                        + String(
+                            localized:
+                                "What was recorded until then is offered in the Transcriber window.")
+                    IntentBridge.shared.showMainWindow()
+                }
+            }
+            menuBarError = message
             if wasCall {
-                AppNotifications.post(
-                    title: String(localized: "Recording failed"), body: error.localizedDescription)
+                AppNotifications.post(title: String(localized: "Recording failed"), body: message)
             }
         }
-        menuBarWarning = nil
-        menuBarFallbackNote = nil
     }
 
     /// Une capture sans fenêtre n'a aucun vumètre pour trahir un micro muet ou un flux mort.
     /// Le guet est celui du cœur, le même que celui de la fenêtre : celui de la barre des
     /// menus ne voyait ni un son du système tari ni un micro qui ne livre que des zéros.
+    ///
+    /// Ce qui mérite une notification, et une seule fois, est décidé par `CaptureNotices`.
     private func watchMenuBarCapture(_ session: RecordingSession, sources: CaptureSources) {
         menuBarWatch?.cancel()
         menuBarWatch = Task { [weak self] in
             var watch = CaptureWatch(sources: sources)
-            var notified: Set<CaptureAlert> = []
+            var notices = CaptureNotices()
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 let report = await session.captureDiagnostics
@@ -185,14 +247,16 @@ extension AppModel {
                 let alerts = watch.review(report)
                 self.menuBarWarning =
                     alerts.isEmpty ? nil : alerts.map(\.message).joined(separator: " · ")
-                // Une capture lancée par un appel n'a personne devant le menu : une anomalie
-                // nouvelle s'annonce une fois.
-                if self.menuBarStartedByCall {
-                    for alert in alerts where notified.insert(alert).inserted {
-                        AppNotifications.post(
-                            title: String(localized: "Call recording problem"),
-                            body: alert.message, category: AppNotifications.callCategory)
-                    }
+                self.menuBarMustStop = alerts.contains(where: \.requiresStopping)
+                // La notification porte le bouton d'arrêt.
+                for alert in notices.newNotices(
+                    in: alerts, startedByCall: self.menuBarStartedByCall)
+                {
+                    AppNotifications.post(
+                        title: self.menuBarStartedByCall
+                            ? String(localized: "Call recording problem")
+                            : String(localized: "Recording problem"),
+                        body: alert.message, category: AppNotifications.callCategory)
                 }
             }
         }

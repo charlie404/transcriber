@@ -26,8 +26,10 @@ final class ModelSetup {
     }
 
     private(set) var plan: ModelSetupPlan?
-    /// Avancement par modèle, téléchargement ou vérification d'une copie reprise.
-    private(set) var progress: [String: ModelInstallProgress] = [:]
+    /// Avancement de l'opération en cours, téléchargement ou reprise des copies. Gardé
+    /// jusqu'à la relecture du plan qui la suit : les rangées des modèles installés
+    /// retombaient sinon sur « À télécharger » le temps de cette relecture.
+    private(set) var progress: ModelSetupPlan.Progress?
     private(set) var isDownloading = false
     private(set) var isAdopting = false
     private(set) var problem: String?
@@ -68,13 +70,11 @@ final class ModelSetup {
         plan = await Task.detached { ModelSetupPlan.current(required: required) }.value
     }
 
-    /// Avancement d'ensemble, entre 0 et 1, sur les modèles en cours.
+    /// Avancement d'ensemble, entre 0 et 1, sur tous les modèles de l'opération : il ne
+    /// recule pas quand le modèle suivant démarre (`ModelSetupPlan.Progress`).
     var overallFraction: Double? {
-        guard isBusy, !progress.isEmpty else { return nil }
-        let total = progress.values.reduce(Int64(0)) { $0 + $1.totalBytes }
-        guard total > 0 else { return nil }
-        let done = progress.values.reduce(Int64(0)) { $0 + $1.completedBytes }
-        return min(1, Double(done) / Double(total))
+        guard isBusy, let progress else { return nil }
+        return progress.fraction
     }
 
     // MARK: - Téléchargement
@@ -83,10 +83,11 @@ final class ModelSetup {
     /// « Autoriser le téléchargement des modèles » ne régit que les téléchargements qu'un
     /// traitement lance de lui-même.
     func downloadMissing(model: AppModel) {
-        guard !isBusy, let missing = plan?.missing, !missing.isEmpty else { return }
+        guard !isBusy, let plan, !plan.missing.isEmpty else { return }
+        let missing = plan.missing
         isDownloading = true
         problem = nil
-        progress = [:]
+        progress = plan.downloadProgress()
         AppLog.setup.notice("Downloading \(missing.count) model(s) from the welcome window")
         task = Task {
             for descriptor in missing {
@@ -95,6 +96,7 @@ final class ModelSetup {
                     try await ModelCatalog.install(descriptor) { value in
                         Task { @MainActor in self.record(value, for: id) }
                     }
+                    self.progress?.markFinished(id)
                 } catch is CancellationError {
                     AppLog.setup.notice("Model download cancelled")
                     break
@@ -107,8 +109,8 @@ final class ModelSetup {
                 }
             }
             self.isDownloading = false
-            self.progress = [:]
             await self.refresh(model: model)
+            self.progress = nil
         }
     }
 
@@ -122,10 +124,11 @@ final class ModelSetup {
     /// de chaque fichier. L'original reste en place : une autre application bâtie sur
     /// FluidAudio peut s'en servir, et Réglages ▸ Modèles permet de le supprimer.
     func adoptLegacyCopies(model: AppModel) {
-        guard !isBusy, let copies = plan?.adoptable, !copies.isEmpty else { return }
+        guard !isBusy, let plan, !plan.adoptable.isEmpty else { return }
+        let copies = plan.adoptable
         isAdopting = true
         problem = nil
-        progress = [:]
+        progress = plan.adoptionProgress()
         task = Task {
             for copy in copies {
                 guard let id = copy.descriptor?.id else { continue }
@@ -133,6 +136,7 @@ final class ModelSetup {
                     try await ModelCatalog.adopt(copy, removingOriginal: false) { value in
                         Task { @MainActor in self.record(value, for: id) }
                     }
+                    self.progress?.markFinished(id)
                     AppLog.setup.notice("Model copy adopted from the former FluidAudio folder")
                 } catch is CancellationError {
                     break
@@ -143,22 +147,17 @@ final class ModelSetup {
                 }
             }
             self.isAdopting = false
-            self.progress = [:]
             await self.refresh(model: model)
+            self.progress = nil
         }
     }
 
     /// Les rappels d'avancement passent chacun par une tâche : ils peuvent arriver dans le
-    /// désordre, et une valeur plus ancienne ne doit pas faire reculer la barre. Un rappel
-    /// arrivé après la fin ne doit pas non plus laisser une barre à côté d'un modèle installé.
+    /// désordre ou après la fin du modèle. `ModelSetupPlan.Progress` écarte ceux qui feraient
+    /// reculer la barre ou rallumeraient celle d'un modèle installé.
     private func record(_ value: ModelInstallProgress, for id: String) {
         guard isBusy else { return }
-        if let current = progress[id], current.stage == value.stage,
-            current.completedBytes > value.completedBytes
-        {
-            return
-        }
-        progress[id] = value
+        progress?.record(value, for: id)
     }
 
     // MARK: - Préparation des moteurs
@@ -169,11 +168,16 @@ final class ModelSetup {
     /// seconde et demie ensuite. Payée ici, l'attente ne tombe plus sur le premier fichier,
     /// figé sur « Diarisation 45 % » sans explication. Seulement quand les modèles sont là :
     /// sinon la préparation les téléchargerait, ce que l'utilisateur n'a pas demandé.
+    ///
+    /// Le chargement est partagé avec le préchauffage du lancement (`AppModel.prepareEngines`) :
+    /// les deux visent le même pipeline, dont chaque moteur tient sa tâche de chargement en
+    /// cours et la rend à qui la demande, si bien que les modèles ne se chargent qu'une fois.
     func prepareEngines(model: AppModel) {
         guard preparation != .running, plan?.isReady == true else { return }
         guard let pipeline = model.pipeline else {
             preparation = .failed(
-                model.startupError ?? String(localized: "The library could not be opened."))
+                model.startupProblem?.message
+                    ?? String(localized: "The library could not be opened."))
             return
         }
         preparation = .running
@@ -185,6 +189,9 @@ final class ModelSetup {
                 let elapsed = clock.now - start
                 AppLog.setup.notice(
                     "Engines prepared in \(elapsed.components.seconds, privacy: .public) s")
+                // Comme après le préchauffage du lancement : des modèles chargés pour rien
+                // sont libérés si aucun fichier ne vient.
+                model.scheduleIdleRelease()
                 self.preparation = .ready
             } catch {
                 AppLog.setup.error(

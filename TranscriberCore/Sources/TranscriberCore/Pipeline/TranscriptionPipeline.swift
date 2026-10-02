@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import GRDB
+import OSLog
 
 /// Options d'un traitement, résolues par fichier (ASR-01, DIA-02, DIA-03).
 public struct ProcessingOptions: Sendable, Hashable, Codable {
@@ -198,7 +199,7 @@ public struct PipelineProgress: Sendable, Hashable {
 /// relancer ne corrompt rien et permet de reprendre là où on s'était arrêté.
 public actor TranscriptionPipeline {
 
-    private let logger = PipelineLogger()
+    private let logger: PipelineLogger
     private let store: LibraryStore
     private let workspace: Workspace
     /// Moteurs du traitement. Exposés pour que la transcription en direct partage le même
@@ -211,15 +212,21 @@ public actor TranscriptionPipeline {
     /// Téléchargeur des modèles manquants. Les tests lui donnent un transport d'essai.
     private let modelInstaller: ModelInstaller
 
+    /// - Parameter logsToStandardError: vrai pour la ligne de commande, dont la sortie
+    ///   d'erreur est la sortie normale : les avertissements s'y affichent aussi, en plus du
+    ///   journal de l'application.
     public init(
         store: LibraryStore,
         workspace: Workspace,
         transcriptionEngine: any TranscriptionEngine,
-        diarizationEngine: any DiarizationEngine
+        diarizationEngine: any DiarizationEngine,
+        logsToStandardError: Bool = false
     ) {
         self.init(
             store: store, workspace: workspace, transcriptionEngine: transcriptionEngine,
-            diarizationEngine: diarizationEngine, audioTools: .system)
+            diarizationEngine: diarizationEngine, audioTools: .system,
+            logger: PipelineLogger(
+                mirror: logsToStandardError ? PipelineLogger.standardError : nil))
     }
 
     init(
@@ -228,8 +235,10 @@ public actor TranscriptionPipeline {
         transcriptionEngine: any TranscriptionEngine,
         diarizationEngine: any DiarizationEngine,
         audioTools: AudioTools,
-        modelInstaller: ModelInstaller = ModelInstaller()
+        modelInstaller: ModelInstaller = ModelInstaller(),
+        logger: PipelineLogger = PipelineLogger()
     ) {
+        self.logger = logger
         self.store = store
         self.workspace = workspace
         self.transcriptionEngine = transcriptionEngine
@@ -354,7 +363,8 @@ public actor TranscriptionPipeline {
         } catch let error where Self.isCancellation(error) {
             throw error
         } catch {
-            logger.warning("détecteur de parole non installé : \(error.localizedDescription)")
+            logger.warning(
+                "Speech detector not installed", detail: error.localizedDescription)
         }
     }
 
@@ -578,12 +588,12 @@ public actor TranscriptionPipeline {
                     }
                 }
                 if let reason = repair.outcome.abandonedReason {
-                    logger.warning("reprise de langue abandonnee : \(reason)")
+                    logger.warning("Language repair abandoned", detail: reason)
                 } else if repair.outcome.suspected > 0 {
                     // Le nombre de passages gardés compte autant que celui des passages
                     // repris : une reprise qui n'aboutit jamais doit se voir.
                     logger.warning(
-                        "langue reprise sur \(repair.outcome.repaired) passage(s) de \(repair.outcome.suspected) suspect(s), \(repair.outcome.kept) garde(s)")
+                        "Language repaired on \(repair.outcome.repaired) of \(repair.outcome.suspected) suspect passage(s), \(repair.outcome.kept) kept")
                 }
                 merged = TranscriptMerger.merge(
                     words: merged.filter { !$0.isInaudible }.flatMap(\.words)
@@ -642,7 +652,8 @@ public actor TranscriptionPipeline {
                 do {
                     _ = try reexportNote(recordingId: recordingId, settings: options.noteExport)
                 } catch {
-                    logger.warning("export de note : \(error.localizedDescription)")
+                    logger.warning(
+                        "Automatic note export failed", detail: error.localizedDescription)
                     report.warnings.append(
                         ProcessingWarning(kind: .noteExport, message: error.localizedDescription))
                     progress(
@@ -662,7 +673,8 @@ public actor TranscriptionPipeline {
                     options.postProcessingScripts, for: document, workspace: workspace)
                 for outcome in outcomes where !outcome.succeeded {
                     logger.warning(
-                        "script \(outcome.script.name) : \(outcome.errorOutput)")
+                        "Post-processing script failed",
+                        detail: "\(outcome.script.name): \(outcome.errorOutput)")
                     // Le journal seul ne se voyait pas : l'utilisateur croyait faite une
                     // publication qui n'avait pas eu lieu.
                     guard let summary = outcome.failureSummary else { continue }
@@ -700,7 +712,8 @@ public actor TranscriptionPipeline {
             try SemanticIndex(store: store).index(recordingId: recordingId)
         } catch is SemanticIndex.LanguageFailure {
         } catch {
-            logger.warning("index de recherche par le sens : \(error.localizedDescription)")
+            logger.warning(
+                "Semantic index update failed", detail: error.localizedDescription)
         }
     }
 
@@ -933,7 +946,7 @@ public actor TranscriptionPipeline {
                 // Le fichier est transcrit sur l'audio d'origine : c'est un avertissement, pas
                 // un échec, mais il doit se voir, sans quoi l'option paraît inefficace.
                 enhancementFailed = true
-                logger.warning("traitement du son : \(error.localizedDescription)")
+                logger.warning("Audio enhancement failed", detail: error.localizedDescription)
                 report.warnings.append(
                     ProcessingWarning(
                         kind: .audioEnhancement,
@@ -1233,7 +1246,7 @@ public actor TranscriptionPipeline {
             } catch {
                 // Le fichier est transcrit en entier, ce qui ne change rien au texte. Mais
                 // l'option, cochée, paraissait inefficace : il faut dire pourquoi.
-                logger.warning("retrait des silences : \(error.localizedDescription)")
+                logger.warning("Silence skipping failed", detail: error.localizedDescription)
                 report.warnings.append(
                     ProcessingWarning(
                         kind: .silenceSkipping,
@@ -1469,10 +1482,43 @@ struct DurationEstimator: Sendable {
     }
 }
 
-/// Journal minimal du pipeline : un avertissement ne doit pas passer inaperçu, sans pour
-/// autant interrompre un traitement qui a abouti.
+/// Journal du pipeline : un avertissement ne doit pas passer inaperçu, sans pour autant
+/// interrompre un traitement qui a abouti.
+///
+/// Il écrivait sur la sortie d'erreur, qui ne mène nulle part pour une application lancée
+/// par le Finder : rien n'en restait, pas même dans le journal joint à un signalement. Il
+/// écrit désormais dans le journal de l'application, que `DiagnosticLog` relit. L'événement
+/// est en clair ; le détail (message d'erreur, sortie d'un script) peut contenir un chemin
+/// ou un nom de fichier, et y reste masqué. Jamais de titre ni de texte de transcription.
 struct PipelineLogger: Sendable {
-    func warning(_ message: String) {
-        FileHandle.standardError.write(Data("[transcriber] \(message)\n".utf8))
+
+    private static let log = Logger(
+        subsystem: DiagnosticLog.applicationSubsystem, category: "pipeline")
+
+    /// Copie de chaque avertissement, en clair, pour la ligne de commande ; nil dans
+    /// l'application.
+    let mirror: (@Sendable (String) -> Void)?
+
+    init(mirror: (@Sendable (String) -> Void)? = nil) {
+        self.mirror = mirror
+    }
+
+    /// Sortie d'erreur de la ligne de commande. `--quiet` la fait taire pendant le
+    /// traitement (`StandardErrorSilencer`), comme le reste des messages des moteurs.
+    static let standardError: @Sendable (String) -> Void = { line in
+        FileHandle.standardError.write(Data("[transcriber] \(line)\n".utf8))
+    }
+
+    /// - Parameters:
+    ///   - event: ce qui s'est passé, en anglais, sans donnée propre à l'utilisateur.
+    ///   - detail: la cause, masquée dans le journal.
+    func warning(_ event: String, detail: String? = nil) {
+        if let detail {
+            Self.log.warning("\(event, privacy: .public): \(detail, privacy: .private)")
+            mirror?("\(event): \(detail)")
+        } else {
+            Self.log.warning("\(event, privacy: .public)")
+            mirror?(event)
+        }
     }
 }

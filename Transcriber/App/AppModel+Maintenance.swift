@@ -58,42 +58,6 @@ extension AppModel {
 
     // MARK: - Index de la recherche par le sens
 
-    /// Met l'index à jour : seuls les fichiers nouveaux, retraités ou corrigés depuis la
-    /// dernière indexation sont recalculés.
-    ///
-    /// Chaque clic recalculait toute la bibliothèque, un quart d'heure à 200 heures pour
-    /// quelques fichiers nouveaux.
-    func buildSemanticIndex() async -> String {
-        guard let store else { return "" }
-        indexingProgress = 0
-        defer { indexingProgress = 0 }
-        let outcome: Result<(SemanticIndex.RefreshReport, SemanticIndex.Status), Error> =
-            await Task.detached {
-                Result {
-                    let index = SemanticIndex(store: store)
-                    let report = try index.refresh { fraction in
-                        Task { @MainActor in self.indexingProgress = fraction }
-                    }
-                    return (report, try index.status())
-                }
-            }.value
-        switch outcome {
-        case .failure(let error):
-            return error.localizedDescription
-        case .success(let (report, status)):
-            let uncovered = status.unsupportedRecordings.values.reduce(0, +)
-            var parts: [String] = []
-            parts.append(
-                report.indexedRecordings == 0
-                    ? String(localized: "The index is already up to date.")
-                    : String(localized: "Files indexed: \(report.indexedRecordings)."))
-            if uncovered > 0 {
-                parts.append(String(localized: "Files in a language not covered: \(uncovered)."))
-            }
-            return parts.joined(separator: " ")
-        }
-    }
-
     /// Ce que l'index sait de la bibliothèque : fichiers à indexer, langues non couvertes.
     func semanticIndexStatus() async -> SemanticIndex.Status? {
         guard let store else { return nil }

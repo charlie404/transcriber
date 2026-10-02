@@ -188,7 +188,9 @@ struct WelcomeView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(plan.items.enumerated()), id: \.element.id) { index, item in
                         if index > 0 { Divider() }
-                        ModelSetupRow(item: item, progress: setup.progress[item.id])
+                        ModelSetupRow(
+                            item: item, progress: setup.progress?.report(for: item.id),
+                            justInstalled: setup.progress?.isFinished(item.id) == true)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -337,6 +339,8 @@ struct WelcomeView: View {
 private struct ModelSetupRow: View {
     let item: ModelSetupPlan.Item
     let progress: ModelInstallProgress?
+    /// Installé pendant l'opération en cours : le plan ne sera relu qu'à sa fin.
+    let justInstalled: Bool
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -368,7 +372,13 @@ private struct ModelSetupRow: View {
 
     @ViewBuilder
     private var status: some View {
-        if let progress, !item.isInstalled || progress.stage == .verifying {
+        // Une copie reprise de l'ancien dossier est installée pendant qu'on la vérifie : sa
+        // vérification s'affiche jusqu'au bout.
+        if justInstalled || (item.isInstalled && progress?.stage != .verifying) {
+            Label("Installed", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .font(.callout)
+        } else if let progress {
             VStack(alignment: .trailing, spacing: 2) {
                 ProgressView(value: progress.fraction)
                     .frame(width: 120)
@@ -377,10 +387,6 @@ private struct ModelSetupRow: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-        } else if item.isInstalled {
-            Label("Installed", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .font(.callout)
         } else {
             Text("To download")
                 .font(.callout)
@@ -422,13 +428,39 @@ private struct ModelSetupRow: View {
     }
 }
 
-/// Ouvre l'accueil au lancement tant qu'il n'a pas été mené à son terme.
+/// Ouvre l'accueil à l'ouverture de la fenêtre principale tant qu'il n'a pas été mené à son
+/// terme.
+///
+/// Jamais par-dessus une capture ou un traitement : un appel en cours au lancement démarre une
+/// capture, le dossier surveillé met des fichiers en file, et la reprise propose des travaux
+/// interrompus. L'accueil prenait alors le premier plan et le clavier au milieu de l'action, à
+/// quelqu'un qui n'est visiblement pas à son premier usage ; il revient à l'ouverture
+/// suivante de la fenêtre, ou par Aide ▸ Bienvenue dans Transcriber.
+///
+/// Au lancement, la capture d'un appel et la file du dossier surveillé ne démarrent que
+/// quelques secondes après l'apparition de la fenêtre : la décision attend donc qu'elles aient
+/// pu se déclarer (`WelcomeLaunchDelay`), sans rien attendre quand aucune surveillance n'est
+/// réglée.
 private struct WelcomeAtFirstLaunch: ViewModifier {
+    @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
         content.task {
             guard !ModelSetup.shared.isCompleted else { return }
+            let launched = NSRunningApplication.current.launchDate ?? Date()
+            let wait = WelcomeLaunchDelay.remaining(
+                sinceLaunch: Date().timeIntervalSince(launched),
+                watchingFolder: !(model.settings.watchedFolderPath ?? "").isEmpty,
+                watchingCalls: model.settings.automaticCallRecording)
+            if wait > 0 {
+                // Une fenêtre fermée pendant l'attente annule la tâche : rien ne s'ouvre.
+                do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            }
+            guard !ModelSetup.shared.isCompleted, !model.isRecordingAnywhere,
+                model.activeJobCount == 0, !model.presentResumePrompt,
+                !model.presentRecordingRecovery
+            else { return }
             openWindow(id: WelcomeWindow.id)
         }
     }

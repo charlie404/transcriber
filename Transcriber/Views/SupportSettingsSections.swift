@@ -10,18 +10,21 @@ struct UpdatesSettingsSection: View {
 
     var body: some View {
         Section("Updates") {
+            // Sans Sparkle démarré (compilation Debug), rien ne doit pouvoir écrire ces
+            // réglages : ils sont partagés avec la copie installée.
             Toggle(
                 "Check for Updates Automatically",
                 isOn: Binding(
                     get: { updater.automaticallyChecksForUpdates },
                     set: { updater.setAutomaticallyChecksForUpdates($0) }))
+            .disabled(!updater.isActive)
             Toggle(
                 "Download and Install Updates Automatically",
                 isOn: Binding(
                     get: { updater.automaticallyDownloadsUpdates },
                     set: { updater.setAutomaticallyDownloadsUpdates($0) })
             )
-            .disabled(!updater.allowsAutomaticUpdates)
+            .disabled(!updater.isActive || !updater.allowsAutomaticUpdates)
 
             HStack {
                 Group {
@@ -35,7 +38,7 @@ struct UpdatesSettingsSection: View {
                 .foregroundStyle(.secondary)
                 Spacer()
                 Button("Check Now") { updater.checkForUpdates() }
-                    .disabled(!updater.canCheckForUpdates)
+                    .disabled(!updater.isActive || !updater.canCheckForUpdates)
             }
 
             Text(

@@ -69,12 +69,20 @@ struct MenuBarView: View {
             if let note = model.menuBarFallbackNote {
                 self.note(note, systemImage: "mic", color: .orange)
             }
+            // Disque plein ou écriture impossible : plus rien n'arrive dans le fichier, l'arrêt
+            // est la seule issue qui garde ce qui a été capté.
             if let warning = model.menuBarWarning {
-                self.note(warning, systemImage: "exclamationmark.triangle", color: .orange)
+                self.note(
+                    warning, systemImage: "exclamationmark.triangle",
+                    color: model.menuBarMustStop ? .red : .orange)
             }
             Button("Stop and Transcribe") {
                 Task { await model.stopMenuBarRecording(transcribe: true) }
             }
+            .keyboardShortcut(model.menuBarMustStop ? .defaultAction : nil)
+        } else if model.isMenuBarStopping {
+            Label("Finishing the recording…", systemImage: "hourglass")
+                .foregroundStyle(.secondary)
         } else if model.recorder.isRecording {
             Text("A recording started from the window is running.")
                 .font(.callout)
@@ -100,21 +108,30 @@ struct MenuBarView: View {
         }
     }
 
+    /// Même présentation que la file et la bibliothèque (`ProgressPresentation`) : le menu
+    /// affichait « Préparation » sous une barre vide pendant un téléchargement de modèles que
+    /// les autres surfaces nommaient, et ne donnait ni pourcentage ni temps restant.
     @ViewBuilder
     private var processingSection: some View {
         if let running = model.jobs.first(where: { if case .running = $0.state { true } else { false } }),
             case .running(let progress) = running.state
         {
+            let shown = ProgressPresentation(progress)
             VStack(alignment: .leading, spacing: 3) {
                 Text(running.title).lineLimit(1).truncationMode(.middle)
-                if progress.isIndeterminate {
-                    ProgressView().progressViewStyle(.linear)
-                } else {
-                    ProgressView(value: progress.activityFraction ?? progress.overall)
+                PipelineProgressBar(presentation: shown)
+                HStack(spacing: 6) {
+                    Text(ProgressText.caption(shown))
+                    if let remaining = ProgressText.remaining(shown.remaining) {
+                        Text(verbatim: "· \(remaining)")
+                    }
+                    Spacer()
+                    if let percent = shown.percent {
+                        Text("\(percent)%").monospacedDigit()
+                    }
                 }
-                Text(progress.activityLabel ?? stepLabel(progress.step))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
         if model.activeJobCount > 1 {
@@ -128,17 +145,6 @@ struct MenuBarView: View {
             .font(.caption)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func stepLabel(_ step: PipelineProgress.Step) -> String {
-        switch step {
-        case .preparing: return String(localized: "Preparing")
-        case .extracting: return String(localized: "Extracting Audio")
-        case .diarizing: return String(localized: "Diarizing")
-        case .transcribing: return String(localized: "Transcribing")
-        case .merging: return String(localized: "Merging")
-        case .finishing: return String(localized: "Finishing")
-        }
     }
 
     private var automaticBinding: Binding<Bool> {

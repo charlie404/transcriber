@@ -197,8 +197,8 @@ enum ProblemReporter {
                     "Skip silences: \(yesNo(settings.removeSilences))",
                     "Identify speakers: \(yesNo(settings.identifySpeakers))",
                     "Workspace: \(workspaceKind), \(model.workspace.root.path)",
-                    "Library opened: \(model.startupError == nil ? "yes" : "no")",
-                ]),
+                    "Library opened: \(model.store != nil ? "yes" : "no")",
+                ] + (model.startupProblem.map { ["Library problem: \($0.diagnostic)"] } ?? [])),
             DiagnosticLog.Section(title: "Models", lines: models),
             DiagnosticLog.Section(
                 title: "Tools",
