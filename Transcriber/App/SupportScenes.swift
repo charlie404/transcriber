@@ -15,12 +15,14 @@ struct SupportScenes: Scene {
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+        .commandsRemoved()
 
         Window("Notices and Licenses", id: LicensesWindow.id) {
             LicensesView()
                 .preferredColorScheme(model.settings.theme.colorScheme)
         }
         .defaultSize(width: 860, height: 600)
+        .commandsRemoved()
     }
 }
 

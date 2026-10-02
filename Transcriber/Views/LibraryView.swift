@@ -61,15 +61,17 @@ struct LibraryView: View {
                 EmptyLibraryView(isTargeted: isTargeted)
             } else {
                 HSplitView {
-                    // La liste cède la place au détail, qui a besoin du texte et de
-                    // l'inspecteur côte à côte : à la largeur minimale de la fenêtre, les deux
-                    // volets partagés à parts égales rognaient le titre et l'inspecteur. Le
-                    // plancher du détail fait reculer le diviseur ; celui de la liste reste
-                    // assez large pour un titre et le filtre replié en menu.
+                    // Les bornes d'un volet ne servent qu'au glissement du diviseur : quand la
+                    // fenêtre rétrécit, `NSSplitView` garde la liste et réduit le détail sans
+                    // regarder son plancher. Mesuré à 1 180 points : liste à 420, détail réduit
+                    // à 480 alors que son contenu en réclamait 560, et l'inspecteur coupé à
+                    // droite. Le plancher du détail est donc celui que son contenu sait tenir :
+                    // en-tête à 273 points, inspecteur qui se replie sous 530 (`InspectorLayout`),
+                    // actions de la sélection multiple qui passent à la ligne.
                     recordingList
                         .frame(minWidth: 240, idealWidth: 300, maxWidth: 420, maxHeight: .infinity)
                     detail
-                        .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

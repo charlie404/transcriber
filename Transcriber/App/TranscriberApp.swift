@@ -108,6 +108,9 @@ struct TranscriberApp: App {
                 .preferredColorScheme(model.settings.theme.colorScheme)
         }
         .defaultSize(width: 900, height: 640)
+        // Une scène `Window` s'inscrit d'office dans le menu Fenêtre, même fermée : l'aide,
+        // l'accueil et les mentions y doublaient le menu Aide, qui les ouvre.
+        .commandsRemoved()
 
         // Accueil du premier lancement et mentions de licences.
         SupportScenes(model: model)
