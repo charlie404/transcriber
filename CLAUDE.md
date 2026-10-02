@@ -552,7 +552,7 @@ Traductions : `Transcriber/Localizable.xcstrings` et `Transcriber/InfoPlist.xcst
 pour l'application, `TranscriberCore/Sources/TranscriberCore/Resources/<langue>.lproj/
 Localizable.strings` pour le cœur. Neuf langues : en, fr, es, de, it, pt-BR, nl, ja, zh-Hans.
 
-Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 930 cas au 2 octobre
+Tests : XCTest, dans `TranscriberCore/Tests/TranscriberCoreTests/`, 931 cas au 2 octobre
 2026. `CoreTests.swift` porte la couverture d'origine ; les non-régressions vivent dans un
 fichier par domaine, ce qui évite qu'une correction de plus retombe dans un fichier de deux
 mille lignes : `AudioRegressionTests`, `AutomationRegressionTests` (CLI et serveur MCP),
