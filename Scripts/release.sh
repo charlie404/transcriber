@@ -26,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 APP_NAME="Transcriber"
 # Figé : il porte les préférences, les autorisations TCC et le trousseau des utilisateurs.
-BUNDLE_ID="com.boldhouse.transcriber"
+BUNDLE_ID="com.noobgang.transcriber"
 TEAM_ID="7WQ87W86NJ"
 DEPLOYMENT_TARGET="14.0"
 # Apple silicon seulement : sans ARCHS explicite, une archive Release compilerait aussi x86_64.
@@ -784,7 +784,7 @@ sign_bundle() {
     step "Signature, de l'intérieur vers l'extérieur"
     # FFmpeg et tout Mach-O rangé dans Resources : la signature de l'application les scelle comme
     # des ressources sans les signer. Le préfixe donne à ffmpeg l'identifiant
-    # com.boldhouse.transcriber.ffmpeg au lieu de « ffmpeg ».
+    # com.noobgang.transcriber.ffmpeg au lieu de « ffmpeg ».
     for path in ${RESOURCE_BINS[@]+"${RESOURCE_BINS[@]}"}; do sign "$path" --prefix "$BUNDLE_ID."; done
     for path in ${FRAMEWORKS[@]+"${FRAMEWORKS[@]}"}; do
         if [ "$(basename "$path")" = Sparkle.framework ]; then sign_sparkle "$path"; else sign "$path"; fi

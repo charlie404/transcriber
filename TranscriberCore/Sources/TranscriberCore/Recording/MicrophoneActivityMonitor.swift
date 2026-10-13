@@ -37,7 +37,7 @@ public final class MicrophoneActivityMonitor: @unchecked Sendable {
     /// écoutées.
     static let pollInterval: TimeInterval = 2
 
-    private let queue = DispatchQueue(label: "com.boldhouse.transcriber.callmonitor")
+    private let queue = DispatchQueue(label: "com.noobgang.transcriber.callmonitor")
     private let queueKey = DispatchSpecificKey<Void>()
     private let source: any InputActivitySource
     private let identity: CallActivityDetector.Identity

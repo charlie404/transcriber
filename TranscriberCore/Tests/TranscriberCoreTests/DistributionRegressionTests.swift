@@ -71,7 +71,7 @@ final class DistributionRegressionTests: XCTestCase {
     /// ouvrait une bibliothèque vide créée dans `~/Library/Application`, sans un message.
     func testTheCopiedMCPCommandKeepsTheWorkspacePathAsOneArgument() throws {
         let workspace = scratch.appendingPathComponent(
-            "Library/Application Support/com.boldhouse.transcriber", isDirectory: true)
+            "Library/Application Support/com.noobgang.transcriber", isDirectory: true)
         let command = CommandLineTool.mcpCommand(
             executable: "/usr/local/bin/transcriber", workspace: workspace)
 
@@ -439,8 +439,8 @@ final class DistributionRegressionTests: XCTestCase {
     /// Le journal ne garde que l'application et ses moteurs, et le dossier personnel n'y
     /// apparaît que sous la forme « ~ », jamais avec le nom du compte.
     func testTheDiagnosticLogHidesTheHomeFolderAndKeepsTheAppSubsystems() {
-        XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "com.boldhouse.transcriber"))
-        XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "com.boldhouse.transcriber.updates"))
+        XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "com.noobgang.transcriber"))
+        XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "com.noobgang.transcriber.updates"))
         XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "com.fluidaudio.diarization"))
         XCTAssertTrue(DiagnosticLog.isRelevant(subsystem: "FluidAudio"))
         XCTAssertFalse(DiagnosticLog.isRelevant(subsystem: "com.apple.coreml"))

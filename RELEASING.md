@@ -330,7 +330,7 @@ en ligne, et le script en crée un.
 
 9. Depuis une version précédente installée, vérifier que la mise à jour est proposée. D'après
    la documentation de Sparkle, il ne demande la permission de vérifier qu'au deuxième
-   lancement, puis vérifie toutes les 24 heures ; `defaults delete com.boldhouse.transcriber
+   lancement, puis vérifie toutes les 24 heures ; `defaults delete com.noobgang.transcriber
    SULastCheckTime` provoque la vérification au lancement suivant.
 
 ## Autorisations TCC après le passage à la version Developer ID
@@ -340,7 +340,7 @@ par son exigence désignée. Celle de la version de développement, relevée sur
 `/Applications/Transcriber.app` :
 
 ```
-identifier "com.boldhouse.transcriber" and anchor apple generic and certificate leaf[subject.CN] = "Apple Development: Charlie Bitan (3GLT8CNTB5)" and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */
+identifier "com.noobgang.transcriber" and anchor apple generic and certificate leaf[subject.CN] = "Apple Development: Charlie Bitan (3GLT8CNTB5)" and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */
 ```
 
 Celle d'une application signée Developer ID nomme l'équipe (`certificate leaf[subject.OU]`)
@@ -356,8 +356,8 @@ Si l'application paraît autorisée mais n'enregistre que du silence, défaut d�
 quand la signature change (CLAUDE.md, « Signature »), repartir de zéro :
 
 ```bash
-tccutil reset Microphone com.boldhouse.transcriber
-tccutil reset ScreenCapture com.boldhouse.transcriber
+tccutil reset Microphone com.noobgang.transcriber
+tccutil reset ScreenCapture com.noobgang.transcriber
 ```
 
 L'exigence Developer ID nomme l'équipe et l'identifiant, pas le certificat lui-même : un

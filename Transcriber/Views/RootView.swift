@@ -390,7 +390,7 @@ struct RecordingTransfer: Codable, Transferable {
 
 extension UTType {
     static let transcriberRecording = UTType(
-        exportedAs: "com.boldhouse.transcriber.recording-reference")
+        exportedAs: "com.noobgang.transcriber.recording-reference")
 }
 
 /// PRI-06 · Ce que devient le contenu, dit en permanence au bas de la barre latérale.

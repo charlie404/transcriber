@@ -5,13 +5,13 @@ import GRDB
 /// modèles compris : ils vivent dans `Models/` (voir `ModelCatalog`).
 ///
 /// Une exception, qui n'est pas une donnée : macOS tient lui-même un cache de compilation
-/// CoreML (`~/Library/Caches/com.boldhouse.transcriber/com.apple.e5rt.e5bundlecache`). Il se
+/// CoreML (`~/Library/Caches/com.noobgang.transcriber/com.apple.e5rt.e5bundlecache`). Il se
 /// reconstruit seul, et le système le purge quand la place manque.
 public struct Workspace: Sendable, Hashable {
 
     /// Identifiant de bundle figé : il porte les préférences, le conteneur, les autorisations TCC
     /// et le trousseau. Le changer après distribution ferait perdre micro, capture et réglages.
-    public static let bundleIdentifier = "com.boldhouse.transcriber"
+    public static let bundleIdentifier = "com.noobgang.transcriber"
 
     public let root: URL
 
@@ -19,7 +19,7 @@ public struct Workspace: Sendable, Hashable {
         self.root = root
     }
 
-    /// Espace de travail par défaut : `~/Library/Application Support/com.boldhouse.transcriber/`.
+    /// Espace de travail par défaut : `~/Library/Application Support/com.noobgang.transcriber/`.
     public static func `default`() -> Workspace {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return Workspace(root: base.appendingPathComponent(bundleIdentifier, isDirectory: true))

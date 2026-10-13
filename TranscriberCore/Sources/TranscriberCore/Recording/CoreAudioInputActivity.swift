@@ -42,7 +42,7 @@ protocol AudioHardwareAccess: AnyObject, Sendable {
 final class CoreAudioInputActivity: InputActivitySource, @unchecked Sendable {
 
     private let hardware: any AudioHardwareAccess
-    private let listenerQueue = DispatchQueue(label: "com.boldhouse.transcriber.callmonitor.hal")
+    private let listenerQueue = DispatchQueue(label: "com.noobgang.transcriber.callmonitor.hal")
     private var observingQueue: DispatchQueue?
     private var onChange: (@Sendable () -> Void)?
     private var systemListener: AudioObjectPropertyListenerBlock?

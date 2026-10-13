@@ -29,7 +29,7 @@ final class SystemAudioCapture: NSObject, SystemAudioSource, @unchecked Sendable
     private var converter: AVAudioConverter?
     private var targetFormat: AVAudioFormat?
     private var handler: (@Sendable ([Float], Float, Double?) -> Void)?
-    private let queue = DispatchQueue(label: "com.boldhouse.transcriber.systemaudio")
+    private let queue = DispatchQueue(label: "com.noobgang.transcriber.systemaudio")
     /// Appelé si le flux s'interrompt de lui-même. Stocker la panne dans une propriété que
     /// personne ne relisait la laissait muette : l'enregistrement continuait sans son.
     private var onFailure: (@Sendable (any Error) -> Void)?

@@ -123,10 +123,10 @@
 
       <h2>Ce qui est écrit sur votre Mac</h2>
       <ul>
-        <li>L’espace de travail, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, ou le dossier choisi dans Réglages ▸ Confidentialité ▸ Espace de travail. Il contient la bibliothèque (<code>library.sqlite</code>&nbsp;: transcriptions, locuteurs, empreintes vocales, notes, résumés, discussions), l’audio normalisé de chaque fichier (<code>Media/</code>), vos enregistrements (<code>Recordings/</code>), les modèles (<code>Models/</code>) et yt-dlp quand Transcriber l’installe (<code>Tools/</code>). Vos fichiers d’origine restent où ils sont.</li>
-        <li>Les préférences de l’application, sous l’identifiant <code>com.boldhouse.transcriber</code>, avec l’état des mises à jour (date de la dernière vérification, choix de la vérification automatique).</li>
-        <li>La clé d’API d’un service externe, si vous en saisissez une, dans le trousseau, sous le nom <code>com.boldhouse.transcriber</code>.</li>
-        <li>Le dossier <code>~/Library/Caches/com.boldhouse.transcriber/</code>&nbsp;: macOS y tient le cache de compilation des modèles CoreML, et Sparkle y prépare les mises à jour téléchargées, effacées au bout de dix jours.</li>
+        <li>L’espace de travail, <code>~/Library/Application Support/com.noobgang.transcriber/</code>, ou le dossier choisi dans Réglages ▸ Confidentialité ▸ Espace de travail. Il contient la bibliothèque (<code>library.sqlite</code>&nbsp;: transcriptions, locuteurs, empreintes vocales, notes, résumés, discussions), l’audio normalisé de chaque fichier (<code>Media/</code>), vos enregistrements (<code>Recordings/</code>), les modèles (<code>Models/</code>) et yt-dlp quand Transcriber l’installe (<code>Tools/</code>). Vos fichiers d’origine restent où ils sont.</li>
+        <li>Les préférences de l’application, sous l’identifiant <code>com.noobgang.transcriber</code>, avec l’état des mises à jour (date de la dernière vérification, choix de la vérification automatique).</li>
+        <li>La clé d’API d’un service externe, si vous en saisissez une, dans le trousseau, sous le nom <code>com.noobgang.transcriber</code>.</li>
+        <li>Le dossier <code>~/Library/Caches/com.noobgang.transcriber/</code>&nbsp;: macOS y tient le cache de compilation des modèles CoreML, et Sparkle y prépare les mises à jour téléchargées, effacées au bout de dix jours.</li>
         <li>La commande <code>transcriber</code>, si vous l’installez par Transcriber&nbsp;▸ Installer l’outil en ligne de commande&nbsp;: un court script, <code>/usr/local/bin/transcriber</code>, qui lance l’outil contenu dans l’application.</li>
         <li>Les fichiers que vous exportez, là où vous les enregistrez, et ceux de l’export automatique, désactivé par défaut, dans le dossier que vous lui donnez.</li>
       </ul>
@@ -144,12 +144,12 @@
       <h2>Tout effacer</h2>
       <ol>
         <li>Quittez Transcriber et mettez-la à la Corbeille depuis le dossier Applications.</li>
-        <li>Supprimez l’espace de travail, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, ou le dossier où vous l’avez déplacé. Les modèles et yt-dlp partent avec lui.</li>
-        <li>Supprimez le dossier <code>~/Library/Caches/com.boldhouse.transcriber/</code>.</li>
+        <li>Supprimez l’espace de travail, <code>~/Library/Application Support/com.noobgang.transcriber/</code>, ou le dossier où vous l’avez déplacé. Les modèles et yt-dlp partent avec lui.</li>
+        <li>Supprimez le dossier <code>~/Library/Caches/com.noobgang.transcriber/</code>.</li>
         <li>Si vous avez installé la commande <code>transcriber</code>, désinstallez-la d’abord dans Réglages&nbsp;▸ Automatisation, ou supprimez <code>/usr/local/bin/transcriber</code>.</li>
-        <li>Effacez les préférences avec la commande <code>defaults delete com.boldhouse.transcriber</code> dans le Terminal.</li>
-        <li>Si vous avez saisi une clé d’API, supprimez l’élément <code>com.boldhouse.transcriber</code> dans Trousseaux d’accès.</li>
-        <li>Retirez les autorisations dans Réglages Système ▸ Confidentialité et sécurité, ou avec <code>tccutil reset Microphone com.boldhouse.transcriber</code> et <code>tccutil reset ScreenCapture com.boldhouse.transcriber</code>.</li>
+        <li>Effacez les préférences avec la commande <code>defaults delete com.noobgang.transcriber</code> dans le Terminal.</li>
+        <li>Si vous avez saisi une clé d’API, supprimez l’élément <code>com.noobgang.transcriber</code> dans Trousseaux d’accès.</li>
+        <li>Retirez les autorisations dans Réglages Système ▸ Confidentialité et sécurité, ou avec <code>tccutil reset Microphone com.noobgang.transcriber</code> et <code>tccutil reset ScreenCapture com.noobgang.transcriber</code>.</li>
         <li>Supprimez à la main les exports, qui restent dans les dossiers où vous les avez enregistrés.</li>
       </ol>
       <p>Ce que vous avez envoyé à un service d’analyse externe relève de ce fournisseur et de ses conditions.</p>

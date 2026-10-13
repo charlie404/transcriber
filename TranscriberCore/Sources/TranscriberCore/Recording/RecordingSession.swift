@@ -200,7 +200,7 @@ public actor RecordingSession {
     private var diagnostics = CaptureDiagnostics()
     private var configurationObserver: NSObjectProtocol?
     private var hardwareListener: AudioObjectPropertyListenerBlock?
-    private let hardwareQueue = DispatchQueue(label: "com.boldhouse.transcriber.recording.devices")
+    private let hardwareQueue = DispatchQueue(label: "com.noobgang.transcriber.recording.devices")
     private var levelContinuations: [UUID: AsyncStream<CaptureLevels>.Continuation] = [:]
     /// File des blocs capturés, dans leur ordre d'arrivée.
     ///

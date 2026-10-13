@@ -105,7 +105,7 @@
 			<key>UTTypeDescription</key>
 			<string>Transcriber Recording Reference</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.boldhouse.transcriber.recording-reference</string>
+			<string>com.noobgang.transcriber.recording-reference</string>
 			<key>UTTypeTagSpecification</key>
 			<dict/>
 		</dict>

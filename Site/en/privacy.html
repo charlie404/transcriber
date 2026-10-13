@@ -123,10 +123,10 @@
 
       <h2>What is written on your Mac</h2>
       <ul>
-        <li>The workspace, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, or the folder chosen in Settings ▸ Privacy ▸ Workspace. It holds the library (<code>library.sqlite</code>: transcripts, speakers, voiceprints, notes, summaries, conversations), the normalized audio of each file (<code>Media/</code>), your recordings (<code>Recordings/</code>), the models (<code>Models/</code>) and yt-dlp when Transcriber installs it (<code>Tools/</code>). Your original files stay where they are.</li>
-        <li>The app’s preferences, under the identifier <code>com.boldhouse.transcriber</code>, including the update state (time of the last check, whether automatic checks are on).</li>
-        <li>An external service’s API key, if you enter one, in the Keychain under the name <code>com.boldhouse.transcriber</code>.</li>
-        <li>The folder <code>~/Library/Caches/com.boldhouse.transcriber/</code>: macOS keeps its CoreML compilation cache there, and Sparkle prepares downloaded updates there and deletes them after ten days.</li>
+        <li>The workspace, <code>~/Library/Application Support/com.noobgang.transcriber/</code>, or the folder chosen in Settings ▸ Privacy ▸ Workspace. It holds the library (<code>library.sqlite</code>: transcripts, speakers, voiceprints, notes, summaries, conversations), the normalized audio of each file (<code>Media/</code>), your recordings (<code>Recordings/</code>), the models (<code>Models/</code>) and yt-dlp when Transcriber installs it (<code>Tools/</code>). Your original files stay where they are.</li>
+        <li>The app’s preferences, under the identifier <code>com.noobgang.transcriber</code>, including the update state (time of the last check, whether automatic checks are on).</li>
+        <li>An external service’s API key, if you enter one, in the Keychain under the name <code>com.noobgang.transcriber</code>.</li>
+        <li>The folder <code>~/Library/Caches/com.noobgang.transcriber/</code>: macOS keeps its CoreML compilation cache there, and Sparkle prepares downloaded updates there and deletes them after ten days.</li>
         <li>The <code>transcriber</code> command, if you install it with Transcriber ▸ Install Command Line Tool: a short script, <code>/usr/local/bin/transcriber</code>, that runs the tool inside the app.</li>
         <li>The files you export, wherever you save them, and those of automatic export, off by default, in the folder you give it.</li>
       </ul>
@@ -144,12 +144,12 @@
       <h2>Removing everything</h2>
       <ol>
         <li>Quit Transcriber and move it from the Applications folder to the Trash.</li>
-        <li>Delete the workspace, <code>~/Library/Application Support/com.boldhouse.transcriber/</code>, or the folder you moved it to. The models and yt-dlp go with it.</li>
-        <li>Delete the folder <code>~/Library/Caches/com.boldhouse.transcriber/</code>.</li>
+        <li>Delete the workspace, <code>~/Library/Application Support/com.noobgang.transcriber/</code>, or the folder you moved it to. The models and yt-dlp go with it.</li>
+        <li>Delete the folder <code>~/Library/Caches/com.noobgang.transcriber/</code>.</li>
         <li>If you installed the <code>transcriber</code> command, uninstall it first in Settings ▸ Automation, or delete <code>/usr/local/bin/transcriber</code>.</li>
-        <li>Clear the preferences by running <code>defaults delete com.boldhouse.transcriber</code> in Terminal.</li>
-        <li>If you entered an API key, delete the <code>com.boldhouse.transcriber</code> item in Keychain Access.</li>
-        <li>Remove the permissions in System Settings ▸ Privacy &amp; Security, or with <code>tccutil reset Microphone com.boldhouse.transcriber</code> and <code>tccutil reset ScreenCapture com.boldhouse.transcriber</code>.</li>
+        <li>Clear the preferences by running <code>defaults delete com.noobgang.transcriber</code> in Terminal.</li>
+        <li>If you entered an API key, delete the <code>com.noobgang.transcriber</code> item in Keychain Access.</li>
+        <li>Remove the permissions in System Settings ▸ Privacy &amp; Security, or with <code>tccutil reset Microphone com.noobgang.transcriber</code> and <code>tccutil reset ScreenCapture com.noobgang.transcriber</code>.</li>
         <li>Delete your exports by hand: they stay in the folders where you saved them.</li>
       </ol>
       <p>Anything you sent to an external analysis service is subject to that provider and its terms.</p>

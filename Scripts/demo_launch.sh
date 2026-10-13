@@ -32,7 +32,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUNDLE_ID="com.boldhouse.transcriber"
+BUNDLE_ID="com.noobgang.transcriber"
 REAL_WORKSPACE="$HOME/Library/Application Support/$BUNDLE_ID"
 SETTINGS_SOURCE="$ROOT/Transcriber/App/AppSettings.swift"
 

@@ -18,7 +18,7 @@
 # Usage : Scripts/demo_library.sh <espace de travail>
 #
 #   Le dossier doit être neuf ou vide. Le script refuse l'espace de travail réel, celui par
-#   défaut (~/Library/Application Support/com.boldhouse.transcriber) comme celui que
+#   défaut (~/Library/Application Support/com.noobgang.transcriber) comme celui que
 #   désignent les préférences de l'application. Pour des captures publiques, choisir un chemin
 #   sans le nom du compte, par exemple « /Users/Shared/Transcriber Demo » : les Réglages
 #   affichent le chemin de l'espace de travail en entier.
@@ -44,7 +44,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEMO_DIR="$ROOT/Design/Demo"
-REAL_WORKSPACE="$HOME/Library/Application Support/com.boldhouse.transcriber"
+REAL_WORKSPACE="$HOME/Library/Application Support/com.noobgang.transcriber"
 
 die() { echo "✗ $*" >&2; exit 1; }
 
@@ -110,7 +110,7 @@ for real in reals:
 PY
 }
 
-CONFIGURED="$(defaults read com.boldhouse.transcriber workspacePath 2>/dev/null || true)"
+CONFIGURED="$(defaults read com.noobgang.transcriber workspacePath 2>/dev/null || true)"
 if ! REFUSAL="$(refuse_real_workspace "$WORKSPACE" "$REAL_WORKSPACE" "$CONFIGURED")"; then
     die "$REFUSAL Choisissez un dossier jetable."
 fi

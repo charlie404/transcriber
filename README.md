@@ -493,7 +493,7 @@ l'application le distingue d'un service distant. Le badge du bas de la barre lat
 « Transcription locale » et nomme en orange la destination des analyses.
 
 Tout est écrit dans l'espace de travail, par défaut
-`~/Library/Application Support/com.boldhouse.transcriber/` (base `library.sqlite`, dossiers
+`~/Library/Application Support/com.noobgang.transcriber/` (base `library.sqlite`, dossiers
 `Media/`, `Recordings/`, `Models/`, `Exports/`, `Tools/`, `Templates/`), sauf ce que le système ou
 un geste de l'utilisateur place ailleurs : les préférences, les caches de CoreML et de Sparkle sous
 `~/Library/Caches/`, la commande `/usr/local/bin/transcriber` quand on l'installe, et les fichiers
@@ -513,7 +513,7 @@ Effacer :
   confirme.
 - La bibliothèque de voix s'efface entièrement en une action, depuis la vue des personnes.
 
-L'identifiant de bundle `com.boldhouse.transcriber` est figé : il porte les préférences, les
+L'identifiant de bundle `com.noobgang.transcriber` est figé : il porte les préférences, les
 autorisations TCC et le trousseau, et en changer ferait perdre à chaque utilisateur ses réglages
 et ses autorisations.
 
@@ -538,8 +538,8 @@ identifie l'application par sa signature.
 Si l'application paraît autorisée mais n'enregistre que du silence, repartir de zéro :
 
 ```bash
-tccutil reset Microphone com.boldhouse.transcriber
-tccutil reset ScreenCapture com.boldhouse.transcriber
+tccutil reset Microphone com.noobgang.transcriber
+tccutil reset ScreenCapture com.noobgang.transcriber
 ```
 
 ## Mesures

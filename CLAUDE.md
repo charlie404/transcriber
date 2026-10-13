@@ -81,9 +81,11 @@ paraît autorisée et n'enregistre que du silence. Ne pas basculer `CODE_SIGN_ID
 en ad hoc pour « simplifier la compilation ». Même effet sans l'entitlement
 `com.apple.security.device.audio-input` sous runtime durci.
 
-**Identifiant de bundle figé** (`com.boldhouse.transcriber`) : il porte les
+**Identifiant de bundle figé** (`com.noobgang.transcriber`) : il porte les
 préférences, les autorisations TCC et le trousseau. En changer fait perdre à chaque
-utilisateur ses réglages et ses autorisations.
+utilisateur ses réglages et ses autorisations. Il a été renommé une seule fois, depuis
+`com.boldhouse.transcriber`, le 13 octobre 2026, avant toute publication. Une version de
+développement antérieure range donc ses données sous l'ancien nom.
 
 **FluidAudio est embarqué volontairement.** Son `binaryTarget` pointe vers un
 `path:` local (`Vendor/FluidAudio/Frameworks/NemoTextProcessing.xcframework`, dont
@@ -511,7 +513,7 @@ aucun compte, aucun identifiant transmis. Une fonction nouvelle qui appellerait 
 consentement explicite est un défaut, pas une amélioration.
 
 **Rien n'est écrit hors de l'espace de travail** (`Workspace`, par défaut
-`~/Library/Application Support/com.boldhouse.transcriber/`), sauf ce que le système ou un geste
+`~/Library/Application Support/com.noobgang.transcriber/`), sauf ce que le système ou un geste
 de l'utilisateur place ailleurs : les préférences, les caches que macOS tient pour CoreML et
 Sparkle sous `~/Library/Caches/`, la commande `transcriber` posée dans `/usr/local/bin` quand on
 l'installe, et les fichiers exportés là où l'utilisateur les envoie. Un fichier nouveau qui

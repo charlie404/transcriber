@@ -191,7 +191,7 @@ public final class TranscriptionInterruptGuard: @unchecked Sendable {
     private let store: LibraryStore
     private let signals: [Int32]
     private let redirection = SignalRedirection()
-    private let queue = DispatchQueue(label: "com.boldhouse.transcriber.transcription-stop")
+    private let queue = DispatchQueue(label: "com.noobgang.transcriber.transcription-stop")
     private let lock = NSLock()
     private var current: Current?
     private var handler: Handler?
@@ -342,7 +342,7 @@ public final class CaptureStopWaiter: @unchecked Sendable {
     }
 
     private let signals: [Int32]
-    private let queue = DispatchQueue(label: "com.boldhouse.transcriber.capture-stop")
+    private let queue = DispatchQueue(label: "com.noobgang.transcriber.capture-stop")
     private let lock = NSLock()
     private let redirection = SignalRedirection()
     private var timer: DispatchSourceTimer?

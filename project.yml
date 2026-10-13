@@ -1,7 +1,7 @@
 name: Transcriber
 
 options:
-  bundleIdPrefix: com.boldhouse
+  bundleIdPrefix: com.noobgang
   deploymentTarget:
     macOS: "14.0"
   developmentLanguage: en
@@ -134,14 +134,14 @@ targets:
             LSItemContentTypes:
               - public.folder
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.boldhouse.transcriber.recording-reference
+          - UTTypeIdentifier: com.noobgang.transcriber.recording-reference
             UTTypeDescription: "Transcriber Recording Reference"
             UTTypeConformsTo:
               - public.data
             UTTypeTagSpecification: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.boldhouse.transcriber
+        PRODUCT_BUNDLE_IDENTIFIER: com.noobgang.transcriber
         PRODUCT_NAME: Transcriber
         CODE_SIGN_ENTITLEMENTS: Transcriber/Transcriber.entitlements
         SWIFT_EMIT_LOC_STRINGS: YES
@@ -175,7 +175,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: transcriber-cli
-        PRODUCT_BUNDLE_IDENTIFIER: com.boldhouse.transcriber.cli
+        PRODUCT_BUNDLE_IDENTIFIER: com.noobgang.transcriber.cli
         # transcriber record capte le micro : sous runtime durci, sans ce droit, la capture
         # démarre sans erreur et n'enregistre que du silence.
         CODE_SIGN_ENTITLEMENTS: Transcriber/TranscriberCLI.entitlements

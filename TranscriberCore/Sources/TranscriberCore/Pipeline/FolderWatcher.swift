@@ -113,7 +113,7 @@ public final class FolderWatcher: @unchecked Sendable {
         subsystem: DiagnosticLog.applicationSubsystem, category: "folder-watch")
 
     private let url: URL
-    private let queue = DispatchQueue(label: "com.boldhouse.transcriber.folderwatcher")
+    private let queue = DispatchQueue(label: "com.noobgang.transcriber.folderwatcher")
     private let pollInterval: Double
     private let requiredStableChecks: Int
     private let maximumWait: Double

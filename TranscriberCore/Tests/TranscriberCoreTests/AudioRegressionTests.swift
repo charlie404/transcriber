@@ -1108,7 +1108,7 @@ final class AudioRegressionTests: XCTestCase {
     func testCallEndsWhileTranscriberStillHoldsTheMicrophone() {
         var detector = detector()
         let zoom = process(901, "us.zoom.xos")
-        let own = process(ownProcess, "com.boldhouse.transcriber")
+        let own = process(ownProcess, "com.noobgang.transcriber")
         _ = detector.update([], at: at(0))
         _ = detector.update([zoom], at: at(1))
         XCTAssertEqual(detector.update([zoom, own], at: at(4)), .callStarted)
@@ -1125,7 +1125,7 @@ final class AudioRegressionTests: XCTestCase {
     /// appel : une seconde capture partait sur le même fichier.
     func testTranscribersOwnCaptureNeverStartsARecording() {
         var detector = detector()
-        let own = process(ownProcess, "com.boldhouse.transcriber")
+        let own = process(ownProcess, "com.noobgang.transcriber")
         let embeddedCommand = process(
             777, nil, path: bundle + "/Contents/MacOS/transcriber")
         _ = detector.update([], at: at(0))
@@ -1216,7 +1216,7 @@ final class AudioRegressionTests: XCTestCase {
         XCTAssertTrue(monitor.isInUse)
 
         source.activity = InputActivity(
-            processes: [process(ownProcess, "com.boldhouse.transcriber")],
+            processes: [process(ownProcess, "com.noobgang.transcriber")],
             anyInputDeviceRunning: true)
         monitor.refresh(at: at(60))
         monitor.refresh(at: at(68))
