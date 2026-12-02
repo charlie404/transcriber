@@ -100,8 +100,11 @@ targets:
         NSAppleScriptEnabled: true
         # Mises à jour par Sparkle. SUEnableAutomaticChecks est absent exprès : Sparkle
         # demande alors à l'utilisateur, au deuxième lancement, s'il accepte la vérification.
-        # SUPublicEDKey s'ajoute ici dès que l'éditeur a généré sa clé (RELEASING.md).
         SUFeedURL: https://charlie404.github.io/transcriber-releases/appcast.xml
+        # Clé publique EdDSA de l'éditeur (Vendor/Sparkle/bin/generate_keys -p). La clé privée
+        # vit dans le trousseau du Mac de publication : perdue, elle ne se remplace que par une
+        # mise à jour signée Developer ID (RELEASING.md, « Clés EdDSA de Sparkle »).
+        SUPublicEDKey: qhlnQtmz313M8Tul1oa1qD8BbZerNLwszBE/MZKVuxk=
         # IMP-10 et IMP-11 · « Transcrire avec Transcriber » dans le Finder et le menu Services.
         # Le titre se traduit dans ServicesMenu.xcstrings, pas dans InfoPlist.xcstrings.
         NSServices:

@@ -95,6 +95,8 @@
 	<false/>
 	<key>SUFeedURL</key>
 	<string>https://charlie404.github.io/transcriber-releases/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>qhlnQtmz313M8Tul1oa1qD8BbZerNLwszBE/MZKVuxk=</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

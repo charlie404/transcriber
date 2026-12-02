@@ -682,8 +682,8 @@ Le paquet SwiftPM de Sparkle n'est lui aussi qu'un `binaryTarget` téléchargé,
 façon : `Vendor/Sparkle` garde le cadriciel et les outils `generate_appcast`, `sign_update` et
 `generate_keys` de l'archive officielle 2.10.0, sans modification. Le flux est lu à
 `https://charlie404.github.io/transcriber-releases/appcast.xml` (`SUFeedURL`). La clé publique
-EdDSA (`SUPublicEDKey`) n'est pas encore dans `project.yml` : elle s'y ajoute quand l'éditeur a
-généré sa clé (`RELEASING.md`, « Clés EdDSA de Sparkle »).
+EdDSA est inscrite dans `project.yml` (`SUPublicEDKey`) ; la clé privée correspondante vit dans le
+trousseau du Mac de publication (`RELEASING.md`, « Clés EdDSA de Sparkle »).
 
 ### FFmpeg
 
