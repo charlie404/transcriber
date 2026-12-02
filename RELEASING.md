@@ -199,21 +199,16 @@ de la version qu'elle distribue. Chaque release reprend cette phrase dans ses no
 La LGPL (articles 0 et 4 de `Vendor/FFmpeg/COPYING.LGPLv2.1`) et ffmpeg.org/legal.html demandent
 de publier, au même endroit que le binaire, les sources exactes dont il est issu et ce qui sert à
 le compiler. Le script exige donc, pour une publication, l'archive de la version embarquée,
-désignée par `TRANSCRIBER_FFMPEG_SOURCE`, et vérifie son nom et son empreinte contre
+suivie dans le dépôt sous `Vendor/FFmpeg/source/` avec sa signature `.asc` (ou désignée par
+`TRANSCRIBER_FFMPEG_SOURCE`), et vérifie son nom et son empreinte contre
 `FFMPEG_VERSION` et `FFMPEG_SHA256` de `Scripts/build_ffmpeg.sh`. Il la copie dans le dossier de
 sortie avec sa signature `.asc` si elle est posée à côté, `build_ffmpeg.sh` et le README de
 `Vendor/FFmpeg`, qui porte la ligne de configuration.
 
-`Scripts/build_ffmpeg.sh` laisse l'archive dans `build/ffmpeg/`, ignoré par git, avec sa
-signature quand gpg est installé. Sans reconstruction, la télécharger depuis ffmpeg.org (le
-script vérifiera son empreinte) :
-
-```bash
-mkdir -p build/ffmpeg
-curl -fL -o build/ffmpeg/ffmpeg-9.0.2.tar.xz https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
-curl -fL -o build/ffmpeg/ffmpeg-9.0.2.tar.xz.asc https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz.asc
-export TRANSCRIBER_FFMPEG_SOURCE="$PWD/build/ffmpeg/ffmpeg-9.0.2.tar.xz"
-```
+Le dépôt public distribue `ffmpeg` et `ffprobe` dans `Vendor/FFmpeg/bin`, donc leurs sources y
+sont suivies aussi, telles que publiées par ffmpeg.org. Après une montée de version de FFmpeg,
+remplacer l'archive et sa signature dans `Vendor/FFmpeg/source/` par celles de la nouvelle
+version, que `Scripts/build_ffmpeg.sh` laisse dans `build/ffmpeg/`.
 
 Ces fichiers se joignent à chaque release, même quand FFmpeg n'a pas changé : chaque DMG encore
 téléchargeable garde ainsi ses sources à côté de lui.

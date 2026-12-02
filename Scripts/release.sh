@@ -57,6 +57,15 @@ FFMPEG_DIR_REL="Contents/Resources/bin"
 # configuration (README) partent avec les sources de chaque publication.
 FFMPEG_BUILD_SCRIPT="$ROOT/Scripts/build_ffmpeg.sh"
 FFMPEG_README="$ROOT/Vendor/FFmpeg/README.md"
+# Sans désignation explicite, l'archive suivie dans le dépôt pour la version que compile
+# build_ffmpeg.sh. Le dépôt public distribue les binaires, il porte donc aussi leurs sources.
+if [ -z "$FFMPEG_SOURCE" ]; then
+    FFMPEG_PINNED_VERSION="$(sed -n -E 's/^FFMPEG_VERSION="([^"]+)"$/\1/p' "$FFMPEG_BUILD_SCRIPT" 2>/dev/null || true)"
+    if [ -n "$FFMPEG_PINNED_VERSION" ] &&
+        [ -f "$ROOT/Vendor/FFmpeg/source/ffmpeg-$FFMPEG_PINNED_VERSION.tar.xz" ]; then
+        FFMPEG_SOURCE="$ROOT/Vendor/FFmpeg/source/ffmpeg-$FFMPEG_PINNED_VERSION.tar.xz"
+    fi
+fi
 # Chemins que la compilation lit : un fichier modifié ou non suivi ici change l'application.
 GIT_PATHS=(project.yml Transcriber TranscriberCore Vendor Scripts Design)
 
@@ -200,6 +209,7 @@ Variables d'environnement (valeur par défaut entre parenthèses) :
   TRANSCRIBER_FFMPEG_SOURCE     archive des sources de FFmpeg (et sa signature .asc voisine),
                                 exigée pour une publication, copiée avec build_ffmpeg.sh et
                                 le README de Vendor/FFmpeg
+                                (Vendor/FFmpeg/source/ffmpeg-<version>.tar.xz)
   TRANSCRIBER_CLI_NAME          nom de la commande dans Contents/MacOS (transcriber-cli)
   TRANSCRIBER_CLI_ENTITLEMENTS  entitlements de la commande
                                 (Transcriber/TranscriberCLI.entitlements)

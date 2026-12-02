@@ -12,6 +12,9 @@ Contenu du dossier :
   liens ;
 - `COPYING.LGPLv2.1` : texte de la licence, copié tel quel depuis l'archive source (SHA-256
   `246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30`) ;
+- les sources dont sont issus les deux exécutables, `source/ffmpeg-9.0.2.tar.xz` et sa signature
+  `.asc`, telles que publiées par ffmpeg.org (SHA-256 épinglé dans `Scripts/build_ffmpeg.sh`). Le
+  dépôt public distribue les binaires, il porte donc aussi leurs sources au même endroit ;
 - `README.md` : ce fichier.
 
 ## Version et provenance
