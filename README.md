@@ -116,9 +116,17 @@ swift test  --disable-keychain --disable-netrc
 modification du projet passe par `project.yml`. Sans `--disable-keychain --disable-netrc`, SwiftPM
 se bloque sur un accès au trousseau avant d'ouvrir la moindre connexion.
 
-`project.yml` signe l'application avec le certificat « Apple Development: Charlie Bitan
-(3GLT8CNTB5) » de l'équipe 7WQ87W86NJ. Sur un autre Mac, il faut un certificat Apple Development,
-jamais la signature ad hoc : TCC identifie l'application par sa signature, et une signature ad hoc,
+`Config/Signing.xcconfig` signe l'application avec le certificat « Apple Development: Charlie
+Bitan (3GLT8CNTB5) » de l'équipe 7WQ87W86NJ. Sur un autre Mac, créer
+`Config/Signing.local.xcconfig`, ignoré par git, avec son propre certificat Apple Development et
+son équipe, puis relancer `xcodegen generate` :
+
+```
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = <identifiant de l'équipe>
+```
+
+Jamais la signature ad hoc. TCC identifie l'application par sa signature, et une signature ad hoc,
 qui change à chaque compilation, fait perdre en silence les autorisations micro et enregistrement
 d'écran (`CLAUDE.md`, « Signature »).
 

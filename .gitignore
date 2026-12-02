@@ -18,3 +18,6 @@ xcuserdata/
 
 # Sorties de travail
 *.log
+
+# Identité de signature propre à un Mac (Config/Signing.xcconfig)
+Config/Signing.local.xcconfig

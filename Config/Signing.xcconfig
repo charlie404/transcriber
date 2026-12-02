@@ -1,0 +1,20 @@
+// Identité de signature de l'application et de la commande.
+//
+// Un certificat Apple Development, jamais la signature ad hoc : TCC identifie l'application
+// par sa signature, et une signature ad hoc change à chaque compilation. Les autorisations
+// micro et enregistrement d'écran seraient perdues en silence à chaque réinstallation
+// (CLAUDE.md, « Signature »). La version publiée est re-signée en Developer ID par
+// Scripts/release.sh.
+//
+// Sur un autre Mac, ne pas modifier ce fichier : créer Config/Signing.local.xcconfig, ignoré
+// par git, avec sa propre identité et son équipe, par exemple
+//
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = <identifiant de l'équipe>
+//
+// puis relancer xcodegen generate.
+
+CODE_SIGN_IDENTITY = Apple Development: Charlie Bitan (3GLT8CNTB5)
+DEVELOPMENT_TEAM = 7WQ87W86NJ
+
+#include? "Signing.local.xcconfig"

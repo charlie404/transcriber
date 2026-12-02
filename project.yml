@@ -11,6 +11,10 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -22,13 +26,10 @@ settings:
     # x86_64 doublerait la taille sans qu'aucun Mac Intel puisse transcrire.
     ARCHS: arm64
     SWIFT_STRICT_CONCURRENCY: complete
-    # Signature par certificat plutôt qu'ad hoc : TCC identifie l'application par sa
-    # signature, et une signature ad hoc change à chaque compilation. Les autorisations
-    # micro et enregistrement d'écran étaient donc perdues à chaque réinstallation. La
-    # version publiée est re-signée en Developer ID par Scripts/release.sh.
-    CODE_SIGN_IDENTITY: "Apple Development: Charlie Bitan (3GLT8CNTB5)"
+    # Identité et équipe dans Config/Signing.xcconfig, qu'un autre Mac surcharge sans toucher
+    # au dépôt. Elles ne doivent pas revenir ici : les réglages du projet l'emportent sur son
+    # fichier de configuration, et la surcharge locale serait ignorée.
     CODE_SIGN_STYLE: Manual
-    DEVELOPMENT_TEAM: "7WQ87W86NJ"
     PROVISIONING_PROFILE_SPECIFIER: ""
     ENABLE_HARDENED_RUNTIME: YES
   configs:

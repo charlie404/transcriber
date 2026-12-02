@@ -41,7 +41,8 @@ TranscriberCore/        Cœur métier, testable, partagé avec la CLI et le serv
   Sources/transcriber-cli/   Binaire `transcriber-cli`, installé comme commande `transcriber`
                              (analyse d'arguments à la main)
 Vendor/FluidAudio/      Dépendance embarquée (transcription + diarisation CoreML)
-Vendor/FFmpeg/          ffmpeg et ffprobe LGPL, copiés dans Contents/Resources/bin
+Vendor/FFmpeg/          ffmpeg et ffprobe LGPL, copiés dans Contents/Resources/bin, et leurs sources
+Config/                 Identité de signature (Signing.xcconfig, surcharge locale ignorée)
 Vendor/Sparkle/         Cadriciel de mise à jour et ses outils de publication
 Scripts/                Post-traitement du projet généré, installation, publication, FFmpeg
 Design/                 Icône, fond du DMG, images du site, bibliothèque de démonstration
@@ -74,7 +75,10 @@ généré, il est absent du dépôt, et toute modification est écrasée au proc
 par `options.postGenCommand`. Une langue ajoutée doit l'être aussi dans la liste
 `REGIONS` de ce script, sinon Xcode ne produit que l'anglais.
 
-**Signature.** Le projet est signé par certificat Apple Development, pas en ad hoc.
+**Signature.** Le projet est signé par certificat Apple Development, pas en ad hoc. L'identité vit
+dans `Config/Signing.xcconfig`, qu'un autre Mac surcharge dans `Config/Signing.local.xcconfig`
+(ignoré par git) ; elle ne doit pas revenir dans les réglages de `project.yml`, qui
+l'emporteraient sur la surcharge.
 Une signature ad hoc change d'empreinte à chaque compilation, TCC révoque alors les
 autorisations micro et enregistrement d'écran sans rien signaler : l'application
 paraît autorisée et n'enregistre que du silence. Ne pas basculer `CODE_SIGN_IDENTITY`
