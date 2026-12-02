@@ -1126,10 +1126,15 @@ final class AutomationRegressionTests: XCTestCase {
         let folder = try makeTemporaryDirectory()
         let copy = folder.appendingPathComponent("transcriber")
         try FileManager.default.copyItem(at: binary, to: copy)
+        // L'espace doit exister : quand une application installée prend le relais, `list`
+        // refuse un dossier absent (code 1), ce qui faisait échouer le test sur tout poste
+        // où Transcriber est installé, sans rapport avec un plantage.
+        let workspace = folder.appendingPathComponent("ws")
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
 
         let process = Process()
         process.executableURL = copy
-        process.arguments = ["list", "--workspace", folder.appendingPathComponent("ws").path]
+        process.arguments = ["list", "--workspace", workspace.path]
         process.environment = ["PATH": "/usr/bin:/bin", "HOME": NSTemporaryDirectory()]
         let errorPipe = Pipe()
         process.standardError = errorPipe
