@@ -745,7 +745,10 @@ transcription, et les chemins du dossier personnel y commencent par `~`.
 ## Licences
 
 Le code de Transcriber est publié sous licence MIT (`LICENSE`), © 2026 Noobgang. Ce qui vit dans
-`Vendor/` garde la licence de son projet d'origine.
+`Vendor/` garde la licence de son projet d'origine. L'icône de l'application (`Design/AppIcon`) et
+le nom « Transcriber » qui l'accompagne désignent la version publiée par Noobgang et ne sont pas
+couverts par la licence MIT. Une version modifiée et redistribuée prend un autre nom et une autre
+icône.
 
 Les composants tiers gardent leur licence : FluidAudio (Apache 2.0), GRDB.swift (MIT), Sparkle
 (MIT, avec des parties sous BSD-2-Clause et zlib), FFmpeg (LGPL 2.1 ou ultérieure). Les modèles,
