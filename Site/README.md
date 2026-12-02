@@ -140,3 +140,4 @@ change :
 | Espace de travail et ses dossiers | `TranscriberCore/Sources/TranscriberCore/Support/Workspace.swift` |
 | Autorisations et leurs messages | `Transcriber/Transcriber.entitlements`, `project.yml`, `Transcriber/InfoPlist.xcstrings` |
 | Mention FFmpeg | `RELEASING.md`, section « Dépôt public et GitHub Pages » |
+| Open source, licence MIT, lien vers le code | `LICENSE`, dépôt public `charlie404/transcriber` |
