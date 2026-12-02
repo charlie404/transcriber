@@ -316,9 +316,9 @@ struct ReviewPanel: View {
     private func itemRow(_ text: String, reason: ReviewQueue.Item.Reason, start: Double) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Label(reason.label, systemImage: symbol(for: reason))
+                Label(reason.label, systemImage: reason.symbolName)
                     .font(.caption)
-                    .foregroundStyle(color(for: reason))
+                    .foregroundStyle(reason.tint)
                 Spacer()
                 Text(TranscriptExporter.timecode(start, includeMilliseconds: false))
                     .font(.caption.monospacedDigit())
@@ -358,8 +358,14 @@ struct ReviewPanel: View {
         playback.seek(to: items[index].start)
     }
 
-    private func symbol(for reason: ReviewQueue.Item.Reason) -> String {
-        switch reason {
+}
+
+/// Icône et teinte d'un motif de relecture, partagées par l'onglet Relecture et l'éditeur :
+/// l'éditeur marquait le locuteur incertain du « ? » orange que cet onglet réserve aux mots
+/// peu sûrs, et la même icône y désignait deux défauts différents.
+extension ReviewQueue.Item.Reason {
+    var symbolName: String {
+        switch self {
         case .lowConfidence: return "questionmark.circle"
         case .uncertainSpeaker: return "person.crop.circle.badge.questionmark"
         case .overlap: return "waveform.badge.exclamationmark"
@@ -367,8 +373,8 @@ struct ReviewPanel: View {
         }
     }
 
-    private func color(for reason: ReviewQueue.Item.Reason) -> Color {
-        switch reason {
+    var tint: Color {
+        switch self {
         case .lowConfidence: return .orange
         case .uncertainSpeaker: return .purple
         case .overlap: return .red

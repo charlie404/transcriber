@@ -11411,59 +11411,6 @@
         }
       }
     },
-    "Low-confidence assignment, review this first": {
-      "comment": "Transcript editor, tooltip on the question-mark icon shown next to a segment whose speaker assignment has a low confidence score.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unsichere Zuweisung, zuerst prüfen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asignación poco fiable, revísala primero"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attribution peu sûre : à relire en priorité"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attribuzione poco affidabile, da rivedere per prima"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "信頼度の低い割り当てです。優先して見直してください"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onzekere toewijzing, controleer dit eerst"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atribuição de baixa confiança, revise primeiro"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "低置信度指定，建议优先校对"
-          }
-        }
-      }
-    },
     "MCP Server": {
       "comment": "Settings > Automation, section header for the command that exposes the library to a local agent.",
       "localizations": {
@@ -15866,6 +15813,112 @@
         }
       }
     },
+    "Play From Here": {
+      "comment": "Transcript editor, segment context-menu item and accessibility action that moves the playhead to the start of the segment and starts playback.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab hier wiedergeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir desde aquí"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire à partir d'ici"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci da qui"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここから再生"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speel af vanaf hier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduzir a Partir Daqui"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从此处播放"
+          }
+        }
+      }
+    },
+    "Play from here": {
+      "comment": "Transcript editor, tooltip on the play button shown when the pointer hovers a segment; it starts playback at the start of the segment.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab hier wiedergeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir desde aquí"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire à partir d'ici"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci da qui"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここから再生"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speel af vanaf hier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduzir a partir daqui"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从此处播放"
+          }
+        }
+      }
+    },
     "Play/Pause": {
       "comment": "Settings > Audio > Transcription Foot Pedal, option in the Left/Middle/Right Pedal pickers: toggle playback. Built with String(localized:) because the action list is a plain [(String, String)] array.",
       "localizations": {
@@ -18830,6 +18883,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "右踏板"
+          }
+        }
+      }
+    },
+    "Speaker detection is not sure that %@ said this passage. Listen to it, then assign it to the right person or mark it as reviewed.": {
+      "comment": "Transcript editor, popover opened by clicking the uncertain-speaker icon of a segment. %@ is the name of the speaker the segment is currently assigned to.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sprechererkennung ist nicht sicher, ob diese Passage von %@ stammt. Hör sie dir an und weise sie dann der richtigen Person zu oder markiere sie als durchgesehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La detección de hablantes no está segura de que este fragmento sea de %@. Escúchalo y luego asígnalo a la persona correcta o márcalo como revisado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La détection des locuteurs n'est pas sûre que ce passage soit de %@. Écoutez-le, puis attribuez-le à la bonne personne ou marquez-le comme relu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il riconoscimento degli interlocutori non è sicuro che questo passaggio sia di %@. Ascoltalo, poi assegnalo alla persona giusta o segnalo come revisionato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者の識別では、この箇所が%@の発言かどうか確信が持てません。聞き直してから、正しい人物に割り当てるか、見直し済みにしてください。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sprekerherkenning weet niet zeker of deze passage van %@ is. Luister ernaar en wijs hem daarna toe aan de juiste persoon of markeer hem als gecontroleerd."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A detecção de falantes não tem certeza de que esta passagem é de %@. Ouça-a e depois atribua-a à pessoa certa ou marque-a como revisada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说话人识别无法确定此段落是否出自%@。请先收听，然后将其指定给正确的人，或标记为已校对。"
           }
         }
       }
@@ -23977,6 +24083,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅存疑段落"
+          }
+        }
+      }
+    },
+    "Uncertain speaker. Click for details.": {
+      "comment": "Transcript editor, tooltip on the icon shown next to a segment whose speaker assignment has a low confidence score; clicking the icon opens an explanation.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsichere Sprecherzuordnung. Klicke für Details."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hablante dudoso. Haz clic para ver los detalles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locuteur incertain. Cliquez pour en savoir plus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interlocutore incerto. Fai clic per i dettagli."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不確かな話者。クリックすると詳細を表示します。"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onzekere sprekertoewijzing. Klik voor details."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falante incerto. Clique para ver os detalhes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说话人存疑。点按以查看详情。"
           }
         }
       }

@@ -36,6 +36,10 @@ struct TranscriptEditorView: View {
                             words: document.words(of: segment),
                             isActive: segment.id != nil && segment.id == activeSegmentId,
                             activeWordId: segment.id == activeSegmentId ? activeWordId : nil,
+                            // Rapporté au seul tour lu : passé tel quel, l'état de lecture
+                            // redessinerait tous les tours à chaque lecture ou pause.
+                            isPlayingHere: playback.isPlaying && segment.id != nil
+                                && segment.id == activeSegmentId,
                             showTimecodes: appModel.settings.showTimecodes,
                             showConfidence: appModel.settings.showConfidence,
                             isSelected: document.selectedSegmentIds.contains(segment.id ?? -1),
@@ -43,18 +47,27 @@ struct TranscriptEditorView: View {
                             isLocked: document.isLocked,
                             editingText: $document.editingText,
                             onSeek: { playback.seek(to: $0) },
+                            onPlay: {
+                                playback.seek(to: segment.start)
+                                playback.play()
+                            },
+                            onPause: { playback.pause() },
                             onSelect: { select(segment, gesture: $0) },
                             onBeginEditing: { document.beginEditing(segment, undoManager: undoManager) },
                             onCommitEditing: { document.commitPendingEdit(undoManager: undoManager) },
                             onCancelEditing: { document.cancelEditing() },
                             onSplitHere: { splitHere(segment) },
                             onAssign: { assign(segment, to: $0) },
+                            onMarkReviewed: { markReviewed(segment) },
                             speakers: document.speakers)
                         .equatable()
                         .id(segment.id ?? -1)
                     }
                 }
-                .padding(20)
+                // La gouttière du bouton de lecture prend sur la marge de gauche : le trait de
+                // couleur reste où il était.
+                .padding([.vertical, .trailing], 20)
+                .padding(.leading, 20 - SegmentView.gutterWidth)
             }
             .onChange(of: activeSegmentId) { _, newValue in
                 guard followPlayback, let newValue else { return }
@@ -111,6 +124,21 @@ struct TranscriptEditorView: View {
         guard let id = segment.id else { return }
         document.reassign(segmentIds: [id], to: speakerId, undoManager: undoManager)
     }
+
+    private func markReviewed(_ segment: Segment) {
+        guard let id = segment.id else { return }
+        document.markReviewed(segmentIds: [id], reviewed: true, undoManager: undoManager)
+    }
+}
+
+extension VerticalAlignment {
+    /// Ligne du nom du locuteur : le bouton de lecture de la gouttière s'y aligne, quelle que
+    /// soit la hauteur du texte du tour.
+    fileprivate enum SpeakerLine: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.top] }
+    }
+
+    fileprivate static let speakerLine = VerticalAlignment(SpeakerLine.self)
 }
 
 /// Un tour de parole.
@@ -135,6 +163,8 @@ struct SegmentView: View, Equatable {
     let isActive: Bool
     /// Le mot lu, uniquement pour ce tour de parole ; `nil` partout ailleurs.
     let activeWordId: Int64?
+    /// La lecture est en cours dans ce tour : le bouton de survol devient une pause.
+    let isPlayingHere: Bool
     let showTimecodes: Bool
     let showConfidence: Bool
     let isSelected: Bool
@@ -143,15 +173,24 @@ struct SegmentView: View, Equatable {
     let isLocked: Bool
     @Binding var editingText: String
     let onSeek: (Double) -> Void
+    /// Place la tête au début du tour et lance la lecture.
+    let onPlay: () -> Void
+    let onPause: () -> Void
     let onSelect: (SelectionGesture) -> Void
     let onBeginEditing: () -> Void
     let onCommitEditing: () -> Void
     let onCancelEditing: () -> Void
     let onSplitHere: () -> Void
     let onAssign: (Int64?) -> Void
+    let onMarkReviewed: () -> Void
     let speakers: [Speaker]
 
+    /// Largeur réservée à gauche du trait de couleur pour le bouton de lecture.
+    static let gutterWidth: CGFloat = 20
+
     @FocusState private var editorFocused: Bool
+    @State private var isHovering = false
+    @State private var isExplainingSpeaker = false
 
     private var color: Color {
         SpeakerPalette.color(for: speaker?.colorIndex ?? 0)
@@ -166,6 +205,7 @@ struct SegmentView: View, Equatable {
             && lhs.speakers == rhs.speakers
             && lhs.isActive == rhs.isActive
             && lhs.activeWordId == rhs.activeWordId
+            && lhs.isPlayingHere == rhs.isPlayingHere
             && lhs.isSelected == rhs.isSelected
             && lhs.isLocked == rhs.isLocked
             && lhs.showTimecodes == rhs.showTimecodes
@@ -176,71 +216,82 @@ struct SegmentView: View, Equatable {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Rectangle()
-                .fill(color)
-                .frame(width: 3)
-                .opacity(isActive ? 1 : 0.45)
+        HStack(alignment: .speakerLine, spacing: 0) {
+            // Masqué hors survol sans quitter la gouttière : rien ne bouge au passage de la
+            // souris. Le menu contextuel et l'action d'accessibilité portent le même geste pour
+            // le clavier et VoiceOver, qui ne survolent rien.
+            playButton
+                .frame(width: Self.gutterWidth)
+                .alignmentGuide(.speakerLine) { $0[VerticalAlignment.center] }
+                .opacity(showsPlayButton ? 1 : 0)
+                .allowsHitTesting(showsPlayButton)
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(speaker?.resolvedName ?? String(localized: "Unknown Speaker"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(color)
+            HStack(alignment: .top, spacing: 10) {
+                Rectangle()
+                    .fill(color)
+                    .frame(width: 3)
+                    .opacity(isActive ? 1 : 0.45)
 
-                    if showTimecodes {
-                        Button {
-                            onSeek(segment.start)
-                        } label: {
-                            Text(TranscriptExporter.timecode(segment.start, includeMilliseconds: false))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(speaker?.resolvedName ?? String(localized: "Unknown Speaker"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(color)
+                            .alignmentGuide(.speakerLine) { $0[VerticalAlignment.center] }
+
+                        if showTimecodes {
+                            Button {
+                                onSeek(segment.start)
+                            } label: {
+                                Text(TranscriptExporter.timecode(segment.start, includeMilliseconds: false))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                    }
 
-                    // Un passage relu (corrigé, réattribué ou marqué comme tel) n'est plus à
-                    // revoir : l'icône restait sur un segment déjà traité.
-                    if segment.speakerQuality < 0.5, !segment.isReviewed {
-                        Image(systemName: "questionmark.circle")
-                            .foregroundStyle(.orange)
-                            .help("Low-confidence assignment, review this first")
-                            .accessibilityLabel("Low-confidence assignment, review this first")
-                    }
-
-                    Spacer()
-                }
-
-                if isEditing {
-                    TextEditor(text: $editingText)
-                        .font(.body)
-                        .frame(minHeight: 60)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6).strokeBorder(color.opacity(0.5)))
-                        .focused($editorFocused)
-                        .onAppear { editorFocused = true }
-                        // Cliquer ailleurs valide la saisie, comme un renommage dans le Finder.
-                        .onChange(of: editorFocused) { wasFocused, focused in
-                            if wasFocused, !focused { onCommitEditing() }
+                        // Un passage relu (corrigé, réattribué ou marqué comme tel) n'est plus à
+                        // revoir : l'icône restait sur un segment déjà traité.
+                        if segment.speakerQuality < 0.5, !segment.isReviewed {
+                            uncertainSpeakerButton
                         }
-                    HStack {
+
                         Spacer()
-                        Button("Cancel") { onCancelEditing() }
-                            .keyboardShortcut(.cancelAction)
-                        Button("Save") { onCommitEditing() }
-                            .keyboardShortcut(.return, modifiers: .command)
                     }
-                } else {
-                    wordsView
+
+                    if isEditing {
+                        TextEditor(text: $editingText)
+                            .font(.body)
+                            .frame(minHeight: 60)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6).strokeBorder(color.opacity(0.5)))
+                            .focused($editorFocused)
+                            .onAppear { editorFocused = true }
+                            // Cliquer ailleurs valide la saisie, comme un renommage dans le Finder.
+                            .onChange(of: editorFocused) { wasFocused, focused in
+                                if wasFocused, !focused { onCommitEditing() }
+                            }
+                        HStack {
+                            Spacer()
+                            Button("Cancel") { onCancelEditing() }
+                                .keyboardShortcut(.cancelAction)
+                            Button("Save") { onCommitEditing() }
+                                .keyboardShortcut(.return, modifiers: .command)
+                        }
+                    } else {
+                        wordsView
+                    }
                 }
             }
+            .padding(8)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? color.opacity(0.12) : (isActive ? Color.primary.opacity(0.04) : .clear))
+            )
         }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? color.opacity(0.12) : (isActive ? Color.primary.opacity(0.04) : .clear))
-        )
         .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
         .onTapGesture(count: 2) { if !isLocked { onBeginEditing() } }
         .onTapGesture { _ = selectWithModifiers() }
         // Atteignable au clavier (Tab, quand la navigation au clavier est active), et Retour
@@ -260,7 +311,10 @@ struct SegmentView: View, Equatable {
         .accessibilityHint("Double-click to edit the text")
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .accessibilityAction(named: Text("Edit Text")) { if !isLocked { onBeginEditing() } }
+        .accessibilityAction(named: Text("Play From Here")) { onPlay() }
         .contextMenu {
+            Button("Play From Here") { onPlay() }
+            Divider()
             Button("Edit Text") { onBeginEditing() }
                 .disabled(isLocked)
             Button("Select/Deselect") { onSelect(.toggle) }
@@ -281,6 +335,83 @@ struct SegmentView: View, Equatable {
                 NSPasteboard.general.setString(segment.text, forType: .string)
             }
         }
+    }
+
+    private var showsPlayButton: Bool { isHovering && !isEditing }
+
+    private var playButton: some View {
+        Button {
+            isPlayingHere ? onPause() : onPlay()
+        } label: {
+            Image(systemName: isPlayingHere ? "pause.circle.fill" : "play.circle.fill")
+                .font(.body)
+                .foregroundStyle(color)
+        }
+        .buttonStyle(.plain)
+        .help(isPlayingHere ? Text("Pause") : Text("Play from here"))
+    }
+
+    /// L'explication s'ouvre au clic : une bulle d'aide n'apparaît qu'après un temps d'arrêt
+    /// du pointeur, et l'icône seule ne disait ni ce qu'elle signalait ni comment la lever.
+    private var uncertainSpeakerButton: some View {
+        let reason = ReviewQueue.Item.Reason.uncertainSpeaker
+        return Button {
+            isExplainingSpeaker = true
+        } label: {
+            Image(systemName: reason.symbolName)
+                .foregroundStyle(reason.tint)
+        }
+        .buttonStyle(.plain)
+        .help(Text("Uncertain speaker. Click for details."))
+        .accessibilityLabel(reason.label)
+        .popover(isPresented: $isExplainingSpeaker, arrowEdge: .bottom) {
+            uncertainSpeakerExplanation
+        }
+    }
+
+    private var uncertainSpeakerExplanation: some View {
+        let reason = ReviewQueue.Item.Reason.uncertainSpeaker
+        let name = speaker?.resolvedName ?? String(localized: "Unknown Speaker")
+        return VStack(alignment: .leading, spacing: 12) {
+            Label(reason.label, systemImage: reason.symbolName)
+                .font(.headline)
+                .foregroundStyle(reason.tint)
+            Text(
+                "Speaker detection is not sure that \(name) said this passage. Listen to it, then assign it to the right person or mark it as reviewed."
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 320, alignment: .leading)
+            HStack {
+                // Le pointeur est dans cette fenêtre, plus sur le tour : le bouton de la
+                // gouttière n'est pas visible tant qu'elle est ouverte.
+                Button {
+                    onPlay()
+                } label: {
+                    Image(systemName: "play.fill")
+                }
+                .help(Text("Play from here"))
+                .accessibilityLabel(Text("Play From Here"))
+                Spacer()
+                // Confirmer le locuteur affiché lève aussi le signalement : la réattribution
+                // remet la confiance à 1, même vers le même locuteur.
+                Menu("Assign To") {
+                    ForEach(speakers) { candidate in
+                        Button(candidate.resolvedName) {
+                            isExplainingSpeaker = false
+                            onAssign(candidate.id)
+                        }
+                    }
+                }
+                .fixedSize()
+                .disabled(isLocked)
+                Button("Mark as Reviewed") {
+                    isExplainingSpeaker = false
+                    onMarkReviewed()
+                }
+                .disabled(isLocked)
+            }
+        }
+        .padding(16)
     }
 
     /// ⌘-clic ajoute ou retire le passage, ⇧-clic étend la sélection ; un clic simple ne
