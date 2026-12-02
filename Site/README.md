@@ -56,7 +56,7 @@ ou `.nojekyll` y apparaissent comme modifiés ou supprimés, ne pas committer.
 
 ```bash
 git -C <clone> add index.html privacy.html style.css en fonts \
-    favicon.ico favicon-32.png apple-touch-icon.png icon-512.png og-image.png og-image-en.png
+    favicon.ico favicon-32.png apple-touch-icon.png screenshot-fr.png og-image.png og-image-en.png
 git -C <clone> commit -m "Download site"
 git -C <clone> push
 ```
