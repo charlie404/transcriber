@@ -176,8 +176,6 @@
 "analysis.privacy.tool" = "%1$@ 分析文字稿：这台 Mac 上安装的工具会用你的账户把它发送给 %2$@。这些数据会离开你的 Mac。";
 "analysis.privacy.localService" = "%@ 在这台 Mac 上分析文字稿，数据不会离开你的 Mac。";
 "analysis.privacy.remoteHost" = "%1$@ 分析文字稿：文字稿会发送到 %2$@。这些数据会离开你的 Mac。";
-"analysis.badge.onMac" = "数据不会离开你的 Mac";
-"analysis.badge.leaves" = "分析内容发送至 %@";
 
 /* Intelligence/AnalysisRunner.swift */
 "analysis.coverage.relevant" = "基于与问题最接近的段落，占文字稿的 %lld%%。";

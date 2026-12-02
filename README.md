@@ -488,9 +488,8 @@ fait échouer la suite de tests.
 | `updates` | charlie404.github.io (liste des versions), puis github.com et ses serveurs de téléchargement | Rechercher les mises à jour, et une fois par jour si la vérification automatique a été acceptée ; la requête ne porte que les versions de Transcriber et de Sparkle | Réglages ▸ Général ▸ Mises à jour |
 
 Un service d'analyse pointé sur `127.0.0.1` ouvre une connexion sans que rien ne sorte du Mac, et
-l'application le distingue d'un service distant. Le badge du bas de la barre latérale dit
-« Traitement local » quand rien ne sort ; quand un service externe est activé, il dit
-« Transcription locale » et nomme en orange la destination des analyses.
+l'application le distingue d'un service distant. Les panneaux d'analyse nomment le moteur qui
+répond, et en orange la destination des analyses quand elles sortent du Mac.
 
 Tout est écrit dans l'espace de travail, par défaut
 `~/Library/Application Support/com.noobgang.transcriber/` (base `library.sqlite`, dossiers

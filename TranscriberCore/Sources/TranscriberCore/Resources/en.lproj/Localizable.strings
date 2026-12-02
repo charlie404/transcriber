@@ -176,8 +176,6 @@
 "analysis.privacy.tool" = "%1$@ analyzes the transcript: the tool installed on this Mac sends it to %2$@ with your account. This data leaves your Mac.";
 "analysis.privacy.localService" = "%@ analyzes the transcript on this Mac. Nothing leaves your Mac.";
 "analysis.privacy.remoteHost" = "%1$@ analyzes the transcript: it is sent to %2$@. This data leaves your Mac.";
-"analysis.badge.onMac" = "No data leaves your Mac";
-"analysis.badge.leaves" = "Analysis sent to %@";
 
 /* Intelligence/AnalysisRunner.swift */
 "analysis.coverage.relevant" = "Based on the passages closest to the question, %lld%% of the transcript.";

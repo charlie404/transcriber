@@ -176,8 +176,6 @@
 "analysis.privacy.tool" = "%1$@が文字起こしを分析します。このMacにインストールされたツールが、あなたのアカウントで%2$@に送信します。このデータはMacの外に出ます。";
 "analysis.privacy.localService" = "%@がこのMac上で文字起こしを分析します。データはMacの外に出ません。";
 "analysis.privacy.remoteHost" = "%1$@が文字起こしを分析します。文字起こしは%2$@に送信されます。このデータはMacの外に出ます。";
-"analysis.badge.onMac" = "データはMacの外に出ません";
-"analysis.badge.leaves" = "分析内容は%@に送信されます";
 
 /* Intelligence/AnalysisRunner.swift */
 "analysis.coverage.relevant" = "質問に最も近い箇所（文字起こしの%lld%%）に基づいています。";

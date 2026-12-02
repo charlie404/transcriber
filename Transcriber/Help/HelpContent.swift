@@ -601,8 +601,8 @@ enum HelpContent {
                     comment: "Help article \"Summaries and Reports\", paragraph about naming speakers from what is said.")),
             .caution(
                 String(
-                    localized: "help.analysis.external.v2",
-                    defaultValue: "Settings ▸ Analysis ▸ External Service can hand these analyses to Ollama, to Claude or OpenAI with an API key, or to Claude Code or Codex CLI with your own account. It is off by default. Turning on a service that sends transcripts outside your Mac asks for confirmation and names where they go. Once it is on, it answers instead of the model of macOS; the analysis panels say so, and the badge at the bottom of the sidebar names the destination. Each provider keeps its own API key, stored in the Keychain. Ollama pointed at your own Mac keeps everything on it.",
+                    localized: "help.analysis.external.v3",
+                    defaultValue: "Settings ▸ Analysis ▸ External Service can hand these analyses to Ollama, to Claude or OpenAI with an API key, or to Claude Code or Codex CLI with your own account. It is off by default. Turning on a service that sends transcripts outside your Mac asks for confirmation and names where they go. Once it is on, it answers instead of the model of macOS; the analysis panels say so and name the destination. Each provider keeps its own API key, stored in the Keychain. Ollama pointed at your own Mac keeps everything on it.",
                     comment: "Help article \"Summaries and Reports\", warning box about the optional external analysis service. Ollama, Claude, OpenAI, Claude Code and Codex CLI are product names; Keychain is the macOS name, use its official local wording.")),
         ])
 

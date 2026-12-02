@@ -950,7 +950,6 @@ final class AnalysisEngineRegressionTests: XCTestCase {
         XCTAssertEqual(codex.privacy.destination, .tool(command: "codex", maker: "OpenAI"))
         XCTAssertTrue(claude.privacy.leavesTheMac)
         XCTAssertTrue(claude.privacy.statement.contains("Anthropic"))
-        XCTAssertTrue(claude.privacy.badge.contains("Anthropic"))
     }
 
     func testWithoutAnyEngineNothingIsSentAndTheReasonIsShown() {

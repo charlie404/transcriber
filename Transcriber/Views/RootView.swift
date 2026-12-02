@@ -142,8 +142,8 @@ struct SidebarView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 8) {
-                OfflineBadge()
+            HStack {
+                Spacer()
                 HelpButton()
             }
             .padding(10)
@@ -391,43 +391,6 @@ struct RecordingTransfer: Codable, Transferable {
 extension UTType {
     static let transcriberRecording = UTType(
         exportedAs: "com.noobgang.transcriber.recording-reference")
-}
-
-/// PRI-06 · Ce que devient le contenu, dit en permanence au bas de la barre latérale.
-///
-/// Le badge affirmait sans condition qu'aucune donnée ne quitte le Mac, y compris quand le
-/// service d'analyse externe envoyait chaque résumé chez Anthropic ou OpenAI. Il lit
-/// désormais `AppModel.analysisRoute`, le choix qui route les analyses : « traitement
-/// local » seulement si rien ne sort, sinon la destination. Un calcul à part, même
-/// identique, pourrait diverger du routage sans que rien ne le montre.
-struct OfflineBadge: View {
-
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let privacy = model.analysisRoute.privacy
-        let leaves = privacy.leavesTheMac
-        HStack(spacing: 6) {
-            Image(systemName: leaves ? "arrow.up.forward.circle" : "lock.shield")
-                .foregroundStyle(leaves ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(leaves ? "On-Device Transcription" : "On-Device Processing")
-                    .font(.caption).bold()
-                Text(privacy.badge)
-                    .font(.caption2)
-                    .foregroundStyle(leaves ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-        }
-        .padding(8)
-        .background(
-            leaves ? AnyShapeStyle(.orange.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-        .help(privacy.statement)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// AID-01 · Accès à l'aide depuis la barre latérale, pour ceux qui ne pensent pas au menu Aide.

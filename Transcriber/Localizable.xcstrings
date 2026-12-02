@@ -14965,59 +14965,6 @@
         }
       }
     },
-    "On-Device Processing": {
-      "comment": "Title of the persistent privacy badge pinned to the bottom of the sidebar; sits above the line \"No data leaves your Mac\".",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verarbeitung auf dem Gerät"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Procesamiento en el dispositivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traitement local"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elaborazione sul dispositivo"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オンデバイス処理"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwerking op je Mac"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Processamento no Dispositivo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备端处理"
-          }
-        }
-      }
-    },
     "One Paragraph per Speaker Turn": {
       "comment": "Export sheet, Content group: toggle that groups consecutive words of the same speaker into a single paragraph.",
       "localizations": {
@@ -42786,59 +42733,6 @@
         }
       }
     },
-    "On-Device Transcription": {
-      "comment": "Sidebar privacy badge title when an external analysis service is on: transcription stays on the Mac, the line below names where analyses go.",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkription auf dem Gerät"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcripción en el dispositivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcription locale"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrizione sul dispositivo"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オンデバイス文字起こし"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriptie op je Mac"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrição no Dispositivo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备端转写"
-          }
-        }
-      }
-    },
     "The recording could not be finished properly. What was recorded until then was found on disk and can be added to the library.": {
       "comment": "Recovery sheet text shown right after stopping a recording failed (full disk, ejected volume).",
       "localizations": {
@@ -60452,61 +60346,61 @@
         }
       }
     },
-    "help.analysis.external.v2": {
+    "help.analysis.external.v3": {
       "comment": "Help article \"Summaries and Reports\", warning box about the optional external analysis service. Ollama, Claude, OpenAI, Claude Code and Codex CLI are product names; Keychain is the macOS name, use its official local wording.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einstellungen ▸ Analyse ▸ Externer Dienst kann diese Analysen an Ollama übergeben, an Claude oder OpenAI mit einem API-Schlüssel oder an Claude Code oder Codex CLI mit deinem eigenen Account. Der Dienst ist standardmäßig deaktiviert. Einen Dienst einzuschalten, der Transkripte nach außerhalb deines Mac sendet, musst du bestätigen, und das Ziel wird genannt. Ist er eingeschaltet, antwortet er statt des Sprachmodells von macOS: Die Analysebereiche zeigen das an, und der Hinweis unten in der Seitenleiste nennt das Ziel. Jeder Anbieter behält seinen eigenen API-Schlüssel, gesichert im Schlüsselbund. Ollama, auf deinen eigenen Mac gerichtet, behält alles auf diesem Mac."
+            "value": "Einstellungen ▸ Analyse ▸ Externer Dienst kann diese Analysen an Ollama übergeben, an Claude oder OpenAI mit einem API-Schlüssel oder an Claude Code oder Codex CLI mit deinem eigenen Account. Der Dienst ist standardmäßig deaktiviert. Einen Dienst einzuschalten, der Transkripte nach außerhalb deines Mac sendet, musst du bestätigen, und das Ziel wird genannt. Ist er eingeschaltet, antwortet er statt des Sprachmodells von macOS. Die Analysebereiche zeigen das an und nennen das Ziel. Jeder Anbieter behält seinen eigenen API-Schlüssel, gesichert im Schlüsselbund. Ollama, auf deinen eigenen Mac gerichtet, behält alles auf diesem Mac."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings ▸ Analysis ▸ External Service can hand these analyses to Ollama, to Claude or OpenAI with an API key, or to Claude Code or Codex CLI with your own account. It is off by default. Turning on a service that sends transcripts outside your Mac asks for confirmation and names where they go. Once it is on, it answers instead of the model of macOS; the analysis panels say so, and the badge at the bottom of the sidebar names the destination. Each provider keeps its own API key, stored in the Keychain. Ollama pointed at your own Mac keeps everything on it."
+            "value": "Settings ▸ Analysis ▸ External Service can hand these analyses to Ollama, to Claude or OpenAI with an API key, or to Claude Code or Codex CLI with your own account. It is off by default. Turning on a service that sends transcripts outside your Mac asks for confirmation and names where they go. Once it is on, it answers instead of the model of macOS; the analysis panels say so and name the destination. Each provider keeps its own API key, stored in the Keychain. Ollama pointed at your own Mac keeps everything on it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustes ▸ Análisis ▸ Servicio externo puede encargar estos análisis a Ollama, a Claude u OpenAI con una clave de API, o a Claude Code o Codex CLI con tu propia cuenta. Está desactivado por omisión. Activar un servicio que envía las transcripciones fuera de tu Mac pide confirmación e indica su destino. Una vez activado, responde en lugar del modelo de macOS: los paneles de análisis lo indican, y el distintivo de la parte inferior de la barra lateral muestra el destino. Cada proveedor conserva su propia clave de API, guardada en el Llavero. Ollama, apuntado a tu propio Mac, lo mantiene todo en él."
+            "value": "Ajustes ▸ Análisis ▸ Servicio externo puede encargar estos análisis a Ollama, a Claude u OpenAI con una clave de API, o a Claude Code o Codex CLI con tu propia cuenta. Está desactivado por omisión. Activar un servicio que envía las transcripciones fuera de tu Mac pide confirmación e indica su destino. Una vez activado, responde en lugar del modelo de macOS. Los paneles de análisis lo indican y muestran el destino. Cada proveedor conserva su propia clave de API, guardada en el Llavero. Ollama, apuntado a tu propio Mac, lo mantiene todo en él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages ▸ Analyse ▸ Service externe peut confier ces analyses à Ollama, à Claude ou OpenAI avec une clé d'API, ou à Claude Code ou Codex CLI avec votre propre compte. Il est désactivé par défaut. Activer un service qui envoie les transcriptions hors de votre Mac demande confirmation et nomme leur destination. Une fois activé, il répond à la place du modèle de macOS : les panneaux d'analyse l'indiquent, et la pastille en bas de la barre latérale nomme la destination. Chaque fournisseur garde sa propre clé d'API, rangée dans le trousseau. Ollama, pointé sur votre propre Mac, garde tout sur celui-ci."
+            "value": "Réglages ▸ Analyse ▸ Service externe peut confier ces analyses à Ollama, à Claude ou OpenAI avec une clé d'API, ou à Claude Code ou Codex CLI avec votre propre compte. Il est désactivé par défaut. Activer un service qui envoie les transcriptions hors de votre Mac demande confirmation et nomme leur destination. Une fois activé, il répond à la place du modèle de macOS, et les panneaux d'analyse l'indiquent en nommant la destination. Chaque fournisseur garde sa propre clé d'API, rangée dans le trousseau. Ollama, pointé sur votre propre Mac, garde tout sur celui-ci."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impostazioni ▸ Analisi ▸ Servizio esterno può affidare queste analisi a Ollama, a Claude o OpenAI con una chiave API, oppure a Claude Code o Codex CLI con il tuo account. È disattivato per impostazione predefinita. L’attivazione di un servizio che invia le trascrizioni fuori dal tuo Mac chiede conferma e ne indica la destinazione. Una volta attivo, risponde al posto del modello di macOS: i pannelli di analisi lo indicano, e il badge in fondo alla barra laterale mostra la destinazione. Ogni fornitore conserva la propria chiave API, salvata nel Portachiavi. Ollama, puntato sul tuo Mac, tiene tutto lì."
+            "value": "Impostazioni ▸ Analisi ▸ Servizio esterno può affidare queste analisi a Ollama, a Claude o OpenAI con una chiave API, oppure a Claude Code o Codex CLI con il tuo account. È disattivato per impostazione predefinita. L’attivazione di un servizio che invia le trascrizioni fuori dal tuo Mac chiede conferma e ne indica la destinazione. Una volta attivo, risponde al posto del modello di macOS. I pannelli di analisi lo indicano e mostrano la destinazione. Ogni fornitore conserva la propria chiave API, salvata nel Portachiavi. Ollama, puntato sul tuo Mac, tiene tutto lì."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定 ▸ 分析 ▸ 外部サービスでは、これらの分析を、Ollama、APIキーを使うClaudeやOpenAI、または自分のアカウントを使うClaude CodeやCodex CLIに任せることができます。初期状態ではオフです。文字起こしをMacの外に送るサービスをオンにするときは、送信先が示され、確認を求められます。オンにすると、macOSのモデルの代わりにそのサービスが回答します。分析パネルにその旨が表示され、サイドバー下部のバッジに送信先が示されます。APIキーはサービスごとに保持され、キーチェーンに保存されます。自分のMacを指定したOllamaなら、すべてがそのMacの中にとどまります。"
+            "value": "設定 ▸ 分析 ▸ 外部サービスでは、これらの分析を、Ollama、APIキーを使うClaudeやOpenAI、または自分のアカウントを使うClaude CodeやCodex CLIに任せることができます。初期状態ではオフです。文字起こしをMacの外に送るサービスをオンにするときは、送信先が示され、確認を求められます。オンにすると、macOSのモデルの代わりにそのサービスが回答します。分析パネルにその旨と送信先が表示されます。APIキーはサービスごとに保持され、キーチェーンに保存されます。自分のMacを指定したOllamaなら、すべてがそのMacの中にとどまります。"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Instellingen ▸ Analyse ▸ Externe dienst kan deze analyses overlaten aan Ollama, aan Claude of OpenAI met een API-sleutel, of aan Claude Code of Codex CLI met je eigen account. Die staat standaard uit. Een dienst inschakelen die transcripten buiten je Mac stuurt, vraagt om bevestiging en noemt de bestemming. Staat hij aan, dan antwoordt hij in plaats van het taalmodel van macOS: de analysepanelen vermelden dat, en de badge onder in de navigatiekolom noemt de bestemming. Elke aanbieder houdt zijn eigen API-sleutel, bewaard in de Sleutelhanger. Ollama, gericht op je eigen Mac, houdt alles op die Mac."
+            "value": "Instellingen ▸ Analyse ▸ Externe dienst kan deze analyses overlaten aan Ollama, aan Claude of OpenAI met een API-sleutel, of aan Claude Code of Codex CLI met je eigen account. Die staat standaard uit. Een dienst inschakelen die transcripten buiten je Mac stuurt, vraagt om bevestiging en noemt de bestemming. Staat hij aan, dan antwoordt hij in plaats van het taalmodel van macOS. De analysepanelen vermelden dat en noemen de bestemming. Elke aanbieder houdt zijn eigen API-sleutel, bewaard in de Sleutelhanger. Ollama, gericht op je eigen Mac, houdt alles op die Mac."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustes ▸ Análise ▸ Serviço Externo pode entregar essas análises ao Ollama, ao Claude ou à OpenAI com uma chave de API, ou ao Claude Code ou ao Codex CLI com a sua própria conta. Ele vem desativado. Ativar um serviço que envia as transcrições para fora do seu Mac pede confirmação e informa o destino. Depois de ativado, ele responde no lugar do modelo do macOS: os painéis de análise indicam isso, e o selo na parte de baixo da barra lateral mostra o destino. Cada provedor guarda a própria chave de API, armazenada no Chaveiro. O Ollama, apontado para o seu próprio Mac, mantém tudo nele."
+            "value": "Ajustes ▸ Análise ▸ Serviço Externo pode entregar essas análises ao Ollama, ao Claude ou à OpenAI com uma chave de API, ou ao Claude Code ou ao Codex CLI com a sua própria conta. Ele vem desativado. Ativar um serviço que envia as transcrições para fora do seu Mac pede confirmação e informa o destino. Depois de ativado, ele responde no lugar do modelo do macOS. Os painéis de análise indicam isso e mostram o destino. Cada provedor guarda a própria chave de API, armazenada no Chaveiro. O Ollama, apontado para o seu próprio Mac, mantém tudo nele."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“设置”▸“分析”▸“外部服务”可以把这些分析交给 Ollama、使用 API 密钥的 Claude 或 OpenAI，或者使用你自己账户的 Claude Code 或 Codex CLI。它默认关闭。打开会把文字稿发送到 Mac 之外的服务时，会先请你确认，并说明发送目的地。打开之后，由它代替 macOS 的模型回答：分析面板会注明这一点，边栏底部的徽标会显示目的地。每个提供方各自保留自己的 API 密钥，存储在钥匙串中。指向你自己 Mac 的 Ollama 会把一切都留在这台 Mac 上。"
+            "value": "“设置”▸“分析”▸“外部服务”可以把这些分析交给 Ollama、使用 API 密钥的 Claude 或 OpenAI，或者使用你自己账户的 Claude Code 或 Codex CLI。它默认关闭。打开会把文字稿发送到 Mac 之外的服务时，会先请你确认，并说明发送目的地。打开之后，由它代替 macOS 的模型回答，分析面板会注明这一点并显示目的地。每个提供方各自保留自己的 API 密钥，存储在钥匙串中。指向你自己 Mac 的 Ollama 会把一切都留在这台 Mac 上。"
           }
         }
       }

@@ -176,8 +176,6 @@
 "analysis.privacy.tool" = "%1$@ analizza la trascrizione: lo strumento installato su questo Mac la invia a %2$@ con il tuo account. Questi dati lasciano il tuo Mac.";
 "analysis.privacy.localService" = "%@ analizza la trascrizione su questo Mac. Nulla lascia il tuo Mac.";
 "analysis.privacy.remoteHost" = "%1$@ analizza la trascrizione: viene inviata a %2$@. Questi dati lasciano il tuo Mac.";
-"analysis.badge.onMac" = "Nessun dato lascia il tuo Mac";
-"analysis.badge.leaves" = "Analisi inviata a %@";
 
 /* Intelligence/AnalysisRunner.swift */
 "analysis.coverage.relevant" = "Basato sui passaggi più vicini alla domanda, il %lld%% della trascrizione.";

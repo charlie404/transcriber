@@ -84,8 +84,6 @@ extension AnalysisEngine {
         public let engineName: String
         /// Phrase complète, à montrer au moment de lancer une analyse.
         public let statement: String
-        /// Forme courte, pour un badge permanent.
-        public let badge: String
 
         public var leavesTheMac: Bool {
             switch destination {
@@ -112,8 +110,7 @@ extension AnalysisEngine {
     ) -> Privacy {
         switch engine {
         case .none(let reason):
-            return Privacy(
-                destination: .nowhere, engineName: "", statement: reason, badge: onMacBadge)
+            return Privacy(destination: .nowhere, engineName: "", statement: reason)
         case .systemModel:
             return Privacy(
                 destination: .thisMac,
@@ -124,8 +121,7 @@ extension AnalysisEngine {
                     "analysis.privacy.systemModel", bundle: .module,
                     value:
                         "The macOS language model analyzes the transcript on this Mac. Nothing is sent anywhere.",
-                    comment: ""),
-                badge: onMacBadge)
+                    comment: ""))
         case .externalService:
             let name = engineName(of: configuration)
             if configuration.provider.usesCommandLine {
@@ -141,8 +137,7 @@ extension AnalysisEngine {
                             "analysis.privacy.tool", bundle: .module,
                             value:
                                 "%1$@ analyzes the transcript: the tool installed on this Mac sends it to %2$@ with your account. This data leaves your Mac.",
-                            comment: ""), name, maker),
-                    badge: leavingBadge(maker))
+                            comment: ""), name, maker))
             }
             guard configuration.sendsDataOutside else {
                 return Privacy(
@@ -151,8 +146,7 @@ extension AnalysisEngine {
                         format: NSLocalizedString(
                             "analysis.privacy.localService", bundle: .module,
                             value: "%@ analyzes the transcript on this Mac. Nothing leaves your Mac.",
-                            comment: ""), name),
-                    badge: onMacBadge)
+                            comment: ""), name))
             }
             let host = URL(string: configuration.endpoint)?.host ?? configuration.endpoint
             return Privacy(
@@ -162,8 +156,7 @@ extension AnalysisEngine {
                         "analysis.privacy.remoteHost", bundle: .module,
                         value:
                             "%1$@ analyzes the transcript: it is sent to %2$@. This data leaves your Mac.",
-                        comment: ""), name, host),
-                badge: leavingBadge(host))
+                        comment: ""), name, host))
         }
     }
 
@@ -188,17 +181,5 @@ extension AnalysisEngine {
         case .codexSubscription:
             return named("Codex CLI")
         }
-    }
-
-    private static var onMacBadge: String {
-        NSLocalizedString(
-            "analysis.badge.onMac", bundle: .module, value: "No data leaves your Mac", comment: "")
-    }
-
-    private static func leavingBadge(_ destination: String) -> String {
-        String(
-            format: NSLocalizedString(
-                "analysis.badge.leaves", bundle: .module, value: "Analysis sent to %@",
-                comment: ""), destination)
     }
 }
