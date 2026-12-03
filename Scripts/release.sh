@@ -936,6 +936,14 @@ notarize() {
         --timeout "$NOTARY_TIMEOUT" --output-format json >"$result" 2>"$LOGS/notary-$label.err" || true
     id="$(plutil -extract id raw -o - "$result" 2>/dev/null || true)"
     status="$(plutil -extract status raw -o - "$result" 2>/dev/null || true)"
+    # Délai dépassé : notarytool laisse la sortie standard vide et écrit son JSON, identifiant
+    # compris, sur la sortie d'erreur. Ce n'est pas un refus, la soumission continue chez Apple.
+    if [ -z "$id" ] && [ -z "$status" ]; then
+        id="$(plutil -extract id raw -o - "$LOGS/notary-$label.err" 2>/dev/null || true)"
+        if [ -n "$id" ] && grep -q 'Timeout' "$LOGS/notary-$label.err"; then
+            die "pas de verdict après $NOTARY_TIMEOUT pour $(rel_out "$file") : la soumission $id continue chez Apple (xcrun notarytool info $id --keychain-profile $NOTARY_PROFILE) ; relancer le script une fois qu'elle est acceptée"
+        fi
+    fi
     # Apple demande de lire le journal même après une acceptation : il peut porter des
     # avertissements à corriger avant la version suivante.
     if [ -n "$id" ]; then

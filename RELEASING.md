@@ -391,7 +391,12 @@ exige des entitlements en XML ASCII. Le script signe avec une copie réécrite p
   journal même après une acceptation : le script le télécharge et signale ses remarques.
 - Attente trop longue : `TRANSCRIBER_NOTARY_TIMEOUT` (2h par défaut) borne l'attente, et
   `xcrun notarytool info <soumission> --keychain-profile transcriber-notary` donne l'état
-  d'une soumission. Apple demande de ne pas dépasser 75 notarisations par jour.
+  d'une soumission. Apple demande de ne pas dépasser 75 notarisations par jour. La toute
+  première soumission de l'équipe, le 3 décembre 2026, est restée « In Progress » 3 h 40
+  avant d'être acceptée sans remarque : le délai dépassé, le script s'arrête en donnant
+  l'identifiant de la soumission, qui continue chez Apple. Ne pas en renvoyer d'autres
+  pendant ce temps ; une fois la soumission acceptée, relancer le script, qui recompile et
+  soumet de nouveau.
 - Disposition du DMG impossible : autoriser le terminal à piloter le Finder (Réglages Système,
   Confidentialité et sécurité, Automatisation), ou relancer avec `--no-dmg-layout`.
 - « /Volumes/Transcriber est déjà monté » : éjecter ce volume, le Finder confondrait les deux.
